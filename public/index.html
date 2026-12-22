@@ -98,6 +98,11 @@
       body.chat-open .mobile-topbar .mobile-side-actions { top:72px; bottom:auto; }
       body.chat-open #rouletteHistoryMobile { display:none !important; }
     }
+    /* In the split mobile videochat, show the remote partner above the local preview. */
+    @media(max-width:800px) {
+      body.mobile-split-view .video-container > .remote-wrap { order:-1; }
+      body.mobile-split-view .video-container > .local-video-wrap { order:1; }
+    }
     /* Use the freed space at the bottom of the mobile browser viewport. */
     @media(max-width:800px) {
       html:not(.mini-native-app) body:not(.auth-logged-in) { --roulette-side-bottom:78px; }
