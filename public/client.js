@@ -897,7 +897,7 @@ function syncRemoteVideoAspectRatio() {
 }
 
 function isSplitLayout() {
-    return mobileLayoutMode === "split" || mobileLayoutMode === "focus";
+    return mobileLayoutMode === "split";
 }
 
 function setMobileControlsVisible(visible) {
@@ -988,13 +988,13 @@ function updateLayoutButton() {
     if (isSplitLayout()) {
         layoutBtn.innerHTML = controlIcon(LAYOUT_2_ICON, "panels-top-left");
         layoutBtn.classList.add("active");
-        layoutBtn.title = mobileLayoutMode === "focus" ? "Layout 3: 70/30" : "Layout 2: 50/50";
-        layoutBtn.setAttribute("aria-label", mobileLayoutMode === "focus" ? "70/30 aktiv, zu Vollbild wechseln" : "50/50 aktiv, zu 70/30 wechseln");
+        layoutBtn.title = "Layout 2: Partner oben, du unten";
+        layoutBtn.setAttribute("aria-label", "Partner oben, du unten – zu Vollbild wechseln");
     } else {
         layoutBtn.innerHTML = controlIcon(LAYOUT_1_ICON, "panels-top-left");
         layoutBtn.classList.remove("active");
-        layoutBtn.title = "Layout 1 aktiv";
-        layoutBtn.setAttribute("aria-label", "Layout 1 aktiv, zu Layout 2 wechseln");
+        layoutBtn.title = "Layout 1: Vollbild";
+        layoutBtn.setAttribute("aria-label", "Vollbild aktiv, zu Partner oben und du unten wechseln");
     }
 }
 
@@ -1002,7 +1002,7 @@ function applyMobileLayoutMode() {
     const wasSplit = document.body.classList.contains("mobile-split-view");
     const activeSplitLayout = isMobile() && isSplitLayout();
     document.body.classList.toggle("mobile-split-view", activeSplitLayout);
-    document.body.classList.toggle("mobile-focus-view", activeSplitLayout && mobileLayoutMode === "focus");
+    document.body.classList.remove("mobile-focus-view");
 
     if (!localVideoWrap) return;
 
@@ -1846,8 +1846,7 @@ cameraBtn.onclick = async () => {
 
 if (layoutBtn) {
     layoutBtn.onclick = () => {
-        const modes = ["overlay", "split", "focus"];
-        mobileLayoutMode = modes[(modes.indexOf(mobileLayoutMode) + 1) % modes.length];
+        mobileLayoutMode = isSplitLayout() ? "overlay" : "split";
         applyMobileLayoutMode();
     };
 }
@@ -2090,9 +2089,8 @@ remoteVideo.addEventListener("pointerdown", (e) => {
     const savedBackground = localStorage.getItem(BG_STORAGE_KEY) || "bg-1";
     const savedDesktopLayout = localStorage.getItem(DESKTOP_LAYOUT_STORAGE_KEY) || "desktop-layout-1";
     const savedLayout = localStorage.getItem(LAYOUT_STORAGE_KEY);
-    if (["split","overlay","focus"].includes(savedLayout)) {
-        mobileLayoutMode = savedLayout;
-    }
+    // Migrate the removed 70/30 option to the regular split layout.
+    mobileLayoutMode = savedLayout === "split" || savedLayout === "focus" ? "split" : "overlay";
     applyTheme(savedTheme);
     applyBackground(isMobile() ? "bg-1" : savedBackground);
     applyLocalBackground("");
