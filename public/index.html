@@ -98,24 +98,78 @@
       body.chat-open .mobile-topbar .mobile-side-actions { top:72px; bottom:auto; }
       body.chat-open #rouletteHistoryMobile { display:none !important; }
     }
-    .roulette-optional-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; width:100%; min-width:0; }
-    body[class] .local-video-wrap .form-left .roulette-optional-fields > label {
-      display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; min-width:0; gap:3px;
-    }
     #rouletteNickname {
       box-sizing:border-box; width:100%; min-width:0; padding:6px 10px;
       height:34px; border-radius:12px; border:1px solid var(--ui-border, #53627a);
       background:var(--ui-field, #26323b); color:var(--text-main,#fff); font:inherit;
     }
     #videoChatHeading { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+    #idleConnectionNotice { display:none; }
     @media(max-width:800px) {
-      body[class] .local-video-wrap .form-left .roulette-optional-fields > label { font-size:12px; line-height:1.2; }
-      #rouletteNickname, .roulette-optional-fields #locationText {
-        box-sizing:border-box; width:100%; max-width:none; min-width:0; height:42px;
-        margin:3px 0 0; padding:9px 10px; border-radius:12px;
-        border:1px solid var(--mobile-line,#2a384c); background:var(--ui-field,#202c33);
-        color:var(--text-main,#fff); font-size:16px;
+      body { --roulette-start-footer:86px; }
+      body.mobile-bottom-nav-hidden { --roulette-start-footer:0px; }
+      html:not(.mini-native-app) body:not(.auth-logged-in) { --roulette-start-footer:0px; }
+      body:not(.chatting) .remote-wrap,
+      body:not(.chatting) .local-video-wrap {
+        background:transparent !important; border-color:transparent !important; box-shadow:none !important;
       }
+      body:not(.chatting) #remoteStatus { display:none !important; }
+      body:not(.chatting) .local-video-wrap .profile-form {
+        position:fixed; top:calc((100dvh + 58px - var(--roulette-start-footer)) / 2);
+        left:50%; right:auto; transform:translate(-50%,-50%);
+        box-sizing:border-box; width:calc(100% - 32px); max-width:420px;
+        max-height:calc(100dvh - 76px - var(--roulette-start-footer));
+        min-height:0; overflow-y:auto; overscroll-behavior:contain;
+        justify-content:flex-start; gap:12px; padding:18px;
+        background:var(--mobile-panel,#111b2a); border:1px solid var(--mobile-line,#2a384c);
+        border-radius:24px;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form .form-left {
+        width:100%; min-width:0; flex:0 0 auto; gap:10px;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form .form-left > label {
+        display:block; margin:0; width:100%; min-width:0;
+        color:var(--text-main,#f0f5fc); font-size:13px; font-weight:600; line-height:1.25;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form :is(.mobile-inline-select,#rouletteNickname,#locationText,.btn-start) {
+        box-sizing:border-box; width:100%; max-width:none; min-width:0;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form .mobile-inline-select { margin-top:5px; }
+      body:not(.chatting) .local-video-wrap .profile-form :is(.mobile-inline-select-btn,#rouletteNickname,#locationText) {
+        box-sizing:border-box; height:44px; min-height:44px; padding:10px 12px;
+        border:1px solid var(--mobile-line,#2a384c); border-radius:12px;
+        background:var(--ui-field,#0d1624); color:var(--text-main,#fff); font:inherit; font-size:16px; font-weight:400;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form :is(#rouletteNickname,#locationText) { display:block; margin:5px 0 0; }
+      body:not(.chatting) .local-video-wrap .profile-form :is(#rouletteNickname,#locationText)::placeholder { color:var(--text-soft,#a9b8ce); opacity:.78; }
+      body:not(.chatting) .local-video-wrap .profile-form .mobile-inline-select-menu {
+        max-height:180px; overflow-y:auto; background:var(--mobile-raised,#1a273a); border-color:var(--mobile-line,#2a384c);
+      }
+      body:not(.chatting) .local-video-wrap .profile-form .mobile-inline-select:has(#country) .mobile-inline-select-menu {
+        top:auto; bottom:calc(100% + 6px); transform-origin:bottom center;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form .btn-start {
+        height:48px; min-height:48px; margin:4px 0 0; padding:10px 14px; border-radius:14px; font-size:16px;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form .online-right {
+        order:-2; align-self:flex-start; box-sizing:border-box; width:auto; max-width:100%;
+        display:inline-flex; align-items:center; gap:5px; margin:0;
+        border-radius:999px; padding:6px 10px; background:#13352a;
+        color:#86efac; font-size:12px; line-height:1.25; font-weight:600;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form .online-right::before {
+        content:""; width:7px; height:7px; flex:0 0 7px; border-radius:50%; background:#4ade80;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form #idleConnectionNotice:not([hidden]) {
+        display:block; order:-1; color:var(--text-soft,#a9b8ce); font-size:12px; line-height:1.4;
+      }
+      #rouletteNickname { font-size:16px; height:44px; }
+    }
+    @media(max-width:800px) and (max-height:720px) {
+      body:not(.chatting) .local-video-wrap .profile-form { gap:8px; padding:13px; border-radius:20px; }
+      body:not(.chatting) .local-video-wrap .profile-form .form-left { gap:7px; }
+      body:not(.chatting) .local-video-wrap .profile-form :is(.mobile-inline-select-btn,#rouletteNickname,#locationText) { height:40px; min-height:40px; padding:8px 10px; }
+      body:not(.chatting) .local-video-wrap .profile-form .btn-start { height:44px; min-height:44px; }
     }
     #womenQuota { display:block; font-size:12px; line-height:1.35; color:var(--text-soft,#a9b8ce); margin-top:5px; }
     #womenQuota[hidden], #liveWomenQuota[hidden] { display:none !important; }
@@ -362,6 +416,10 @@
         <div class="action-row">
           <section class="profile-form">
             <div class="form-left">
+              <label>Nutzername (freiwillig):
+                <input id="rouletteNickname" type="text" maxlength="24" autocomplete="nickname" placeholder="z. B. Alex">
+              </label>
+
               <label>Ich bin:
                 <select id="gender">
                   <option value="male">Mann</option>
@@ -387,14 +445,9 @@
                 </select>
               </label>
 
-              <div class="roulette-optional-fields">
-                <label>Nutzername (freiwillig):
-                  <input id="rouletteNickname" type="text" maxlength="24" autocomplete="nickname" placeholder="z. B. Alex">
-                </label>
-                <label>Ort (freiwillig):
-                  <input id="locationText" type="text" placeholder="z. B. Berlin">
-                </label>
-              </div>
+              <label>Ort (freiwillig):
+                <input id="locationText" type="text" placeholder="z. B. Berlin">
+              </label>
 
               <button class="btn-start" disabled>Start</button>
             </div>
@@ -402,6 +455,7 @@
             <div class="online-right">
               Online: <span id="onlineCount">–</span>
             </div>
+            <div id="idleConnectionNotice" role="status" hidden></div>
           </section>
         </div>
       </div>
@@ -1222,6 +1276,22 @@
         };
         new MutationObserver(syncMenuExpanded).observe(hamburgerContainer, { attributes:true, attributeFilter:["class"] });
         syncMenuExpanded();
+      }
+      const idleNotice = document.getElementById("idleConnectionNotice");
+      const remoteStatusNotice = document.getElementById("remoteStatus");
+      function syncIdleNotice() {
+        if (!idleNotice || !remoteStatusNotice) return;
+        const title = remoteStatusNotice.querySelector(".remote-status-title")?.textContent?.trim() || "";
+        const sub = remoteStatusNotice.querySelector(".remote-status-sub")?.textContent?.trim() || "";
+        const visible = remoteStatusNotice.classList.contains("show") && title && title !== "Bereit";
+        idleNotice.hidden = !visible;
+        idleNotice.textContent = visible ? [title, sub].filter(Boolean).join(" · ") : "";
+      }
+      if (remoteStatusNotice) {
+        new MutationObserver(syncIdleNotice).observe(remoteStatusNotice, {
+          attributes:true, attributeFilter:["class"], childList:true, characterData:true, subtree:true
+        });
+        syncIdleNotice();
       }
       const chatToggle = document.getElementById("chatToggle");
       const videoChatClose = document.getElementById("videoChatClose");
