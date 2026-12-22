@@ -5,8 +5,8 @@ const PREF="mini-community-profile-v1", SECRET="mini-community-secret-v1";
 const statusText={online:"Online",away:"Abwesend",busy:"Beschäftigt"};
 const users=new Map(), threads=new Map();
 let onlineCount=0,self=null,selected=null,ws=null,desired=false,retry=0,retryTimer=0,filter="all",inboxFilter="all",db=null,storageWarned=false,typingTimer=0,lastTyping=0;
-let prefs={name:"",gender:"",city:"",status:"online",age:"",interests:"",bio:"",blocks:[],favorites:[],pins:[]};
-try{const p=JSON.parse(localStorage.getItem(PREF)||"null");if(p&&typeof p==="object"){for(const k of ["name","gender","city","status","age","interests","bio"])if(typeof p[k]==="string")prefs[k]=p[k];for(const k of ["blocks","favorites","pins"])if(Array.isArray(p[k]))prefs[k]=p[k].filter(v=>typeof v==="string").slice(0,200)}}catch{}
+let prefs={name:"",gender:"",city:"",status:"online",age:"",interests:"",bio:"",photo:"",blocks:[],favorites:[],pins:[]};
+try{const p=JSON.parse(localStorage.getItem(PREF)||"null");if(p&&typeof p==="object"){for(const k of ["name","gender","city","status","age","interests","bio","photo"])if(typeof p[k]==="string")prefs[k]=p[k];for(const k of ["blocks","favorites","pins"])if(Array.isArray(p[k]))prefs[k]=p[k].filter(v=>typeof v==="string").slice(0,200)}}catch{}
 let secret;try{secret=localStorage.getItem(SECRET)}catch{}
 if(!/^[a-f0-9]{64}$/.test(secret||"")){secret=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,"0")).join("");try{localStorage.setItem(SECRET,secret)}catch{}}
 function savePrefs(){try{localStorage.setItem(PREF,JSON.stringify(prefs))}catch{storageWarning()}}
@@ -15,7 +15,67 @@ function notify(s){$("notice").textContent=s;$("notice").hidden=false;clearTimeo
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function title(u){return (u.gender==="m"?"♂ ":u.gender==="f"?"♀ ":"")+u.name}
 function color(u){return u.gender==="m"?"male":u.gender==="f"?"female":""}
-function avatar(el,u){el.className="avatar "+color(u);el.textContent=(u.name?.[0]||"?").toUpperCase()}
+const validPhotoURL=v=>typeof v==="string"&&v.length<=12000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
+if(!validPhotoURL(prefs.photo))prefs.photo="";
+let photoDraft="",photoJob=0,photoLoading=false,photoFrame=0,photoTimer=0,pendingPhoto=null,photoAckTimer=0;
+function submitPhoto(data){if(!send({type:"photo-set",photo:data}))return false;pendingPhoto=data;clearTimeout(photoAckTimer);photoAckTimer=setTimeout(()=>{if(pendingPhoto!==null){pendingPhoto=null;notify("Speichern des Profilfotos wurde nicht bestätigt. Bitte erneut versuchen.")}},12000);return true}
+const photoCache=new Map(),photoRequested=new Map();
+function paintAvatar(el,photo,initial){
+    if(photo&&validPhotoURL(photo)){const img=node("img");img.alt="";img.decoding="async";img.src=photo;img.onerror=()=>{if(img.parentNode===el)el.textContent=initial};el.replaceChildren(img)}
+    else el.textContent=initial;
+}
+function avatar(el,u){
+    el.className="avatar "+color(u)+(el.id==="partnerAvatar"?" profile-link":"");
+    const initial=(u.name?.[0]||"?").toUpperCase();
+    el.dataset.photoId=u.id||"";el.dataset.photoInitial=initial;
+    const live=users.get(u.id),version=live?.photoVersion||"";
+    el.dataset.photoVersion=version;
+    const cached=photoCache.get(u.id);
+    paintAvatar(el,u.id===self?.id?prefs.photo:version&&cached?.version===version?cached.photo:"",initial);
+    schedulePhotos();
+}
+function visibleAvatar(el){
+    if(!el.getClientRects().length||el.closest("[hidden]")||el.closest("dialog:not([open])"))return false;
+    const b=el.getBoundingClientRect();if(b.bottom<=0||b.top>=innerHeight||b.right<=0||b.left>=innerWidth)return false;
+    const rows=el.closest(".rows");if(rows){const r=rows.getBoundingClientRect();if(b.bottom<=r.top||b.top>=r.bottom)return false}
+    return true;
+}
+function schedulePhotos(){
+    if(photoFrame)return;photoFrame=requestAnimationFrame(()=>{photoFrame=0;pumpPhotos()});
+}
+function pumpPhotos(){
+    if(photoTimer||ws?.readyState!==WebSocket.OPEN)return;
+    const els=[...document.querySelectorAll("#contactAvatar,#partnerAvatar"),...document.querySelectorAll(".rows [data-photo-version]")];
+    for(const el of els){
+        const id=el.dataset.photoId,u=users.get(id),version=u?.photoVersion;
+        if(!version||!visibleAvatar(el)||photoCache.get(id)?.version===version||photoRequested.get(id)===version)continue;
+        if(send({type:"photo-get",to:id,version})){photoRequested.set(id,version);photoTimer=setTimeout(()=>{photoTimer=0;schedulePhotos()},1000)}
+        break;
+    }
+}
+function receivePhoto(d){
+    if(!users.has(d.id)||prefs.blocks.includes(d.id)||users.get(d.id).photoVersion!==d.version||!validPhotoURL(d.photo))return;
+    photoCache.set(d.id,{version:d.version,photo:d.photo});
+    for(const el of document.querySelectorAll("[data-photo-id]"))if(el.dataset.photoId===d.id&&el.dataset.photoVersion===d.version)paintAvatar(el,d.photo,el.dataset.photoInitial||"?");
+}
+function clearPhoto(id){photoCache.delete(id);photoRequested.delete(id)}
+async function compressPhoto(file){
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>15*1024*1024)throw Error("Bitte JPG, PNG oder WebP bis 15 MB wählen.");
+    const url=URL.createObjectURL(file);
+    try{
+        const img=new Image();img.src=url;await img.decode();
+        const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{alpha:false});
+        if(!ctx||!img.naturalWidth||!img.naturalHeight)throw Error("Foto konnte nicht gelesen werden.");
+        const side=Math.min(img.naturalWidth,img.naturalHeight),x=(img.naturalWidth-side)/2,y=(img.naturalHeight-side)/2;
+        for(const size of [256,224,192,160,128,96]){
+            canvas.width=canvas.height=size;ctx.fillStyle="#142737";ctx.fillRect(0,0,size,size);ctx.drawImage(img,x,y,side,side,0,0,size,size);
+            for(const q of [.8,.65,.5,.35,.2]){const data=canvas.toDataURL("image/jpeg",q);if(validPhotoURL(data))return data}
+        }
+        throw Error("Foto konnte nicht ausreichend komprimiert werden.");
+    }finally{URL.revokeObjectURL(url)}
+}
+document.addEventListener("scroll",schedulePhotos,true);
+window.addEventListener("resize",schedulePhotos);
 function time(t){return new Date(t).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}
 function openDb(){return new Promise(resolve=>{
     if(!window.indexedDB){storageWarning();resolve();return}
@@ -35,7 +95,7 @@ function deleteThread(id){if(db&&self){try{db.transaction("threads","readwrite")
 function getThread(u){let t=threads.get(u.id);if(!t){t={user:u,messages:[],unread:0};threads.set(u.id,t)}else t.user=u;return t}
 function send(d){if(ws?.readyState!==WebSocket.OPEN)return false;try{ws.send(JSON.stringify(d));return true}catch{return false}}
 function setConnection(s,online=false){$("connection").textContent=s;$("connection").classList.toggle("online",online)}
-function mobile(screen){$("workspace").dataset.mobile=screen;document.querySelectorAll("[data-screen]").forEach(b=>b.classList.toggle("active",b.dataset.screen===screen))}
+function mobile(screen){$("workspace").dataset.mobile=screen;schedulePhotos();document.querySelectorAll("[data-screen]").forEach(b=>b.classList.toggle("active",b.dataset.screen===screen))}
 function activeConversation(id){return selected===id&&!document.hidden&&(!matchMedia("(max-width:730px)").matches||$("workspace").dataset.mobile==="chat")}
 function readThread(t){if(!activeConversation(t.user.id))return;t.unread=0;for(const m of t.messages.filter(m=>!m.mine&&!m.read).slice(-30))if(send({type:"read",to:t.user.id,id:m.id}))m.read=true;persist(t)}
 function makeRow(u,kind){const row=node("button","person-row"+(selected===u.id?" active":""));row.type="button";const av=node("span","avatar");avatar(av,u);row.append(av);const details=node("span","person-details");details.append(node("strong",color(u),title(u)));const online=users.get(u.id);const t=threads.get(u.id);let sub;
@@ -70,12 +130,15 @@ function handle(d){
     if(Number.isInteger(d.count)&&d.count>=0) onlineCount=d.count;
     if(d.type==="count"){renderLists();return;}
     if(d.type==="welcome"){
-        const previous=self?.id,requested=prefs.name;self=d.self;users.clear();for(const u of d.users)users.set(u.id,u);profileSelf();if(requested&&requested!==self.name)notify("Dein Nutzername: "+self.name);retry=0;setConnection("Textchat online",true);$("joinView").hidden=true;$("workspace").hidden=false;
+        const previous=self?.id,requested=prefs.name;self=d.self;users.clear();photoCache.clear();photoRequested.clear();for(const u of d.users)users.set(u.id,u);profileSelf();if(prefs.photo)submitPhoto(prefs.photo);if(requested&&requested!==self.name)notify("Dein Nutzername: "+self.name);retry=0;setConnection("Textchat online",true);$("joinView").hidden=true;$("workspace").hidden=false;
         if(previous!==self.id){threads.clear();pendingLoad=readLocal(self.id).then(()=>{refresh();if(selected)renderMessages()})}
         refresh();
     }else if(d.type==="profile"){self=d.self;profileSelf();refresh()}
-    else if(d.type==="upsert"){users.set(d.user.id,d.user);const t=threads.get(d.user.id);if(t){t.user=d.user;persist(t)}refresh()}
-    else if(d.type==="leave"){users.delete(d.id);refresh();if(contactId===d.id&&$("contactDialog").open){$("contactNotice").textContent="Nutzer ist gerade nicht erreichbar.";$("contactHeart").disabled=$("contactWink").disabled=true;$("contactInterestsBox").hidden=$("contactBioBox").hidden=true}}
+    else if(d.type==="photo"){receivePhoto(d)}
+    else if(d.type==="photo-saved"){if(pendingPhoto!==null){const changed=prefs.photo!==pendingPhoto;prefs.photo=pendingPhoto;pendingPhoto=null;clearTimeout(photoAckTimer);self.photoVersion=d.version;savePrefs();avatar($("selfAvatar"),self);if(changed)notify("Profilfoto gespeichert.")}}
+    else if(d.type==="photo-error"){pendingPhoto=null;clearTimeout(photoAckTimer);notify(d.message)}
+    else if(d.type==="upsert"){if(users.get(d.user.id)?.photoVersion!==d.user.photoVersion)clearPhoto(d.user.id);users.set(d.user.id,d.user);if(contactId===d.user.id&&$("contactDialog").open)avatar($("contactAvatar"),d.user);const t=threads.get(d.user.id);if(t){t.user=d.user;persist(t)}refresh()}
+    else if(d.type==="leave"){users.delete(d.id);clearPhoto(d.id);if(contactId===d.id&&$("contactDialog").open)paintAvatar($("contactAvatar"),"",$("contactAvatar").dataset.photoInitial||"?");refresh();if(contactId===d.id&&$("contactDialog").open){$("contactNotice").textContent="Nutzer ist gerade nicht erreichbar.";$("contactHeart").disabled=$("contactWink").disabled=true;$("contactInterestsBox").hidden=$("contactBioBox").hidden=true}}
     else if(d.type==="message"){const person=d.from;if(prefs.blocks.includes(person.id))return;pendingLoad.then(()=>{if(!self)return;users.set(person.id,person);const t=getThread(person);if(t.messages.some(m=>m.id===d.id))return;t.messages.push({id:d.id,text:d.text,at:d.at,mine:false,read:false,senderName:person.name,senderGender:person.gender});if(!activeConversation(person.id))t.unread++;else readThread(t);persist(t);if(selected===person.id)renderMessages();refresh()})}
     else if(d.type==="profile-detail"){if($("contactDialog").open&&contactId===d.user.id&&users.has(d.user.id)&&!prefs.blocks.includes(d.user.id))showContact(d.user,true)}
     else if(d.type==="flirt"||d.type==="flirt-sent"){const mine=d.type==="flirt-sent",person=mine?users.get(d.to)||threads.get(d.to)?.user:d.from;if(!person||prefs.blocks.includes(person.id)||!["heart","wink"].includes(d.kind))return;pendingLoad.then(()=>{if(!self||prefs.blocks.includes(person.id))return;const t=getThread(users.get(person.id)||person);if(t.messages.some(m=>m.id===d.id))return;const heart=d.kind==="heart";const text=mine?(heart?"Ein Herz gesendet ❤️":"Ein Zwinkern gesendet 😉"):(heart?"Schickt dir ein Herz ❤️":"Zwinkert dir zu 😉");t.messages.push({id:d.id,text,at:d.at,mine,flirt:true,state:mine?"sent":undefined,read:false,senderName:mine?self.name:person.name,senderGender:mine?self.gender:person.gender});if(!mine){if(!activeConversation(person.id))t.unread++;else readThread(t);notify(person.name+(heart?" schickt dir ein Herz ❤️":" zwinkert dir zu 😉"))}else{if($("contactDialog").open&&contactId===person.id)$("contactNotice").textContent=heart?"Herz gesendet ❤️":"Zwinkern gesendet 😉";notify(heart?"Herz gesendet ❤️":"Zwinkern gesendet 😉")}persist(t);if(selected===person.id)renderMessages();refresh()})}
@@ -94,7 +157,7 @@ function connect(){
     socket.onopen=()=>{if(ws===socket)send({type:"join",secret,name:prefs.name,gender:prefs.gender,city:prefs.city,age:prefs.age,interests:prefs.interests,bio:prefs.bio,blocks:prefs.blocks})};
     socket.onmessage=e=>{if(ws!==socket)return;try{handle(JSON.parse(e.data))}catch{notify("Eine Nachricht konnte nicht verarbeitet werden.")}};
     socket.onerror=()=>{};
-    socket.onclose=e=>{if(ws!==socket)return;if($("contactDialog").open){$("contactNotice").textContent="Verbindung unterbrochen.";$("contactHeart").disabled=$("contactWink").disabled=true;$("contactInterestsBox").hidden=$("contactBioBox").hidden=true}users.clear();onlineCount=0;setConnection("Offline");for(const t of threads.values()){let changed=false;for(const m of t.messages)if(m.mine&&m.state==="pending"){m.state="failed";changed=true}if(changed)persist(t)}refresh();if(selected)renderMessages();if(e.code===1008)desired=false;if(desired){clearTimeout(retryTimer);retryTimer=setTimeout(connect,Math.min(15000,1000*2**Math.min(retry++,4)))}else if(!self)$("joinError").textContent=$("joinError").textContent||"Verbindung nicht möglich. Bitte erneut versuchen."};
+    socket.onclose=e=>{if(ws!==socket)return;if(pendingPhoto!==null){pendingPhoto=null;clearTimeout(photoAckTimer);notify("Foto konnte nicht bestätigt werden. Bitte erneut versuchen.")}if($("contactDialog").open){$("contactNotice").textContent="Verbindung unterbrochen.";$("contactHeart").disabled=$("contactWink").disabled=true;$("contactInterestsBox").hidden=$("contactBioBox").hidden=true}users.clear();photoCache.clear();photoRequested.clear();paintAvatar($("contactAvatar"),"",$("contactAvatar").dataset.photoInitial||"?");onlineCount=0;setConnection("Offline");for(const t of threads.values()){let changed=false;for(const m of t.messages)if(m.mine&&m.state==="pending"){m.state="failed";changed=true}if(changed)persist(t)}refresh();if(selected)renderMessages();if(e.code===1008)desired=false;if(desired){clearTimeout(retryTimer);retryTimer=setTimeout(connect,Math.min(15000,1000*2**Math.min(retry++,4)))}else if(!self)$("joinError").textContent=$("joinError").textContent||"Verbindung nicht möglich. Bitte erneut versuchen."};
 }
 $("joinName").value=prefs.name;$("joinGender").value=prefs.gender;$("joinCity").value=prefs.city;
 $("joinForm").onsubmit=async e=>{e.preventDefault();if(!$("ageConfirm").checked)return;if(!["m","f"].includes($("joinGender").value)){$("joinError").textContent="Bitte wähle Mann oder Frau.";$("joinGender").focus();return;}if(ws?.readyState===WebSocket.CONNECTING||ws?.readyState===WebSocket.OPEN)return;prefs.name=$("joinName").value.trim();prefs.gender=$("joinGender").value;prefs.city=$("joinCity").value.trim();savePrefs();$("joinError").textContent="";desired=true;await openDb();connect()};
@@ -106,14 +169,18 @@ document.querySelectorAll("[data-screen]").forEach(b=>b.onclick=()=>mobile(b.dat
 $("peopleSearch").oninput=renderLists;$("showPeople").onclick=$("inboxPeople").onclick=()=>mobile("people");$("chatBack").onclick=()=>mobile("inbox");
 let contactId=null;
 function showContact(u,details=false){avatar($("contactAvatar"),u);$("contactName").textContent=title(u);$("contactName").className=color(u);const available=users.has(u.id)&&!prefs.blocks.includes(u.id)&&ws?.readyState===WebSocket.OPEN;$("contactInfo").textContent=[available?statusText[u.status]||"Online":"Offline",u.age?u.age+" Jahre (Eigenangabe)":"",u.city].filter(Boolean).join(" · ");$("contactInterestsBox").hidden=!details||!u.interests;$("contactInterests").textContent=details?u.interests||"":"";$("contactBioBox").hidden=!details||!u.bio;$("contactBio").textContent=details?u.bio||"":"";$("contactNotice").textContent=!available?"Nutzer ist gerade nicht erreichbar.":!details?"Profil wird geladen …":!u.age&&!u.interests&&!u.bio?"Keine weiteren Profilangaben.":"";$("contactHeart").disabled=$("contactWink").disabled=!available}
-function openContact(){const u=users.get(selected)||threads.get(selected)?.user;if(!u||prefs.blocks.includes(u.id))return;contactId=u.id;showContact(u);$("contactDialog").showModal();if(users.has(u.id)&&!send({type:"profile-get",to:u.id}))$("contactNotice").textContent="Keine Verbindung."}
+function openContact(){const u=users.get(selected)||threads.get(selected)?.user;if(!u||prefs.blocks.includes(u.id))return;contactId=u.id;showContact(u);$("contactDialog").showModal();schedulePhotos();if(users.has(u.id)&&!send({type:"profile-get",to:u.id}))$("contactNotice").textContent="Keine Verbindung."}
 $("partnerAvatar").onclick=$("partnerProfile").onclick=openContact;
 $("contactWrite").onclick=()=>{$("contactDialog").close();if(contactId===selected&&!$("messageInput").disabled)$("messageInput").focus()};
 function flirt(kind){if(!contactId||!users.has(contactId)||!send({type:"flirt",to:contactId,kind}))$("contactNotice").textContent="Nutzer ist nicht erreichbar."}
 $("contactHeart").onclick=()=>flirt("heart");$("contactWink").onclick=()=>flirt("wink");
-function profile(){if(!self)return;$("profileName").value=self.name;$("profileGender").value=self.gender;$("profileCity").value=self.city;$("profileStatus").value=self.status;$("profileAge").value=self.age??prefs.age;$("profileInterests").value=self.interests??prefs.interests;$("profileBio").value=self.bio??prefs.bio;$("profileDialog").showModal()}
+function setDraftPhoto(data){photoDraft=data;paintAvatar($("photoPreview"),data,(self?.name?.[0]||"?").toUpperCase());$("removePhoto").disabled=!data}
+$("profilePhoto").onchange=async()=>{const file=$("profilePhoto").files?.[0];$("profilePhoto").value="";if(!file)return;const job=++photoJob;photoLoading=true;$("profileSave").disabled=true;$("photoHint").textContent="Foto wird verkleinert …";try{const data=await compressPhoto(file);if(job!==photoJob)return;setDraftPhoto(data);$("photoHint").textContent="Foto bereit · mit Speichern veröffentlichen."}catch(e){if(job===photoJob)$("photoHint").textContent=e.message||"Foto konnte nicht gelesen werden."}finally{if(job===photoJob){photoLoading=false;$("profileSave").disabled=false}}};
+$("removePhoto").onclick=()=>{++photoJob;photoLoading=false;$("profileSave").disabled=false;setDraftPhoto("");$("photoHint").textContent="Foto wird beim Speichern entfernt."};
+$("profileDialog").addEventListener("close",()=>{++photoJob;photoLoading=false;$("profileSave").disabled=false});
+function profile(){if(!self)return;setDraftPhoto(prefs.photo);$("photoPreview").className="avatar "+color(self);$("photoHint").textContent="Freiwillig · nur während deiner Online-Sitzung sichtbar.";$("profileName").value=self.name;$("profileGender").value=self.gender;$("profileCity").value=self.city;$("profileStatus").value=self.status;$("profileAge").value=self.age??prefs.age;$("profileInterests").value=self.interests??prefs.interests;$("profileBio").value=self.bio??prefs.bio;$("profileDialog").showModal()}
 $("profileButton").onclick=$("mobileProfile").onclick=profile;
-$("profileForm").onsubmit=e=>{e.preventDefault();if(!["m","f"].includes($("profileGender").value)){notify("Bitte wähle Mann oder Frau.");return;}if(send({type:"profile",name:$("profileName").value,gender:$("profileGender").value,city:$("profileCity").value,status:$("profileStatus").value,age:$("profileAge").value,interests:$("profileInterests").value,bio:$("profileBio").value}))$("profileDialog").close();else notify("Keine Verbindung.")};
+$("profileForm").onsubmit=e=>{e.preventDefault();if(photoLoading)return;if(pendingPhoto!==null){notify("Bitte warte, bis das Profilfoto gespeichert ist.");return;}if(!["m","f"].includes($("profileGender").value)){notify("Bitte wähle Mann oder Frau.");return;}if(send({type:"profile",name:$("profileName").value,gender:$("profileGender").value,city:$("profileCity").value,status:$("profileStatus").value,age:$("profileAge").value,interests:$("profileInterests").value,bio:$("profileBio").value})){if(photoDraft!==prefs.photo){if(!submitPhoto(photoDraft)){notify("Foto konnte nicht gesendet werden.");return}}$("profileDialog").close()}else notify("Keine Verbindung.")};
 $("logout").onclick=()=>{desired=false;clearTimeout(retryTimer);ws?.close();location.href="/"};
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
 $("moreButton").onclick=()=>$("optionsDialog").showModal();
@@ -121,7 +188,7 @@ function togglePref(key,id){const a=prefs[key];prefs[key]=a.includes(id)?a.filte
 $("starButton").onclick=()=>{if(selected)togglePref("favorites",selected)};
 $("pinButton").onclick=()=>{if(selected)togglePref("pins",selected);$("optionsDialog").close()};
 $("clearButton").onclick=()=>{if(!selected||!confirm("Diesen lokalen Nachrichtenverlauf löschen?"))return;const t=threads.get(selected);t.messages=[];t.unread=0;deleteThread(selected);renderMessages();renderLists();$("optionsDialog").close()};
-$("blockButton").onclick=()=>{if(!selected||!confirm("Diesen Nutzer blockieren?"))return;const id=selected;prefs.blocks=[...new Set([...prefs.blocks,id])].slice(-200);savePrefs();send({type:"block",to:id});users.delete(id);$("optionsDialog").close();hideChat();notify("Nutzer blockiert.")};
+$("blockButton").onclick=()=>{if(!selected||!confirm("Diesen Nutzer blockieren?"))return;const id=selected;prefs.blocks=[...new Set([...prefs.blocks,id])].slice(-200);savePrefs();send({type:"block",to:id});users.delete(id);clearPhoto(id);$("optionsDialog").close();hideChat();notify("Nutzer blockiert.")};
 $("reportButton").onclick=()=>{if(!selected)return;if(send({type:"report",to:selected,reason:$("reportReason").value}))$("optionsDialog").close();else notify("Keine Verbindung.")};
 for(const e of ["😊","😂","❤️","👍","👋","😄","😉","😍","🙌","😎","🎉","😅"]){const b=node("button","",e);b.type="button";b.onclick=()=>{$("messageInput").value+=e;$("messageInput").focus();$("emojiPanel").hidden=true};$("emojiPanel").append(b)}
 $("emojiButton").onclick=()=>$("emojiPanel").hidden=!$("emojiPanel").hidden;
