@@ -238,6 +238,54 @@ const matchMetaBar = document.getElementById("matchMetaBar");
 // Für Profil-Logik
 const genderSelect = document.getElementById("gender");
 const searchSelect = document.getElementById("search");
+let womenQuota = null;
+let quotaRefreshRequested = false;
+let quotaFallback = false;
+function updateQuotaDisplay() {
+    const info = document.getElementById("womenQuota");
+    const live = document.getElementById("liveWomenQuota");
+    const selected = searchSelect.value === "female";
+    const cooling = Boolean(womenQuota?.resetAt && womenQuota.resetAt > Date.now());
+    if (!cooling && womenQuota?.remaining > 0) quotaFallback = false;
+    const visible = selected || quotaFallback;
+    if (info) info.hidden = !visible;
+    if (live) live.hidden = !visible;
+    if (!visible && !womenQuota?.resetAt) return;
+    let short = "Tokens: –", detail = "Token-Stand wird geladen …";
+    if (womenQuota) {
+        const seconds = Math.max(0, Math.ceil((womenQuota.resetAt - Date.now()) / 1000));
+        short = womenQuota.remaining + "/" + womenQuota.max + " Tokens";
+        const time = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+        detail = short + (seconds ? " · Frauen wieder in " + time : " · nur bei verbundenem Frauen-Chat");
+        if (quotaFallback) {
+            short = "Zufall · " + (seconds ? time : short);
+            detail = "Zufallssuche aktiv · " + detail;
+        }
+        if (womenQuota.resetAt && seconds === 0 && !quotaRefreshRequested) {
+            quotaRefreshRequested = sendHistoryEvent({type:"quota-get"});
+        }
+    }
+    if (info) info.textContent = detail;
+    if (live) live.textContent = short;
+}
+function applyQuota(data) {
+    womenQuota = { remaining: data.remaining, max: data.max, resetAt: data.resetAt };
+    quotaRefreshRequested = false;
+    updateQuotaDisplay();
+}
+function quotaExhausted() {
+    return searchSelect.value === "female" && womenQuota && womenQuota.remaining <= 0 &&
+        (!womenQuota.resetAt || womenQuota.resetAt > Date.now());
+}
+function switchToRandomSearch() {
+    quotaFallback = true;
+    searchSelect.value = "all";
+    searchSelect.dispatchEvent(new Event("change", { bubbles:true }));
+    updateQuotaDisplay();
+}
+searchSelect.addEventListener("change", updateQuotaDisplay);
+setInterval(updateQuotaDisplay, 1000);
+updateQuotaDisplay();
 const countrySelect = document.getElementById("country");
 const locationInput = document.getElementById("locationText");
 
@@ -1311,6 +1359,7 @@ function createPeerConnection() {
         const state = pc.iceConnectionState;
 
         if (state === "connected" || state === "completed") {
+            if (matchId && matchId === currentMatchId) sendHistoryEvent({type:"match-connected",matchId});
             if (disconnectGraceTimer) {
                 clearTimeout(disconnectGraceTimer);
                 disconnectGraceTimer = null;
@@ -1325,6 +1374,7 @@ function createPeerConnection() {
         }
 
         if (state === "failed" || state === "closed") {
+            if (state === "failed" && matchId && matchId === currentMatchId) sendHistoryEvent({type:"match-failed",matchId});
             if (disconnectGraceTimer) {
                 clearTimeout(disconnectGraceTimer);
                 disconnectGraceTimer = null;
@@ -1340,6 +1390,7 @@ function bindSignalingSocket(socket) {
         if (socket !== ws) return;
         reconnectDelay = 1000;
         historyNotice = "";
+        quotaRefreshRequested = false;
         startBtn.disabled = cameraStartPending;
         stopBtn.disabled = false;
         renderVideoHistory();
@@ -1361,6 +1412,8 @@ function bindSignalingSocket(socket) {
         if (socket !== ws) return;
         stopPresenceMonitor();
         setOnlineCount();
+        womenQuota = null;
+        updateQuotaDisplay();
         videoHistory = [];
         reconnectState = null;
         historyNotice = "Verbindung zum Server getrennt.";
@@ -1386,6 +1439,11 @@ socket.onmessage = async (event) => {
     if (data.type === "presence-pong") {
         clearTimeout(presenceDeadline);
         presenceDeadline = null;
+        return;
+    }
+    if (data.type === "quota-state" || data.type === "quota-limit") {
+        applyQuota(data);
+        if (data.type === "quota-limit") switchToRandomSearch();
         return;
     }
     if (data.type === "history") {
@@ -1549,6 +1607,7 @@ document.addEventListener("visibilitychange", () => {
 // --- Buttons ---
 startBtn.onclick = async () => {
     if (cameraStartPending || signalingBanned) return;
+    if (quotaExhausted()) switchToRandomSearch();
     manualStopRequested = false;
     manualNextRequested = false;
     if (ws.readyState !== WebSocket.OPEN) {
@@ -1605,6 +1664,7 @@ startBtn.onclick = async () => {
 };
 
 nextBtn.onclick = async () => {
+    if (quotaExhausted()) switchToRandomSearch();
     manualStopRequested = false;
     manualNextRequested = true;
     clearPartnerSession();
