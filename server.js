@@ -14,6 +14,97 @@ app.use(express.static("public"));
 const waitingClients = [];
 const pairs = new Map();
 const profiles = new Map();
+// Ephemeral video-chat history: no database, media, chat text or IPs in entries.
+const HISTORY_TTL = 15 * 60 * 1000;
+const REQUEST_TTL = 25 * 1000;
+const historySessions = new Map();
+const reconnectRequests = new Map();
+
+function pruneHistory(ws) {
+    ws.recentPartners = (ws.recentPartners || []).filter(entry =>
+        Date.now() - entry.at < HISTORY_TTL
+    ).slice(0, 10);
+    return ws.recentPartners;
+}
+
+function rememberPartner(ws, partner) {
+    if (!ws.historyEnabled || !partner.historyEnabled || isBlocked(ws, partner)) return;
+    ws.recentPartners = [
+        { id: crypto.randomUUID(), target: partner.historySession, at: Date.now() },
+        ...pruneHistory(ws).filter(entry => entry.target !== partner.historySession)
+    ].slice(0, 10);
+}
+
+function canReconnect(a, b) {
+    return a !== b && isOpen(a) && isOpen(b) && a.historyEnabled && b.historyEnabled &&
+        a.chatActive && b.chatActive && !a.startPending && !b.startPending &&
+        !bannedAddresses.has(a.clientAddress) && !bannedAddresses.has(b.clientAddress) &&
+        pairs.get(a) !== b && !isBlocked(a, b);
+}
+
+function sendHistory(ws) {
+    if (!ws.historyEnabled) return;
+    sendJson(ws, { type: "history", entries: pruneHistory(ws).map(entry => ({
+        id: entry.id, at: entry.at,
+        available: Boolean(!entry.requested && canReconnect(ws, historySessions.get(entry.target)))
+    })) });
+}
+
+function endReconnect(request, message) {
+    if (reconnectRequests.get(request.id) !== request) return;
+    reconnectRequests.delete(request.id);
+    clearTimeout(request.timer);
+    for (const ws of [request.from, request.to]) {
+        if (ws.pendingReconnect === request) ws.pendingReconnect = null;
+        sendJson(ws, { type: "reconnect-result", id: request.id, message });
+        sendHistory(ws);
+    }
+}
+
+function cancelReconnect(ws) {
+    if (ws.pendingReconnect) endReconnect(ws.pendingReconnect, "Anfrage beendet.");
+}
+
+function requestReconnect(ws, id) {
+    const entry = pruneHistory(ws).find(item => item.id === id);
+    const target = entry && historySessions.get(entry.target);
+    if (!entry || entry.requested || !canReconnect(ws, target) ||
+        ws.pendingReconnect || target.pendingReconnect ||
+        Date.now() - (ws.lastReconnectAt || 0) < 15000) {
+        sendJson(ws, { type: "reconnect-result", message: "Dieser Chatpartner ist gerade nicht verfügbar." });
+        sendHistory(ws);
+        return;
+    }
+    entry.requested = true; // one invitation per encounter, including refusals
+    ws.lastReconnectAt = Date.now();
+    const request = { id: crypto.randomUUID(), from: ws, to: target, entryId: entry.id };
+    request.timer = setTimeout(() => endReconnect(request, "Anfrage abgelaufen."), REQUEST_TTL);
+    request.timer.unref?.();
+    reconnectRequests.set(request.id, request);
+    ws.pendingReconnect = target.pendingReconnect = request;
+    sendJson(ws, { type: "reconnect-sent", id: request.id });
+    sendJson(target, { type: "reconnect-invite", id: request.id, at: entry.at });
+    sendHistory(ws);
+}
+
+function respondReconnect(ws, data) {
+    const request = reconnectRequests.get(data.id);
+    if (!request || request.to !== ws) return;
+    if (data.accept !== true) return endReconnect(request, "Anfrage abgelehnt.");
+    const { from, to } = request;
+    if (!canReconnect(from, to) || !pruneHistory(from).some(entry => entry.id === request.entryId)) {
+        return endReconnect(request, "Chatpartner nicht mehr verfügbar.");
+    }
+    endReconnect(request, "Anfrage angenommen. Verbindung wird aufgebaut.");
+    releaseClient(from, true);
+    releaseClient(to, true);
+    matchClients(from, to);
+}
+
+const historyCleanup = setInterval(() => {
+    for (const ws of historySessions.values()) pruneHistory(ws);
+}, 60000);
+historyCleanup.unref?.();
 const reports = [];
 const adminMessages = [];
 const bannedAddresses = new Set();
@@ -486,6 +577,8 @@ function isBlocked(firstWs, secondWs) {
     const firstAddress = firstWs?.clientAddress;
     const secondAddress = secondWs?.clientAddress;
 
+    if (firstWs?.sessionBlocks?.has(secondWs?.historySession) ||
+        secondWs?.sessionBlocks?.has(firstWs?.historySession)) return true;
     if (!firstAddress || !secondAddress) return false;
 
     return (
@@ -641,6 +734,10 @@ function findWaitingMatch(ws) {
 }
 
 function matchClients(firstWs, secondWs) {
+    cancelReconnect(firstWs);
+    cancelReconnect(secondWs);
+    const matchId = crypto.randomUUID();
+    firstWs.matchId = secondWs.matchId = matchId;
     removeFromWaiting(firstWs);
     removeFromWaiting(secondWs);
 
@@ -653,12 +750,14 @@ function matchClients(firstWs, secondWs) {
 
     firstWs.send(JSON.stringify({
         type: "matched",
+        matchId,
         should_offer: true,
         partner: getPublicProfile(secondProfile),
         distanceKm
     }));
     secondWs.send(JSON.stringify({
         type: "matched",
+        matchId,
         should_offer: false,
         partner: getPublicProfile(firstProfile),
         distanceKm
@@ -666,13 +765,20 @@ function matchClients(firstWs, secondWs) {
 }
 
 function releaseClient(ws, notifyPartner = true) {
+    cancelReconnect(ws);
     removeFromWaiting(ws);
 
     const partner = pairs.get(ws);
     if (!partner) return;
 
+    cancelReconnect(partner);
     pairs.delete(ws);
     pairs.delete(partner);
+    ws.matchId = partner.matchId = null;
+    rememberPartner(ws, partner);
+    rememberPartner(partner, ws);
+    sendHistory(ws);
+    sendHistory(partner);
 
     if (notifyPartner && isOpen(partner)) {
         sendJson(partner, { type: "partner-left" });
@@ -757,6 +863,9 @@ app.post("/admin/disconnect", requireAdmin, (req, res) => {
         return res.status(404).json({ ok: false, error: "Nutzer nicht gefunden" });
     }
 
+    targetClient.chatActive = false;
+    targetClient.startRevision++;
+    targetClient.startPending = false;
     releaseClient(targetClient, true);
     removeFromWaiting(targetClient);
 
@@ -957,6 +1066,12 @@ app.post("/api/direct-chat/clear", async (req, res) => {
 
 wss.on("connection", (ws, req) => {
     ws.clientId = nextClientId++;
+    ws.historySession = crypto.randomUUID();
+    ws.recentPartners = [];
+    ws.sessionBlocks = new Set();
+    historySessions.set(ws.historySession, ws);
+    ws.chatActive = false;
+    ws.startRevision = 0;
     ws.clientAddress = normalizeIp(getClientAddress(req));
     ws.connectedAt = new Date().toISOString();
     ws.geo = {
@@ -974,6 +1089,7 @@ wss.on("connection", (ws, req) => {
 
     if (bannedAddresses.has(ws.clientAddress)) {
         sendJson(ws, { type: "banned" });
+        historySessions.delete(ws.historySession);
         ws.close();
         return;
     }
@@ -990,13 +1106,20 @@ wss.on("connection", (ws, req) => {
         }
 
         if (data.type === "start") {
+            const revision = ++ws.startRevision;
+            ws.historyEnabled = data.historyV1 === true;
+            ws.chatActive = true;
+            ws.startPending = true;
+            releaseClient(ws, true);
             const profile = normalizeProfile(data);
             if (profile.locationText) {
                 profile.location = await geocodeLocationText(profile.locationText);
             }
 
+            if (!isOpen(ws) || ws.startRevision !== revision || bannedAddresses.has(ws.clientAddress)) return;
+            ws.startPending = false;
             profiles.set(ws, profile);
-            releaseClient(ws, false);
+            sendHistory(ws);
             removeFromWaiting(ws);
 
             const partner = findWaitingMatch(ws);
@@ -1007,7 +1130,18 @@ wss.on("connection", (ws, req) => {
                 waitingClients.push(ws);
                 sendJson(ws, { type: "no-match" });
             }
+        } else if (data.type === "history-get") {
+            sendHistory(ws);
+        } else if (data.type === "reconnect-request") {
+            requestReconnect(ws, data.id);
+        } else if (data.type === "reconnect-response") {
+            respondReconnect(ws, data);
+        } else if (data.type === "reconnect-cancel") {
+            if (ws.pendingReconnect?.id === data.id) cancelReconnect(ws);
         } else if (data.type === "next" || data.type === "stop") {
+            ws.startRevision++;
+            ws.startPending = false;
+            ws.chatActive = false;
             releaseClient(ws, true);
 
             if (data.type === "stop") {
@@ -1036,6 +1170,10 @@ wss.on("connection", (ws, req) => {
             const partner = pairs.get(ws);
 
             if (partner) {
+                ws.sessionBlocks.add(partner.historySession);
+                partner.sessionBlocks.add(ws.historySession);
+                ws.recentPartners = pruneHistory(ws).filter(entry => entry.target !== partner.historySession);
+                partner.recentPartners = pruneHistory(partner).filter(entry => entry.target !== ws.historySession);
                 addMutualBlock(ws.clientAddress, partner.clientAddress);
                 releaseClient(ws, true);
 
@@ -1043,8 +1181,8 @@ wss.on("connection", (ws, req) => {
             }
         } else if (["offer", "answer", "candidate"].includes(data.type)) {
             const partner = pairs.get(ws);
-            if (isOpen(partner)) {
-                sendJson(partner, data);
+            if (isOpen(partner) && (!ws.historyEnabled || data.matchId === ws.matchId)) {
+                sendJson(partner, { ...data, matchId: ws.matchId });
             }
         } else {
             sendJson(ws, { type: "error", message: `Unbekannter Nachrichtentyp: ${data.type}` });
@@ -1053,7 +1191,12 @@ wss.on("connection", (ws, req) => {
 
     ws.on("close", () => {
         console.log("Client getrennt");
+        ws.chatActive = false;
+        ws.startRevision++;
+        historySessions.delete(ws.historySession);
         releaseClient(ws, true);
+        ws.recentPartners = [];
+        for (const client of historySessions.values()) client.sessionBlocks.delete(ws.historySession);
         removeFromWaiting(ws);
         profiles.delete(ws);
         broadcastUserCount();
