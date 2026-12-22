@@ -70,12 +70,13 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
             if(!d||typeof d.type!=="string"||!allowed(ws,d.type)){send(ws,{type:"error",message:"Zu viele Anfragen. Bitte kurz warten."});return;}
             if(isBanned(ws.address)){ws.close(1008);return;}
             if(d.type==="join"&&!ws.communityUser){
+                if(!["m","f"].includes(d.gender)){send(ws,{type:"gender-required",message:"Bitte wähle Mann oder Frau, um den Textchat zu betreten."});ws.close(1008,"Geschlecht erforderlich");return;}
                 if(typeof d.secret!=="string"||!/^[a-f0-9]{64}$/.test(d.secret)){ws.close(1008,"Ungültige Identität");return;}
                 const id=crypto.createHash("sha256").update("community-v1:"+d.secret).digest("hex").slice(0,40);
                 const old=users.get(id);
                 if(users.size>=MAX_USERS&&!old){send(ws,{type:"error",message:"Textchat ist gerade voll. Bitte später erneut versuchen."});ws.close(1013);return;}
                 if(old){send(old.ws,{type:"replaced"});old.ws.close(1000,"Neue Sitzung");unlink(old.ws);}
-                const u={id,ws,name:chooseName(d.name,id),gender:["m","f"].includes(d.gender)?d.gender:"",city:safeText(d.city,40),status:"online",blocks:new Set(Array.isArray(d.blocks)?d.blocks.filter(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x)).slice(0,200):[])};
+                const u={id,ws,name:chooseName(d.name,id),gender:d.gender,city:safeText(d.city,40),status:"online",blocks:new Set(Array.isArray(d.blocks)?d.blocks.filter(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x)).slice(0,200):[])};
                 ws.communityUser=u;users.set(id,u);names.set(key(u.name),id);
                 clearTimeout(timeout);
                 send(ws,{type:"welcome",self:publicUser(u),users:[...users.values()].filter(x=>x!==u&&!blocked(u,x)).map(publicUser),count:users.size});
@@ -85,9 +86,10 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
             const self=ws.communityUser;
             if(!self||users.get(self.id)!==self)return;
             if(d.type==="profile"){
+                if(!["m","f"].includes(d.gender)){send(ws,{type:"error",message:"Bitte wähle Mann oder Frau."});return;}
                 names.delete(key(self.name));
                 self.name=chooseName(d.name,self.id);names.set(key(self.name),self.id);
-                self.gender=["m","f"].includes(d.gender)?d.gender:"";self.city=safeText(d.city,40);
+                self.gender=d.gender;self.city=safeText(d.city,40);
                 self.status=["online","away","busy"].includes(d.status)?d.status:"online";
                 send(ws,{type:"profile",self:publicUser(self)});
                 broadcastVisible("upsert",self);return;
