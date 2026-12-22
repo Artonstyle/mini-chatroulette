@@ -273,7 +273,7 @@
     .galaxy-welcome, .galaxy-choices, .galaxy-online-label { display:none; }
     .roulette-design-switch {
       min-height:40px; padding:9px 10px; text-align:left; border-radius:12px;
-      border:1px solid #67517c; background:#251b36; color:#e4caff;
+      border:1px solid #31586b; background:#142b3a; color:#d6f6ff;
       font:600 13px/1.3 system-ui,sans-serif; cursor:pointer; touch-action:manipulation;
     }
     #rouletteDesignDesktop { display:none; }
@@ -281,26 +281,26 @@
       #rouletteDesignDesktop { display:block; position:fixed; bottom:14px; left:14px; z-index:90; }
     }
     html.roulette-galaxy body {
-      --ui-panel:#191222; --ui-raised:#251b34; --ui-field:#140e1d;
-      --ui-accent:#d5a5ff; --ui-secondary:#ff84ce; --ui-ink:#190a29; --ui-border:#4d365d;
-      --mobile-bg:#100a18; --mobile-panel:#191222; --mobile-raised:#251b34; --mobile-line:#4d365d; --mobile-accent:#d5a5ff;
-      --panel-border:#4d365d; --text-main:#f6efff; --text-soft:#c2b3d2;
-      background:radial-gradient(ellipse at 14% 12%,#49245b66,transparent 42%),radial-gradient(ellipse at 88% 73%,#5a215344,transparent 45%),#100a18 !important;
+      --ui-panel:#101c2a; --ui-raised:#172b3b; --ui-field:#0b1725;
+      --ui-accent:#91e7ff; --ui-secondary:#46b8ff; --ui-ink:#061923; --ui-border:#28516a;
+      --mobile-bg:#070b15; --mobile-panel:#101c2a; --mobile-raised:#172b3b; --mobile-line:#28516a; --mobile-accent:#91e7ff;
+      --panel-border:#28516a; --text-main:#effaff; --text-soft:#a6c4d6;
+      background:radial-gradient(ellipse at 14% 12%,#124c7866,transparent 42%),radial-gradient(ellipse at 88% 73%,#087d9944,transparent 45%),#070b15 !important;
     }
-    html.roulette-galaxy body:is(.theme-1,.theme-2,.theme-3) :is(header,.mobile-logo) { color:#eee0ff !important; }
+    html.roulette-galaxy body:is(.theme-1,.theme-2,.theme-3) :is(header,.mobile-logo) { color:#e6f9ff !important; }
     html.roulette-galaxy body:not(.chatting) .galaxy-welcome {
       display:block; order:-1; text-align:center; line-height:1.3;
     }
-    .galaxy-welcome .galaxy-kicker { color:#e9d8fb; font-size:14px; font-weight:600; }
+    .galaxy-welcome .galaxy-kicker { color:#d6edf9; font-size:14px; font-weight:600; }
     .galaxy-welcome h1 {
       font:800 clamp(24px,6.8vw,32px)/1.2 system-ui,sans-serif; letter-spacing:-.7px;
-      margin:2px 0 6px; color:#e1b5ff;
-      background:linear-gradient(100deg,#b989ff 12%,#ff7ac4 88%);
+      margin:2px 0 6px; color:#b9f5ff;
+      background:linear-gradient(100deg,#79e5ff 12%,#c3f6ff 88%);
       background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent;
-      filter:drop-shadow(0 0 9px #c46cff65);
+      filter:drop-shadow(0 0 9px #00d9ff65);
     }
     .galaxy-welcome p { margin:0 0 4px; color:var(--text-soft); font-size:12px; }
-    .galaxy-welcome strong { font-size:13px; color:#f1ddff; font-weight:700; }
+    .galaxy-welcome strong { font-size:13px; color:#def5ff; font-weight:700; }
     html.roulette-galaxy .classic-online-label { display:none; }
     html.roulette-galaxy .galaxy-online-label { display:inline; }
     html.roulette-galaxy body .profile-form .online-right {
@@ -315,27 +315,27 @@
     html.roulette-galaxy body .profile-form .galaxy-search-choices { grid-template-columns:repeat(3,minmax(0,1fr)); }
     html.roulette-galaxy body .profile-form :is(#gender,#search,.mobile-inline-select:has(#gender),.mobile-inline-select:has(#search)) { display:none !important; }
     html.roulette-galaxy .galaxy-choices button {
-      min-width:0; min-height:39px; padding:7px 4px; border:1px solid #493859; border-radius:11px;
-      background:#21182c; color:#e2d4f0; font:600 13px/1.2 system-ui,sans-serif;
+      min-width:0; min-height:39px; padding:7px 4px; border:1px solid #27485d; border-radius:11px;
+      background:#132535; color:#d2e8f5; font:600 13px/1.2 system-ui,sans-serif;
       cursor:pointer; touch-action:manipulation;
     }
-    html.roulette-galaxy .galaxy-choices button[aria-pressed="true"] { border-color:#c995ff; background:#49315f; color:#f7e8ff; box-shadow:inset 0 0 0 1px #c995ff30; }
+    html.roulette-galaxy .galaxy-choices button[aria-pressed="true"] { border-color:#65d7fa; background:#18425c; color:#ecfcff; box-shadow:inset 0 0 0 1px #65d7fa30; }
     html.roulette-galaxy body[class] :is(.btn-start,.btn-next,.btn-send,.auth-primary-btn) {
-      background:linear-gradient(110deg,#b681f4,#ed8bc9) !important; color:#1b0e24 !important; border-color:transparent !important;
+      background:linear-gradient(110deg,#55d2ef,#93e7ff) !important; color:#061b27 !important; border-color:transparent !important;
     }
-    html.roulette-galaxy body[class] :is(.profile-form,.chat-box,.auth-dialog,.mobile-bottom-nav) { border-color:#523961 !important; }
-    html.roulette-galaxy body[class] :is(#chatBox,.auth-dialog) { background:#191222 !important; }
+    html.roulette-galaxy body[class] :is(.profile-form,.chat-box,.auth-dialog,.mobile-bottom-nav) { border-color:#2b5970 !important; }
+    html.roulette-galaxy body[class] :is(#chatBox,.auth-dialog) { background:#101c2a !important; }
     html.roulette-galaxy body .profile-form :is(#rouletteNickname,#locationText,.mobile-inline-select-btn) {
-      background:#140e1d !important; border-color:#4d365d !important; color:#f6efff !important;
+      background:#0b1725 !important; border-color:#28516a !important; color:#effaff !important;
     }
-    html.roulette-galaxy body .profile-form .mobile-inline-select-menu { background:#251b34 !important; border-color:#4d365d !important; }
+    html.roulette-galaxy body .profile-form .mobile-inline-select-menu { background:#172b3b !important; border-color:#28516a !important; }
     @media(max-width:800px) {
-      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form { gap:8px; padding:15px; border-radius:23px; background:#191222f5 !important; border-color:#523961 !important; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form { gap:8px; padding:15px; border-radius:23px; background:#101c2af5 !important; border-color:#2b5970 !important; }
       html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .form-left { gap:7px; }
       html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form :is(.mobile-inline-select-btn,#rouletteNickname,#locationText) { height:40px; min-height:40px; padding:8px 10px; }
       html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .btn-start { height:44px; min-height:44px; }
       html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form #idleConnectionNotice:not([hidden]) { order:0; }
-      html.roulette-galaxy body .mobile-bottom-tab:is(.active,[aria-pressed="true"]) { color:#d5a5ff; background:#d5a5ff19; }
+      html.roulette-galaxy body .mobile-bottom-tab:is(.active,[aria-pressed="true"]) { color:#91e7ff; background:#91e7ff19; }
       body.chatting.mobile-focus-view .video-container > .remote-wrap { flex:7 1 0; }
       body.chatting.mobile-focus-view .video-container > .local-video-wrap { flex:3 1 0; }
     }
@@ -373,7 +373,7 @@
       }
       html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form {
         display:flex !important; flex-direction:column !important; width:100% !important; box-sizing:border-box;
-        padding:22px !important; gap:12px !important; margin:0 !important; border-radius:24px !important; background:#191222 !important;
+        padding:22px !important; gap:12px !important; margin:0 !important; border-radius:24px !important; background:#101c2a !important;
       }
       html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .form-left { display:flex !important; flex-direction:column !important; width:100%; gap:9px !important; }
       html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .form-left > label {
@@ -383,7 +383,7 @@
         display:block; box-sizing:border-box; width:100%; height:40px !important; margin:5px 0 0; padding:8px 12px !important; font-size:15px;
       }
       html.roulette-galaxy body:not(.chatting) .profile-form .btn-start { width:100%; margin:4px 0 0; height:44px; }
-      html.roulette-galaxy body:not(.chatting) .profile-form #idleConnectionNotice:not([hidden]) { display:block; color:#c2b3d2; font-size:12px; }
+      html.roulette-galaxy body:not(.chatting) .profile-form #idleConnectionNotice:not([hidden]) { display:block; color:#a6c4d6; font-size:12px; }
     }
   </style>
 </head>
@@ -1409,8 +1409,8 @@
       function syncDesignButtons() {
         const galaxy = document.documentElement.classList.contains("roulette-galaxy");
         for (const button of designButtons) {
-          button.textContent = galaxy ? "Design: Neon Galaxy" : "Design: Klassisch";
-          button.title = galaxy ? "Zum klassischen Design wechseln" : "Neon Galaxy wählen";
+          button.textContent = galaxy ? "Design: Neon Ice Blue" : "Design: Klassisch";
+          button.title = galaxy ? "Zum klassischen Design wechseln" : "Neon Ice Blue wählen";
           button.setAttribute("aria-label", button.title);
         }
       }
