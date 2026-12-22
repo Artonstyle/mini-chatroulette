@@ -269,6 +269,10 @@ app.get("/api/community/count", (req,res) => {
     res.setHeader("Cache-Control", "no-store");
     res.json({ count:community.count() });
 });
+app.get("/api/video/count", (req,res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ count:countVideoBrowsers(wss.clients) });
+});
 
 
 function getClientAddress(req) {
@@ -781,7 +785,7 @@ function collectAdminOverview() {
 
     return {
         stats: {
-            online: users.length,
+            online: countVideoBrowsers(wss.clients),
             waiting: waitingClients.filter((client) => client.readyState === WebSocket.OPEN).length,
             connectedPairs: uniquePairs.length,
             reports: reports.length,
@@ -795,8 +799,25 @@ function collectAdminOverview() {
     };
 }
 
+function countVideoBrowsers(clients) {
+    // Count browser identities, not individual WebSockets; never group unrelated people by their IP.
+    return new Set([...clients].filter(c=>isOpen(c)&&c.presenceMode!=="landing").map(c=>c.presenceKey||"connection:"+c.clientId)).size;
+}
+
+function readVideoPresence(req, clientId) {
+    let url;
+    try { url=new URL(req.url||"/","http://localhost"); } catch { url=new URL("http://localhost/"); }
+    const cookie=readQuotaId(req);
+    const browser=url.searchParams.get("presenceId")||"";
+    const fallback=/^[a-f0-9]{32}$/i.test(browser)?browser.toLowerCase():"";
+    return {
+        key: cookie?"browser:"+cookie:fallback?"local:"+fallback:"connection:"+clientId,
+        mode: url.searchParams.get("view")==="landing"?"landing":"video"
+    };
+}
+
 function broadcastUserCount() {
-    const count = Array.from(wss.clients).filter(isOpen).length;
+    const count = countVideoBrowsers(wss.clients);
     const message = JSON.stringify({ type: "user-count", count });
 
     wss.clients.forEach((client) => {
@@ -1260,6 +1281,9 @@ app.post("/api/direct-chat/clear", async (req, res) => {
 
 wss.on("connection", (ws, req) => {
     ws.clientId = nextClientId++;
+    const presence=readVideoPresence(req,ws.clientId);
+    ws.presenceKey=presence.key;
+    ws.presenceMode=presence.mode;
     ws.historySession = crypto.randomUUID();
     ws.recentPartners = [];
     ws.sessionBlocks = new Set();
@@ -1305,6 +1329,10 @@ wss.on("connection", (ws, req) => {
         }
 
         if (data.type === "presence-ping") {
+            if (["video","landing"].includes(data.view)) {
+                const mode=ws.chatActive||pairs.has(ws)?"video":data.view;
+                if(ws.presenceMode!==mode){ws.presenceMode=mode;broadcastUserCount();}
+            }
             sendJson(ws, { type: "presence-pong" });
         } else if (data.type === "quota-get") {
             sendQuota(ws);
@@ -1319,6 +1347,7 @@ wss.on("connection", (ws, req) => {
             const revision = ++ws.startRevision;
             ws.historyEnabled = data.historyV1 === true;
             ws.chatActive = true;
+            if(ws.presenceMode!=="video"){ws.presenceMode="video";broadcastUserCount();}
             ws.startPending = true;
             releaseClient(ws, true, true);
             const profile = normalizeProfile(data);
@@ -1426,7 +1455,7 @@ const presenceHeartbeat = setInterval(() => {
         client.isAlive = false;
         client.ping();
     }
-}, 25000);
+}, 10000);
 wss.on("close", () => clearInterval(presenceHeartbeat));
 
 const PORT = process.env.PORT || 3000;
