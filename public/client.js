@@ -9,7 +9,27 @@ try {
     document.body?.classList.remove("custom-bg-active");
     document.body?.style.removeProperty("--custom-bg-image");
 } catch (_) {}
-let ws = new WebSocket(WS_URL);
+// A stable, anonymous browser ID is used only when the server's signed cookie is unavailable.
+let presenceBrowserId="";
+try {
+    presenceBrowserId=localStorage.getItem("roulette-presence-id")||"";
+    if(!/^[a-f0-9]{32}$/i.test(presenceBrowserId)){
+        presenceBrowserId=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+        localStorage.setItem("roulette-presence-id",presenceBrowserId);
+    }
+} catch (_) {}
+function videoPresenceView(){
+    const root=document.documentElement;
+    return root.classList.contains("community-landing")&&!root.classList.contains("mini-native-app")?"landing":"video";
+}
+function openSignalingSocket(){
+    const url=new URL(WS_URL);
+    url.searchParams.set("view",videoPresenceView());
+    if(presenceBrowserId)url.searchParams.set("presenceId",presenceBrowserId);
+    return new WebSocket(url.toString());
+}
+let pageLeaving=false;
+let ws = openSignalingSocket();
 let signalingBanned = false;
 let reconnectTimer = null;
 let reconnectDelay = 1000;
@@ -31,7 +51,7 @@ function stopPresenceMonitor() {
 function pingPresence(socket) {
     if (socket !== ws || socket.readyState !== WebSocket.OPEN || document.hidden || presenceDeadline !== null) return;
     try {
-        socket.send(JSON.stringify({ type: "presence-ping" }));
+        socket.send(JSON.stringify({ type: "presence-ping", view:videoPresenceView() }));
         presenceDeadline = setTimeout(() => {
             presenceDeadline = null;
             if (socket === ws && socket.readyState === WebSocket.OPEN && !document.hidden) {
@@ -44,7 +64,7 @@ function pingPresence(socket) {
 }
 
 function scheduleSignalingReconnect(immediate = false) {
-    if (signalingBanned || navigator.onLine === false) return;
+    if (pageLeaving || signalingBanned || navigator.onLine === false) return;
     if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) return;
     if (reconnectTimer !== null) {
         if (!immediate) return;
@@ -53,10 +73,10 @@ function scheduleSignalingReconnect(immediate = false) {
     const delay = immediate ? 0 : reconnectDelay + Math.floor(Math.random() * 400);
     reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
-        if (signalingBanned || navigator.onLine === false ||
+        if (pageLeaving || signalingBanned || navigator.onLine === false ||
             ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) return;
         reconnectDelay = Math.min(reconnectDelay * 2, 15000);
-        ws = new WebSocket(WS_URL);
+        ws = openSignalingSocket();
         bindSignalingSocket(ws);
     }, delay);
 }
@@ -1618,6 +1638,9 @@ socket.onmessage = async (event) => {
 }
 
 bindSignalingSocket(ws);
+window.addEventListener("pagehide",()=>{pageLeaving=true;clearTimeout(reconnectTimer);reconnectTimer=null;stopPresenceMonitor();try{if(ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING)ws.close()}catch(_){} });
+window.addEventListener("pageshow",()=>{if(pageLeaving){pageLeaving=false;scheduleSignalingReconnect(true)}});
+window.addEventListener("mini-chatroulette:platform-ready",()=>{if(ws.readyState===WebSocket.OPEN){try{ws.send(JSON.stringify({type:"presence-ping",view:videoPresenceView()}))}catch(_){}}});
 window.addEventListener("online", () => scheduleSignalingReconnect(true));
 window.addEventListener("offline", () => {
     setOnlineCount();
