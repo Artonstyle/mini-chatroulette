@@ -31,6 +31,14 @@
       }
     })();
   </script>
+  <script>
+    // The chosen visual design is local to this browser, and is reversible.
+    (() => {
+      let design = "galaxy";
+      try { design = localStorage.getItem("roulette-visual-design") || design; } catch (_) {}
+      document.documentElement.classList.toggle("roulette-galaxy", design !== "classic");
+    })();
+  </script>
   <link rel="stylesheet" href="style.css?v=20261001-23">
   <link rel="stylesheet" href="mobile-design.css?v=20261004-03">
   <style>
@@ -261,6 +269,122 @@
     .roulette-history-entry .roulette-history-action { font-size:12px; color:#94dfff; text-align:right; }
     #rouletteHistoryDialog .roulette-history-entry:not(:disabled):hover { border-color:#94dfff; background:#263b50; }
     #rouletteHistoryDialog .roulette-history-note { color:#94a3b8; font-size:12px; margin:14px 0 0; }
+    /* A reversible visual design; it does not change signaling or matching. */
+    .galaxy-welcome, .galaxy-choices, .galaxy-online-label { display:none; }
+    .roulette-design-switch {
+      min-height:40px; padding:9px 10px; text-align:left; border-radius:12px;
+      border:1px solid #67517c; background:#251b36; color:#e4caff;
+      font:600 13px/1.3 system-ui,sans-serif; cursor:pointer; touch-action:manipulation;
+    }
+    #rouletteDesignDesktop { display:none; }
+    @media(min-width:801px) {
+      #rouletteDesignDesktop { display:block; position:fixed; bottom:14px; left:14px; z-index:90; }
+    }
+    html.roulette-galaxy body {
+      --ui-panel:#191222; --ui-raised:#251b34; --ui-field:#140e1d;
+      --ui-accent:#d5a5ff; --ui-secondary:#ff84ce; --ui-ink:#190a29; --ui-border:#4d365d;
+      --mobile-bg:#100a18; --mobile-panel:#191222; --mobile-raised:#251b34; --mobile-line:#4d365d; --mobile-accent:#d5a5ff;
+      --panel-border:#4d365d; --text-main:#f6efff; --text-soft:#c2b3d2;
+      background:radial-gradient(ellipse at 14% 12%,#49245b66,transparent 42%),radial-gradient(ellipse at 88% 73%,#5a215344,transparent 45%),#100a18 !important;
+    }
+    html.roulette-galaxy body:is(.theme-1,.theme-2,.theme-3) :is(header,.mobile-logo) { color:#eee0ff !important; }
+    html.roulette-galaxy body:not(.chatting) .galaxy-welcome {
+      display:block; order:-1; text-align:center; line-height:1.3;
+    }
+    .galaxy-welcome .galaxy-kicker { color:#e9d8fb; font-size:14px; font-weight:600; }
+    .galaxy-welcome h1 {
+      font:800 clamp(24px,6.8vw,32px)/1.2 system-ui,sans-serif; letter-spacing:-.7px;
+      margin:2px 0 6px; color:#e1b5ff;
+      background:linear-gradient(100deg,#b989ff 12%,#ff7ac4 88%);
+      background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+      filter:drop-shadow(0 0 9px #c46cff65);
+    }
+    .galaxy-welcome p { margin:0 0 4px; color:var(--text-soft); font-size:12px; }
+    .galaxy-welcome strong { font-size:13px; color:#f1ddff; font-weight:700; }
+    html.roulette-galaxy .classic-online-label { display:none; }
+    html.roulette-galaxy .galaxy-online-label { display:inline; }
+    html.roulette-galaxy body .profile-form .online-right {
+      order:-2; align-self:center; display:inline-flex; align-items:center; justify-content:center;
+      gap:5px; width:auto; max-width:100%; min-width:0; margin:0; padding:6px 10px;
+      border:1px solid #2c674f; border-radius:999px; background:#153628; color:#9af7c7;
+      font-size:12px; font-weight:600; white-space:nowrap; box-sizing:border-box;
+    }
+    html.roulette-galaxy body .profile-form .online-right::before { content:""; width:7px; height:7px; border-radius:50%; background:#4ade80; box-shadow:0 0 7px #4ade8088; flex:0 0 7px; }
+    html.roulette-galaxy body #onlineCount { font-weight:800; }
+    html.roulette-galaxy body .profile-form .galaxy-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; width:100%; margin-top:5px; }
+    html.roulette-galaxy body .profile-form .galaxy-search-choices { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    html.roulette-galaxy body .profile-form :is(#gender,#search,.mobile-inline-select:has(#gender),.mobile-inline-select:has(#search)) { display:none !important; }
+    html.roulette-galaxy .galaxy-choices button {
+      min-width:0; min-height:39px; padding:7px 4px; border:1px solid #493859; border-radius:11px;
+      background:#21182c; color:#e2d4f0; font:600 13px/1.2 system-ui,sans-serif;
+      cursor:pointer; touch-action:manipulation;
+    }
+    html.roulette-galaxy .galaxy-choices button[aria-pressed="true"] { border-color:#c995ff; background:#49315f; color:#f7e8ff; box-shadow:inset 0 0 0 1px #c995ff30; }
+    html.roulette-galaxy body[class] :is(.btn-start,.btn-next,.btn-send,.auth-primary-btn) {
+      background:linear-gradient(110deg,#b681f4,#ed8bc9) !important; color:#1b0e24 !important; border-color:transparent !important;
+    }
+    html.roulette-galaxy body[class] :is(.profile-form,.chat-box,.auth-dialog,.mobile-bottom-nav) { border-color:#523961 !important; }
+    html.roulette-galaxy body[class] :is(#chatBox,.auth-dialog) { background:#191222 !important; }
+    html.roulette-galaxy body .profile-form :is(#rouletteNickname,#locationText,.mobile-inline-select-btn) {
+      background:#140e1d !important; border-color:#4d365d !important; color:#f6efff !important;
+    }
+    html.roulette-galaxy body .profile-form .mobile-inline-select-menu { background:#251b34 !important; border-color:#4d365d !important; }
+    @media(max-width:800px) {
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form { gap:8px; padding:15px; border-radius:23px; background:#191222f5 !important; border-color:#523961 !important; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .form-left { gap:7px; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form :is(.mobile-inline-select-btn,#rouletteNickname,#locationText) { height:40px; min-height:40px; padding:8px 10px; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .btn-start { height:44px; min-height:44px; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form #idleConnectionNotice:not([hidden]) { order:0; }
+      html.roulette-galaxy body .mobile-bottom-tab:is(.active,[aria-pressed="true"]) { color:#d5a5ff; background:#d5a5ff19; }
+      body.chatting.mobile-focus-view .video-container > .remote-wrap { flex:7 1 0; }
+      body.chatting.mobile-focus-view .video-container > .local-video-wrap { flex:3 1 0; }
+    }
+    @media(max-width:800px) and (max-height:650px) {
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form { padding:11px; gap:6px; }
+      html.roulette-galaxy .galaxy-welcome h1 { font-size:24px; margin-bottom:3px; }
+      html.roulette-galaxy .galaxy-welcome .galaxy-kicker { font-size:12px; }
+      html.roulette-galaxy .galaxy-welcome p { font-size:11px; margin-bottom:2px; }
+      html.roulette-galaxy .galaxy-welcome strong { font-size:12px; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .form-left { gap:5px; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form :is(.mobile-inline-select-btn,#rouletteNickname,#locationText,.galaxy-choices button) { height:37px; min-height:37px; }
+    }
+    @media(min-width:801px) {
+      /* Give the optional desktop landing page its own centered space;
+         active video layouts are not affected. */
+      html.roulette-galaxy body:not(.chatting) .desktop-layout-shell {
+        display:block !important; margin:18px auto 30px !important; max-width:465px !important;
+        width:calc(100% - 32px); height:auto !important; min-height:0 !important;
+      }
+      html.roulette-galaxy body:not(.chatting) .desktop-layout-shell .videos {
+        display:block !important; width:100%; height:auto !important; min-height:0 !important;
+        padding:0 !important; margin:0 !important; background:transparent !important; border:0 !important; box-shadow:none !important;
+      }
+      html.roulette-galaxy body:not(.chatting) .video-container { display:block !important; height:auto !important; min-height:0 !important; }
+      html.roulette-galaxy body:not(.chatting) :is(.remote-wrap,.local-video-controls,.msn-local-launch,.msn-video-launch,.desktop-layout-shell .chat-box,.meeting-toolbar) { display:none !important; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap {
+        display:block !important; position:relative !important; width:100% !important; height:auto !important;
+        min-height:0 !important; aspect-ratio:auto !important; padding:0 !important; margin:0 !important; background:transparent !important; border:0 !important; box-shadow:none !important;
+      }
+      html.roulette-galaxy body:not(.chatting) #localVideo { position:absolute !important; width:1px !important; height:1px !important; opacity:0 !important; pointer-events:none; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap::before { display:none !important; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .action-row {
+        display:block !important; position:static !important; inset:auto !important; transform:none !important;
+        max-height:none !important; width:100% !important; height:auto !important; overflow:visible !important; margin:0 !important;
+      }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form {
+        display:flex !important; flex-direction:column !important; width:100% !important; box-sizing:border-box;
+        padding:22px !important; gap:12px !important; margin:0 !important; border-radius:24px !important; background:#191222 !important;
+      }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .form-left { display:flex !important; flex-direction:column !important; width:100%; gap:9px !important; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .form-left > label {
+        display:block !important; width:100%; font-size:13px; font-weight:600; line-height:1.25;
+      }
+      html.roulette-galaxy body:not(.chatting) .profile-form :is(#rouletteNickname,#locationText,#country) {
+        display:block; box-sizing:border-box; width:100%; height:40px !important; margin:5px 0 0; padding:8px 12px !important; font-size:15px;
+      }
+      html.roulette-galaxy body:not(.chatting) .profile-form .btn-start { width:100%; margin:4px 0 0; height:44px; }
+      html.roulette-galaxy body:not(.chatting) .profile-form #idleConnectionNotice:not([hidden]) { display:block; color:#c2b3d2; font-size:12px; }
+    }
   </style>
 </head>
 <body>
@@ -316,6 +440,7 @@
             <span class="menu-login-label">Anmelden</span>
             <span class="menu-profile-label">Mein Konto</span>
           </button>
+          <button id="rouletteDesignMobile" type="button" class="roulette-design-switch">Design wechseln</button>
           <button class="btn-report" type="button">Melden</button>
           <button class="btn-block" type="button">Blockieren</button>
         </div>
@@ -387,6 +512,7 @@
   </nav>
 
   <header>Mini Chatroulette</header>
+  <button id="rouletteDesignDesktop" type="button" class="roulette-design-switch">Design wechseln</button>
   <button id="authToggleDesktop" class="auth-launch-btn" type="button">Anmelden</button>
   <button id="desktopLayoutToggle" class="layout-switch-btn" type="button" aria-label="Desktop-Layout wechseln" title="Desktop-Layout wechseln"></button>
   <button id="bgToggleDesktop" class="bg-switch-btn" type="button" aria-label="Hintergrund wechseln" title="Hintergrund wechseln"></button>
@@ -415,6 +541,12 @@
 
         <div class="action-row">
           <section class="profile-form">
+            <div class="galaxy-welcome">
+              <div class="galaxy-kicker">Willkommen bei der neuen</div>
+              <h1>Mini Chatroulette</h1>
+              <p>Lerne neue Menschen kennen und entdecke die Welt.</p>
+              <strong>Viel Spaß beim Chatten!</strong>
+            </div>
             <div class="form-left">
               <label>Nutzername (freiwillig):
                 <input id="rouletteNickname" type="text" maxlength="24" autocomplete="nickname" placeholder="z. B. Alex">
@@ -425,6 +557,10 @@
                   <option value="male">Mann</option>
                   <option value="female">Frau</option>
                 </select>
+                <span class="galaxy-choices" role="group" aria-label="Ich bin">
+                  <button type="button" data-choice-target="gender" data-choice-value="male" aria-pressed="false">Mann</button>
+                  <button type="button" data-choice-target="gender" data-choice-value="female" aria-pressed="false">Frau</button>
+                </span>
               </label>
 
               <label>Ich suche:
@@ -433,6 +569,11 @@
                   <option value="female">Frauen</option>
                   <option value="male">Männer</option>
                 </select>
+                <span class="galaxy-choices galaxy-search-choices" role="group" aria-label="Ich suche">
+                  <button type="button" data-choice-target="search" data-choice-value="all" aria-pressed="false">Alle</button>
+                  <button type="button" data-choice-target="search" data-choice-value="female" aria-pressed="false">Frauen</button>
+                  <button type="button" data-choice-target="search" data-choice-value="male" aria-pressed="false">Männer</button>
+                </span>
                 <small id="womenQuota" hidden></small>
               </label>
 
@@ -453,7 +594,7 @@
             </div>
 
             <div class="online-right">
-              Online: <span id="onlineCount">–</span>
+              <span class="classic-online-label">Online:</span><span class="galaxy-online-label">Aktuell</span> <span id="onlineCount">–</span><span class="galaxy-online-label">Nutzer online</span>
             </div>
             <div id="idleConnectionNotice" role="status" hidden></div>
           </section>
@@ -1254,7 +1395,7 @@
     <div id="rouletteHistoryList"></div>
     <p class="roulette-history-note">Bis zu 10 frühere Chats, maximal 15 Minuten. Freiwillige Nutzernamen werden nur vorübergehend angezeigt. Keine Bilder, Videos oder Nachrichten werden im Verlauf gespeichert. Wiederverbindungen sind nur mit Zustimmung möglich.</p>
   </dialog>
-  <script src="client.js?v=20261222-guest-nickname1"></script>
+  <script src="client.js?v=20261222-galaxy1"></script>
   <script src="meeting-layout.js?v=20261001-09"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=20260408-01"></script>
@@ -1264,6 +1405,36 @@
   <script>
     (function () {
       const body = document.body;
+      const designButtons = [document.getElementById("rouletteDesignDesktop"), document.getElementById("rouletteDesignMobile")].filter(Boolean);
+      function syncDesignButtons() {
+        const galaxy = document.documentElement.classList.contains("roulette-galaxy");
+        for (const button of designButtons) {
+          button.textContent = galaxy ? "Design: Neon Galaxy" : "Design: Klassisch";
+          button.title = galaxy ? "Zum klassischen Design wechseln" : "Neon Galaxy wählen";
+          button.setAttribute("aria-label", button.title);
+        }
+      }
+      for (const button of designButtons) button.addEventListener("click", () => {
+        const galaxy = document.documentElement.classList.toggle("roulette-galaxy");
+        try { localStorage.setItem("roulette-visual-design", galaxy ? "galaxy" : "classic"); } catch (_) {}
+        syncDesignButtons();
+        if (button.id === "rouletteDesignMobile" && typeof setModerationMenuOpen === "function") setModerationMenuOpen(false);
+      });
+      syncDesignButtons();
+      for (const id of ["gender","search"]) {
+        const select = document.getElementById(id);
+        const choices = [...document.querySelectorAll('[data-choice-target="' + id + '"]')];
+        if (!select) continue;
+        const syncChoices = () => choices.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.choiceValue === select.value)));
+        for (const button of choices) button.addEventListener("click", (event) => {
+          // A label wraps the original field; prevent it from opening the old dropdown.
+          event.preventDefault();
+          select.value = button.dataset.choiceValue;
+          select.dispatchEvent(new Event("change", { bubbles:true }));
+        });
+        select.addEventListener("change", syncChoices);
+        syncChoices();
+      }
       const accountMenuButton = document.getElementById("authToggleMobile");
       const hamburger = document.querySelector(".mobile-topbar .btn-moderation-menu");
       const hamburgerContainer = hamburger?.closest(".moderation-actions");
