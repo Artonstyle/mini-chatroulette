@@ -52,6 +52,7 @@
         opacity:1; visibility:visible; transform:translateY(0);
         transition:opacity .2s ease, transform .2s ease, visibility .2s;
       }
+      body:not(.chatting) .mobile-topbar .mobile-side-actions { display:none !important; }
       body.chatting:not(.mobile-video-controls-open):not(.chat-open) .mobile-topbar .mobile-side-actions {
         opacity:0; visibility:hidden; transform:translateY(12px); pointer-events:none;
       }
