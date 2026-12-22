@@ -102,6 +102,14 @@
     @media(max-width:800px) {
       body.mobile-split-view .video-container > .remote-wrap { order:-1; }
       body.mobile-split-view .video-container > .local-video-wrap { order:1; }
+      /* Keep both panes within the visible viewport and favor the lower camera crop. */
+      body.mobile-split-view .video-container { min-height:0; }
+      body.mobile-split-view .video-container > :is(.remote-wrap,.local-video-wrap) {
+        aspect-ratio:auto !important;
+      }
+      body.mobile-split-view .local-video-wrap #localVideo {
+        object-position:center bottom !important;
+      }
     }
     /* Use the freed space at the bottom of the mobile browser viewport. */
     @media(max-width:800px) {
@@ -109,7 +117,7 @@
       html:not(.mini-native-app) body:not(.auth-logged-in) .buttons.remote-buttons { bottom:max(10px, env(safe-area-inset-bottom, 0px)); }
       html:not(.mini-native-app) body:not(.auth-logged-in) .match-meta-bar { bottom:72px; }
       html:not(.mini-native-app) body:not(.auth-logged-in).chat-open .chat-box { bottom:max(12px, env(safe-area-inset-bottom, 0px)); }
-      html:not(.mini-native-app) body:not(.auth-logged-in).mobile-split-view .video-container { height:100dvh; min-height:100vh; }
+      html:not(.mini-native-app) body:not(.auth-logged-in).mobile-split-view .video-container { height:100dvh; min-height:0; }
     }
     @media(max-width:800px) and (max-height:550px) {
       html:not(.mini-native-app) body:not(.auth-logged-in) { --roulette-side-bottom:64px; }
