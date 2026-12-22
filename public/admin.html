@@ -281,6 +281,7 @@
               <th>Land / Ort</th>
               <th>IP / Adresse</th>
               <th>Partner</th>
+              <th>Frauen-Tokens</th>
               <th>Aktionen</th>
             </tr>
           </thead>
@@ -411,6 +412,7 @@
     function toGermanGender(value) {
       if (value === "male") return "Mann";
       if (value === "female") return "Frau";
+      if (value === "all") return "Alle";
       if (value === "diverse") return "Divers";
       return value || "Unbekannt";
     }
@@ -441,15 +443,17 @@
           <td>${user.geo.country}<br><span class="muted">${user.geo.region !== "-" ? user.geo.region : "Region unbekannt"}${user.geo.city !== "-" ? " | " + user.geo.city : " | Stadt unbekannt"}</span></td>
           <td>${user.address}</td>
           <td>${user.partnerId ? `#${user.partnerId}` : "-"}</td>
+          <td>${user.quota?.remaining ?? "–"}/${user.quota?.max ?? 10}${user.quota?.resetAt > Date.now() ? `<br><span class="muted">Wartezeit: ${Math.ceil((user.quota.resetAt-Date.now())/60000)} Min.</span>` : ""}</td>
           <td>
             <div class="actions">
               <button class="btn-danger" onclick="banUser('${user.address}')">Sperren</button>
               <button class="btn-ghost" onclick="disconnectUser(${user.id})">Trennen</button>
               <button class="btn-warn" onclick="messageUser(${user.id})">Nachricht</button>
+              <button class="btn-ghost" onclick="manageQuota(${user.id}, 'refill')">10 Tokens</button>
             </div>
           </td>
         </tr>
-      `).join("") || `<tr><td colspan="7" class="muted">Keine aktiven Nutzer</td></tr>`;
+      `).join("") || `<tr><td colspan="8" class="muted">Keine aktiven Nutzer</td></tr>`;
     }
 
     function renderProfiles(profiles) {
@@ -619,6 +623,14 @@
     window.unbanUser = unbanUser;
     window.disconnectUser = disconnectUser;
     window.messageUser = messageUser;
+    window.manageQuota = async (clientId, action) => {
+      try {
+        await api("/admin/quota", { method:"POST", body:JSON.stringify({ clientId, action }) });
+        await handleRefresh();
+      } catch (error) {
+        window.alert(error.message || "Token-Freischaltung fehlgeschlagen.");
+      }
+    };
 
     loginBtn.addEventListener("click", login);
     refreshBtn.addEventListener("click", handleRefresh);
