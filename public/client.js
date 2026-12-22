@@ -799,6 +799,8 @@ function addMessage(sender, text, isSystem = false) {
 
 function setRemoteStatus(title, sub = "", show = true, loading = true) {
     if (!remoteStatus) return;
+    remoteStatus.dataset.loading = String(Boolean(show && loading));
+    remoteStatus.dataset.phase = show && loading && /Partner wird gesucht/i.test(title) ? "search" : "";
 
     if (remoteStatusTitle) {
         remoteStatusTitle.textContent = title || "";
