@@ -98,6 +98,20 @@
       body.chat-open .mobile-topbar .mobile-side-actions { top:72px; bottom:auto; }
       body.chat-open #rouletteHistoryMobile { display:none !important; }
     }
+    /* Account access lives in the existing mobile hamburger menu. */
+    @media(max-width:800px) {
+      .mobile-topbar .moderation-menu { width:min(172px, calc(100vw - 32px)); }
+      #authToggleMobile.menu-account-btn {
+        display:block; width:100%; min-height:44px; padding:10px 12px;
+        border:1px solid var(--mobile-line, #2a384c); border-radius:12px;
+        background:var(--mobile-raised, #1a273a); color:var(--mobile-accent, #8bd7ee);
+        text-align:left; font:600 14px/1.2 system-ui,sans-serif;
+        cursor:pointer; touch-action:manipulation;
+      }
+      #authToggleMobile .menu-profile-label { display:none; }
+      body.auth-logged-in #authToggleMobile .menu-login-label { display:none; }
+      body.auth-logged-in #authToggleMobile .menu-profile-label { display:inline; }
+    }
     /* Mobile videochat messages: an explicit close action and immediate tap handling. */
     .video-chat-header { display:none; }
     @media(max-width:800px) {
@@ -175,12 +189,6 @@
     <div class="mobile-logo">Mini Chatroulette</div>
 
     <div class="mobile-top-actions">
-      <button id="authToggleMobile" class="mobile-icon-btn auth-mobile-btn" type="button" aria-label="Konto öffnen">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
-          <path d="M5 19a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-        </svg>
-      </button>
       <div class="mobile-side-actions">
         <button id="chatToggle" class="mobile-icon-btn" type="button" aria-label="Chat öffnen" aria-controls="chatBox" aria-expanded="false">
           <svg aria-hidden="true" class="mobile-chat-icon"
@@ -215,14 +223,18 @@
 </svg></button>
       </div>
       <div class="moderation-actions moderation-actions-top">
-        <button class="btn-moderation-menu" type="button" aria-label="Moderation öffnen" title="Moderation öffnen">
+        <button class="btn-moderation-menu" type="button" aria-label="Menü öffnen" title="Menü" aria-expanded="false" aria-controls="mobileTopMenu">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 7h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
             <path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
             <path d="M5 17h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
           </svg>
         </button>
-        <div class="moderation-menu">
+        <div class="moderation-menu" id="mobileTopMenu">
+          <button id="authToggleMobile" class="auth-mobile-btn menu-account-btn" type="button">
+            <span class="menu-login-label">Anmelden</span>
+            <span class="menu-profile-label">Mein Konto</span>
+          </button>
           <button class="btn-report" type="button">Melden</button>
           <button class="btn-block" type="button">Blockieren</button>
         </div>
@@ -1163,6 +1175,19 @@
   <script>
     (function () {
       const body = document.body;
+      const accountMenuButton = document.getElementById("authToggleMobile");
+      const hamburger = document.querySelector(".mobile-topbar .btn-moderation-menu");
+      const hamburgerContainer = hamburger?.closest(".moderation-actions");
+      accountMenuButton?.addEventListener("click", () => {
+        if (typeof setModerationMenuOpen === "function") setModerationMenuOpen(false);
+      });
+      if (hamburgerContainer) {
+        const syncMenuExpanded = () => {
+          hamburger.setAttribute("aria-expanded", String(hamburgerContainer.classList.contains("menu-open")));
+        };
+        new MutationObserver(syncMenuExpanded).observe(hamburgerContainer, { attributes:true, attributeFilter:["class"] });
+        syncMenuExpanded();
+      }
       const chatToggle = document.getElementById("chatToggle");
       const videoChatClose = document.getElementById("videoChatClose");
       const videoChatBox = document.getElementById("chatBox");
