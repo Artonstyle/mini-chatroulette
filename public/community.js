@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const PREF="mini-community-profile-v1", SECRET="mini-community-secret-v1";
 const statusText={online:"Online",away:"Abwesend",busy:"Beschäftigt"};
 const users=new Map(), threads=new Map();
-let self=null,selected=null,ws=null,desired=false,retry=0,retryTimer=0,filter="all",inboxFilter="all",db=null,storageWarned=false,typingTimer=0,lastTyping=0;
+let onlineCount=0,self=null,selected=null,ws=null,desired=false,retry=0,retryTimer=0,filter="all",inboxFilter="all",db=null,storageWarned=false,typingTimer=0,lastTyping=0;
 let prefs={name:"",gender:"",city:"",status:"online",blocks:[],favorites:[],pins:[]};
 try{const p=JSON.parse(localStorage.getItem(PREF)||"null");if(p&&typeof p==="object"){for(const k of ["name","gender","city","status"])if(typeof p[k]==="string")prefs[k]=p[k];for(const k of ["blocks","favorites","pins"])if(Array.isArray(p[k]))prefs[k]=p[k].filter(v=>typeof v==="string").slice(0,200)}}catch{}
 let secret;try{secret=localStorage.getItem(SECRET)}catch{}
@@ -45,7 +45,7 @@ function makeRow(u,kind){const row=node("button","person-row"+(selected===u.id?"
 }
 function renderLists(){
     const q=$("peopleSearch").value.trim().toLowerCase();const found=[...users.values()].filter(u=>!prefs.blocks.includes(u.id)&&(filter==="all"||u.gender===filter)&&u.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,"de"));
-    $("peopleCount").textContent=users.size;$("peopleList").replaceChildren(...found.map(u=>makeRow(u,"people")));
+    $("peopleCount").textContent=onlineCount;$("peopleList").replaceChildren(...found.map(u=>makeRow(u,"people")));
     if(!found.length)$("peopleList").append(node("p","empty-row",users.size?"Keine passenden Nutzer.":"Gerade ist noch kein anderer Nutzer hier."));
     const all=[...threads.values()].filter(t=>!prefs.blocks.includes(t.user.id)&&(inboxFilter==="all"||prefs.favorites.includes(t.user.id))).sort((a,b)=>Number(prefs.pins.includes(b.user.id))-Number(prefs.pins.includes(a.user.id))||(b.messages.at(-1)?.at||0)-(a.messages.at(-1)?.at||0));
     $("threads").replaceChildren(...all.map(t=>makeRow(users.get(t.user.id)||t.user,"thread")));
@@ -60,6 +60,9 @@ function refresh(){renderLists();if(selected)renderHeader()}
 function profileSelf(){if(!self)return;$("selfName").textContent=self.name;avatar($("selfAvatar"),self);prefs.name=self.name;prefs.gender=self.gender;prefs.city=self.city;prefs.status=self.status;savePrefs()}
 let pendingLoad=Promise.resolve();
 function handle(d){
+    // The total includes this session; the list intentionally excludes it and blocked contacts.
+    if(Number.isInteger(d.count)&&d.count>=0) onlineCount=d.count;
+    if(d.type==="count"){renderLists();return;}
     if(d.type==="welcome"){
         const previous=self?.id,requested=prefs.name;self=d.self;users.clear();for(const u of d.users)users.set(u.id,u);profileSelf();if(requested&&requested!==self.name)notify("Dein Nutzername: "+self.name);retry=0;setConnection("Textchat online",true);$("joinView").hidden=true;$("workspace").hidden=false;
         if(previous!==self.id){threads.clear();pendingLoad=readLocal(self.id).then(()=>{refresh();if(selected)renderMessages()})}
@@ -82,7 +85,7 @@ function connect(){
     socket.onopen=()=>{if(ws===socket)send({type:"join",secret,name:prefs.name,gender:prefs.gender,city:prefs.city,blocks:prefs.blocks})};
     socket.onmessage=e=>{if(ws!==socket)return;try{handle(JSON.parse(e.data))}catch{notify("Eine Nachricht konnte nicht verarbeitet werden.")}};
     socket.onerror=()=>{};
-    socket.onclose=e=>{if(ws!==socket)return;users.clear();setConnection("Offline");for(const t of threads.values()){let changed=false;for(const m of t.messages)if(m.mine&&m.state==="pending"){m.state="failed";changed=true}if(changed)persist(t)}refresh();if(selected)renderMessages();if(e.code===1008)desired=false;if(desired){clearTimeout(retryTimer);retryTimer=setTimeout(connect,Math.min(15000,1000*2**Math.min(retry++,4)))}else if(!self)$("joinError").textContent=$("joinError").textContent||"Verbindung nicht möglich. Bitte erneut versuchen."};
+    socket.onclose=e=>{if(ws!==socket)return;users.clear();onlineCount=0;setConnection("Offline");for(const t of threads.values()){let changed=false;for(const m of t.messages)if(m.mine&&m.state==="pending"){m.state="failed";changed=true}if(changed)persist(t)}refresh();if(selected)renderMessages();if(e.code===1008)desired=false;if(desired){clearTimeout(retryTimer);retryTimer=setTimeout(connect,Math.min(15000,1000*2**Math.min(retry++,4)))}else if(!self)$("joinError").textContent=$("joinError").textContent||"Verbindung nicht möglich. Bitte erneut versuchen."};
 }
 $("joinName").value=prefs.name;$("joinGender").value=prefs.gender;$("joinCity").value=prefs.city;
 $("joinForm").onsubmit=async e=>{e.preventDefault();if(!$("ageConfirm").checked)return;if(ws?.readyState===WebSocket.CONNECTING||ws?.readyState===WebSocket.OPEN)return;prefs.name=$("joinName").value.trim();prefs.gender=$("joinGender").value;prefs.city=$("joinCity").value.trim();savePrefs();$("joinError").textContent="";desired=true;await openDb();connect()};
