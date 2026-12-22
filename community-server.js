@@ -19,7 +19,10 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
     const blocked = (a,b) => a.blocks.has(b.id) || b.blocks.has(a.id);
     function broadcastVisible(type, user) {
         for (const other of users.values()) {
-            if (other !== user && !blocked(user,other)) send(other.ws,{type,user:publicUser(user),id:user.id});
+            if (other === user) continue;
+            const count = users.size;
+            if (!blocked(user,other)) send(other.ws,{type,user:publicUser(user),id:user.id,count});
+            else send(other.ws,{type:"count",count});
         }
     }
     function unlink(ws) {
