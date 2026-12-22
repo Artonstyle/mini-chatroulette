@@ -8,7 +8,7 @@
   <meta name="robots" content="index, follow">
   <meta name="google-site-verification" content="R18AgRj5XCuOv_p3Lr0YY-XwHXl67vZXX75hyb7442k" />
   <script>
-    // The five-tab navigation is reserved for the installed Capacitor Android app.
+    // Detect the installed Capacitor Android app for its always-available navigation.
     (() => {
       function detectNativeApp() {
         let native = false;
@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="style.css?v=20261001-23">
   <link rel="stylesheet" href="mobile-design.css?v=20261004-03">
   <style>
-    html:not(.mini-native-app) .mobile-bottom-nav { display:none !important; }
+    html:not(.mini-native-app) body:not(.auth-logged-in) .mobile-bottom-nav { display:none !important; }
     #rouletteHistoryDialog button { font:600 13px/1.2 system-ui,sans-serif; padding:9px 12px; min-height:36px; border:1px solid #53627a; border-radius:9px; background:#1e293b; color:#f8fafc; cursor:pointer; }
     #rouletteHistoryButton { right:18px; width:46px; }
     #rouletteHistoryButton svg, #rouletteHistoryMobile svg { width:20px; height:20px; display:block; margin:auto; pointer-events:none; }
@@ -100,14 +100,14 @@
     }
     /* Use the freed space at the bottom of the mobile browser viewport. */
     @media(max-width:800px) {
-      html:not(.mini-native-app) body { --roulette-side-bottom:78px; }
-      html:not(.mini-native-app) body .buttons.remote-buttons { bottom:max(10px, env(safe-area-inset-bottom, 0px)); }
-      html:not(.mini-native-app) body .match-meta-bar { bottom:72px; }
-      html:not(.mini-native-app) body.chat-open .chat-box { bottom:max(12px, env(safe-area-inset-bottom, 0px)); }
-      html:not(.mini-native-app) body.mobile-split-view .video-container { height:100dvh; min-height:100vh; }
+      html:not(.mini-native-app) body:not(.auth-logged-in) { --roulette-side-bottom:78px; }
+      html:not(.mini-native-app) body:not(.auth-logged-in) .buttons.remote-buttons { bottom:max(10px, env(safe-area-inset-bottom, 0px)); }
+      html:not(.mini-native-app) body:not(.auth-logged-in) .match-meta-bar { bottom:72px; }
+      html:not(.mini-native-app) body:not(.auth-logged-in).chat-open .chat-box { bottom:max(12px, env(safe-area-inset-bottom, 0px)); }
+      html:not(.mini-native-app) body:not(.auth-logged-in).mobile-split-view .video-container { height:100dvh; min-height:100vh; }
     }
     @media(max-width:800px) and (max-height:550px) {
-      html:not(.mini-native-app) body { --roulette-side-bottom:64px; }
+      html:not(.mini-native-app) body:not(.auth-logged-in) { --roulette-side-bottom:64px; }
     }
     @media(max-width:800px) and (max-height:550px) {
       body { --roulette-side-size:36px; --roulette-side-gap:4px; --roulette-side-bottom:90px; }
@@ -1169,13 +1169,34 @@
         });
       }
 
+      function hasFullNavigation() {
+        return document.documentElement.classList.contains("mini-native-app") || body.classList.contains("auth-logged-in");
+      }
+
       function syncMobileChrome() {
-        const isNativeApp = document.documentElement.classList.contains("mini-native-app");
-        const hideBottomNav = isMobile() && (!isNativeApp || (currentMobileTab === "chats" && !mobileMenuVisibleInChats));
+        const hideBottomNav = isMobile() && (!hasFullNavigation() ||
+          (currentMobileTab === "chats" && !mobileMenuVisibleInChats) ||
+          (currentMobileTab === "chat" && body.classList.contains("mobile-chat-thread-open")));
         body.classList.toggle("mobile-bottom-nav-hidden", hideBottomNav);
       }
 
-      window.addEventListener("mini-chatroulette:platform-ready", syncMobileChrome);
+      // Auth.js reflects the real Supabase session in auth-logged-in.
+      // Watch that existing state so sign-in/out changes the menu without a reload.
+      let fullNavigationAvailable = hasFullNavigation();
+      function refreshNavigationAccess() {
+        const available = hasFullNavigation();
+        if (available === fullNavigationAvailable) return;
+        fullNavigationAvailable = available;
+        if (!available && currentMobileTab !== "chats") {
+          closePanels();
+          setActiveBottomTab("chats", { pushHistory: false });
+          window.history.replaceState({ ...(window.history.state || {}), miniChatrouletteTab: "chats" }, "");
+        } else {
+          syncMobileChrome();
+        }
+      }
+      window.addEventListener("mini-chatroulette:platform-ready", refreshNavigationAccess);
+      new MutationObserver(refreshNavigationAccess).observe(body, { attributes:true, attributeFilter:["class"] });
 
       function setMobileMenuVisibilityInChats(visible) {
         mobileMenuVisibleInChats = !!visible;
@@ -1183,6 +1204,7 @@
       }
 
       function setActiveBottomTab(tabName, options = {}) {
+        if (!hasFullNavigation()) tabName = "chats";
         const pushHistory = options.pushHistory !== false;
         bottomTabs.forEach((button) => {
           const isActive = button.dataset.mobileTab === tabName;
