@@ -895,7 +895,7 @@ function syncRemoteVideoAspectRatio() {
 }
 
 function isSplitLayout() {
-    return mobileLayoutMode === "split";
+    return mobileLayoutMode === "split" || mobileLayoutMode === "focus";
 }
 
 function setMobileControlsVisible(visible) {
@@ -986,8 +986,8 @@ function updateLayoutButton() {
     if (isSplitLayout()) {
         layoutBtn.innerHTML = controlIcon(LAYOUT_2_ICON, "panels-top-left");
         layoutBtn.classList.add("active");
-        layoutBtn.title = "Layout 2 aktiv";
-        layoutBtn.setAttribute("aria-label", "Layout 2 aktiv, zu Layout 1 wechseln");
+        layoutBtn.title = mobileLayoutMode === "focus" ? "Layout 3: 70/30" : "Layout 2: 50/50";
+        layoutBtn.setAttribute("aria-label", mobileLayoutMode === "focus" ? "70/30 aktiv, zu Vollbild wechseln" : "50/50 aktiv, zu 70/30 wechseln");
     } else {
         layoutBtn.innerHTML = controlIcon(LAYOUT_1_ICON, "panels-top-left");
         layoutBtn.classList.remove("active");
@@ -997,13 +997,15 @@ function updateLayoutButton() {
 }
 
 function applyMobileLayoutMode() {
+    const wasSplit = document.body.classList.contains("mobile-split-view");
     const activeSplitLayout = isMobile() && isSplitLayout();
     document.body.classList.toggle("mobile-split-view", activeSplitLayout);
+    document.body.classList.toggle("mobile-focus-view", activeSplitLayout && mobileLayoutMode === "focus");
 
     if (!localVideoWrap) return;
 
     if (activeSplitLayout) {
-        overlayLayoutState = {
+        if (!wasSplit || !overlayLayoutState) overlayLayoutState = {
             left: localVideoWrap.style.left,
             top: localVideoWrap.style.top,
             right: localVideoWrap.style.right,
@@ -1014,7 +1016,7 @@ function applyMobileLayoutMode() {
         localVideoWrap.style.top = "";
         localVideoWrap.style.right = "";
         localVideoWrap.style.width = "";
-    } else if (overlayLayoutState) {
+    } else if (wasSplit && overlayLayoutState) {
         localVideoWrap.style.left = overlayLayoutState.left || "";
         localVideoWrap.style.top = overlayLayoutState.top || "";
         localVideoWrap.style.right = overlayLayoutState.right || "";
@@ -1228,6 +1230,7 @@ async function startCamera(forceRestart = false) {
         return true;
     } catch (err) {
         addMessage("System", "Fehler beim Zugriff auf Kamera/Mikrofon. Bitte erlauben Sie den Zugriff.", true);
+        setRemoteStatus("Kamera oder Mikrofon nicht verfügbar", "Bitte erlaube den Zugriff und versuche es erneut.", true, false);
         return false;
     }
 }
@@ -1841,7 +1844,8 @@ cameraBtn.onclick = async () => {
 
 if (layoutBtn) {
     layoutBtn.onclick = () => {
-        mobileLayoutMode = isSplitLayout() ? "overlay" : "split";
+        const modes = ["overlay", "split", "focus"];
+        mobileLayoutMode = modes[(modes.indexOf(mobileLayoutMode) + 1) % modes.length];
         applyMobileLayoutMode();
     };
 }
@@ -2084,7 +2088,7 @@ remoteVideo.addEventListener("pointerdown", (e) => {
     const savedBackground = localStorage.getItem(BG_STORAGE_KEY) || "bg-1";
     const savedDesktopLayout = localStorage.getItem(DESKTOP_LAYOUT_STORAGE_KEY) || "desktop-layout-1";
     const savedLayout = localStorage.getItem(LAYOUT_STORAGE_KEY);
-    if (savedLayout === "split" || savedLayout === "overlay") {
+    if (["split","overlay","focus"].includes(savedLayout)) {
         mobileLayoutMode = savedLayout;
     }
     applyTheme(savedTheme);
