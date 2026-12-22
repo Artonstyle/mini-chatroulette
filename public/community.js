@@ -59,23 +59,63 @@ function receivePhoto(d){
     for(const el of document.querySelectorAll("[data-photo-id]"))if(el.dataset.photoId===d.id&&el.dataset.photoVersion===d.version)paintAvatar(el,d.photo,el.dataset.photoInitial||"?");
 }
 function clearPhoto(id){photoCache.delete(id);photoRequested.delete(id)}
-async function compressPhoto(file){
-    // Accept any format the platform can decode, including files with missing MIME types.
-    // The original file never leaves the device.
-    if(!file||!file.size)throw Error("Das Bild ist leer. Bitte ein anderes auswählen.");
-    if(file.size>50*1024*1024)throw Error("Das Bild ist größer als 50 MB. Bitte vor dem Auswählen verkleinern.");
-    const types={jpg:"image/jpeg",jpeg:"image/jpeg",jfif:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",bmp:"image/bmp",avif:"image/avif",heic:"image/heic",heif:"image/heif",tif:"image/tiff",tiff:"image/tiff",ico:"image/x-icon",svg:"image/svg+xml"};
+function readPhotoBytes(file){
+    return new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        const timer=setTimeout(()=>{reader.abort();reject(Error("Das Bild konnte nicht geladen werden. Ist es auf dem Handy gespeichert?"))},25000);
+        const done=(fn,value)=>{clearTimeout(timer);fn(value)};
+        reader.onload=()=>done(resolve,reader.result);
+        reader.onerror=()=>done(reject,Error("Android konnte die Bilddatei nicht lesen. Bitte aus dem Gerätespeicher wählen."));
+        reader.onabort=()=>done(reject,Error("Das Lesen der Bilddatei wurde abgebrochen."));
+        try{reader.readAsArrayBuffer(file)}catch{done(reject,Error("Die Bilddatei konnte nicht geöffnet werden."))}
+    });
+}
+function photoMime(bytes,file){
+    const b=new Uint8Array(bytes),ascii=(start,len)=>String.fromCharCode(...b.subarray(start,start+len));
+    if(b[0]===255&&b[1]===216)return "image/jpeg";
+    if(b[0]===137&&ascii(1,3)==="PNG")return "image/png";
+    if(ascii(0,3)==="GIF")return "image/gif";
+    if(ascii(0,4)==="RIFF"&&ascii(8,4)==="WEBP")return "image/webp";
+    if(ascii(0,2)==="BM")return "image/bmp";
+    if(ascii(4,4)==="ftyp"){
+        const brands=ascii(8,Math.min(56,b.length-8));
+        if(/avif|avis/.test(brands))return "image/avif";
+        if(/heic|heix|hevc|hevx|heif|mif1|msf1/.test(brands))return "image/heic";
+    }
     const ext=(file.name||"").split(".").pop().toLowerCase();
-    const source=(!file.type.startsWith("image/")&&types[ext])?new Blob([file],{type:types[ext]}):file;
+    const types={jpg:"image/jpeg",jpeg:"image/jpeg",jfif:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",bmp:"image/bmp",avif:"image/avif",heic:"image/heic",heif:"image/heif",tif:"image/tiff",tiff:"image/tiff",ico:"image/x-icon",svg:"image/svg+xml"};
+    return types[ext]||file.type||"application/octet-stream";
+}
+function loadPhotoImage(url){
+    return new Promise((resolve,reject)=>{
+        const img=new Image();
+        const timer=setTimeout(()=>{img.onload=img.onerror=null;img.src="";reject(Error("Bild konnte nicht geladen werden."))},18000);
+        img.onload=()=>{clearTimeout(timer);resolve(img)};
+        img.onerror=()=>{clearTimeout(timer);reject(Error("Bildformat wird nicht unterstützt."))};
+        img.src=url;
+    });
+}
+function photoBitmap(source){
+    return new Promise((resolve,reject)=>{
+        let timedOut=false;
+        const timer=setTimeout(()=>{timedOut=true;reject(Error("Bildverarbeitung dauert zu lange."))},18000);
+        createImageBitmap(source).then(bitmap=>{clearTimeout(timer);if(timedOut)bitmap.close();else resolve(bitmap)},e=>{clearTimeout(timer);reject(e)});
+    });
+}
+async function compressPhoto(file){
+    if(!file||!file.size)throw Error("Das Bild ist leer. Bitte lade es zuerst auf dein Handy.");
+    if(file.size>50*1024*1024)throw Error("Das Bild ist größer als 50 MB. Bitte vor dem Auswählen verkleinern.");
+    // Read the original while the Android file picker still owns its URI; work only with a local copy.
+    const bytes=await readPhotoBytes(file);
+    if(!bytes?.byteLength)throw Error("Das Bild konnte nicht gelesen werden. Bitte aus dem Gerätespeicher wählen.");
+    const mime=photoMime(bytes,file),source=new Blob([bytes],{type:mime});
     const url=URL.createObjectURL(source);
     let bitmap=null;
     try{
-        let img=new Image(),w=0,h=0;
-        try{img.src=url;await img.decode();w=img.naturalWidth;h=img.naturalHeight;}
-        catch{
-            if(typeof createImageBitmap==="function"){try{bitmap=await createImageBitmap(source);img=bitmap;w=bitmap.width;h=bitmap.height;}catch{}}
-        }
-        if(!w||!h)throw Error("Dieses Bildformat kann dein Browser nicht öffnen. Bitte als JPG oder PNG speichern und erneut wählen.");
+        let img,w=0,h=0;
+        try{img=await loadPhotoImage(url);w=img.naturalWidth;h=img.naturalHeight;}
+        catch{if(typeof createImageBitmap==="function"){try{bitmap=await photoBitmap(source);img=bitmap;w=bitmap.width;h=bitmap.height;}catch{}}}
+        if(!w||!h)throw Error(mime==="image/heic"||mime==="image/heif"?"Dieses HEIC-Foto wird von deinem Browser nicht unterstützt. Bitte als JPG speichern und erneut wählen.":"Dieses Bild kann dein Browser nicht öffnen. Bitte als JPG oder PNG speichern und erneut wählen.");
         const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{alpha:false});
         if(!ctx)throw Error("Foto konnte nicht verarbeitet werden.");
         const side=Math.min(w,h),x=(w-side)/2,y=(h-side)/2;
@@ -188,7 +228,7 @@ function flirt(kind){if(!contactId||!users.has(contactId)||!send({type:"flirt",t
 $("contactHeart").onclick=()=>flirt("heart");$("contactWink").onclick=()=>flirt("wink");
 function setDraftPhoto(data){photoDraft=data;paintAvatar($("photoPreview"),data,(self?.name?.[0]||"?").toUpperCase());$("removePhoto").disabled=!data}
 $("photoAnyButton").onclick=()=>{$("profilePhotoAny").click()};
-$("profilePhoto").onchange=$("profilePhotoAny").onchange=async e=>{const file=e.target.files?.[0];e.target.value="";if(!file)return;const job=++photoJob;photoLoading=true;$("profileSave").disabled=true;$("photoHint").textContent="Foto wird verkleinert …";try{const data=await compressPhoto(file);if(job!==photoJob)return;setDraftPhoto(data);$("photoHint").textContent="Foto bereit · mit Speichern veröffentlichen."}catch(e){if(job===photoJob)$("photoHint").textContent=e.message||"Foto konnte nicht gelesen werden."}finally{if(job===photoJob){photoLoading=false;$("profileSave").disabled=false}}};
+$("profilePhoto").onchange=$("profilePhotoAny").onchange=async e=>{const input=e.target,file=input.files?.[0];if(!file)return;const job=++photoJob;photoLoading=true;$("profileSave").disabled=true;$("photoHint").textContent="Foto wird geladen und verkleinert …";try{const data=await compressPhoto(file);if(job!==photoJob)return;setDraftPhoto(data);$("photoHint").textContent="Foto bereit · mit Speichern veröffentlichen."}catch(e){if(job===photoJob)$("photoHint").textContent=e.message||"Foto konnte nicht gelesen werden."}finally{if(input.files?.[0]===file)input.value="";if(job===photoJob){photoLoading=false;$("profileSave").disabled=false}}};
 $("removePhoto").onclick=()=>{++photoJob;photoLoading=false;$("profileSave").disabled=false;setDraftPhoto("");$("photoHint").textContent="Foto wird beim Speichern entfernt."};
 $("profileDialog").addEventListener("close",()=>{++photoJob;photoLoading=false;$("profileSave").disabled=false});
 function profile(){if(!self)return;setDraftPhoto(prefs.photo);$("photoPreview").className="avatar "+color(self);$("photoHint").textContent="Freiwillig · nur während deiner Online-Sitzung sichtbar.";$("profileName").value=self.name;$("profileGender").value=self.gender;$("profileCity").value=self.city;$("profileStatus").value=self.status;$("profileAge").value=self.age??prefs.age;$("profileInterests").value=self.interests??prefs.interests;$("profileBio").value=self.bio??prefs.bio;$("profileDialog").showModal()}
