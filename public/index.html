@@ -12,6 +12,9 @@
   <style>
     .roulette-history-controls { position:absolute; top:12px; left:12px; z-index:70; display:flex; gap:6px; align-items:center; }
     .roulette-history-controls button, #rouletteHistoryDialog button { font:600 13px/1.2 system-ui,sans-serif; padding:9px 12px; min-height:36px; border:1px solid #53627a; border-radius:9px; background:#1e293b; color:#f8fafc; cursor:pointer; }
+    #rouletteHistoryButton { display:inline-grid; place-items:center; box-sizing:border-box; width:40px; min-width:40px; height:36px; padding:0; }
+    #rouletteHistoryButton svg { width:21px; height:21px; display:block; pointer-events:none; }
+    @media(max-width:800px) { #rouletteHistoryButton { width:44px; min-width:44px; height:44px; } }
     .roulette-history-controls button:disabled, #rouletteHistoryDialog button:disabled { opacity:.5; cursor:default; }
     #rouletteHistoryDialog { box-sizing:border-box; width:min(440px,calc(100% - 24px)); max-height:80vh; overflow:auto; margin:auto; padding:20px; border:1px solid #475569; border-radius:16px; background:#101827; color:#f8fafc; box-shadow:0 20px 70px #0009; }
     #rouletteHistoryDialog::backdrop { background:#0009; }
@@ -196,7 +199,12 @@
         <div id="matchMetaBar" class="match-meta-bar"></div>
         <div class="roulette-history-controls">
           <button id="rouletteBackButton" type="button" disabled title="Letzten Chatpartner erneut anfragen">↶ Zurück</button>
-          <button id="rouletteHistoryButton" type="button" disabled title="Letzte Chatpartner">◷ Verlauf</button>
+          <button id="rouletteHistoryButton" type="button" disabled title="Verlauf" aria-label="Verlauf öffnen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 1 2.64 6.36M3 12V6m0 6h6"/>
+              <path d="M12 7v5l3 2"/>
+            </svg>
+          </button>
         </div>
 
         <div class="buttons remote-buttons">
