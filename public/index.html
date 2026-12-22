@@ -385,6 +385,97 @@
       html.roulette-galaxy body:not(.chatting) .profile-form .btn-start { width:100%; margin:4px 0 0; height:44px; }
       html.roulette-galaxy body:not(.chatting) .profile-form #idleConnectionNotice:not([hidden]) { display:block; color:#a6c4d6; font-size:12px; }
     }
+
+    /* Neon Ice Blue: a separate live-chat experience, including the matching scene. */
+    .ice-radar, .ice-search-copy, .ice-live-chip, .ice-next-label, .ice-control-icon { display:none; }
+    html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] {
+      background:radial-gradient(ellipse at 50% 43%, #17374b 0%, #0c202f 34%, #070f1c 76%) !important;
+      overflow:hidden; padding:12px;
+    }
+    html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] .remote-status-inner {
+      width:100%; min-width:0; max-width:100%; padding:0; gap:7px; background:transparent !important;
+      border:0 !important; box-shadow:none !important; position:relative;
+    }
+    html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] .spinner { display:none !important; }
+    html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] .ice-radar {
+      display:grid; place-items:center; width:clamp(72px, 16vw, 112px); aspect-ratio:1;
+      position:relative; margin:4px 0 16px; isolation:isolate; color:#a3ecff !important;
+    }
+    .ice-radar::before, .ice-radar::after {
+      content:""; position:absolute; inset:0; border:1.5px solid #6fe5ff; border-radius:50%;
+      pointer-events:none; animation:ice-radar-wave 2.8s cubic-bezier(.15,.55,.3,1) infinite;
+    }
+    .ice-radar::after { animation-delay:1.4s; }
+    .ice-radar-core {
+      display:grid; place-items:center; width:62%; aspect-ratio:1; border-radius:50%;
+      background:linear-gradient(145deg,#214b63,#102e43); border:1px solid #8ce8ff;
+      box-shadow:0 0 30px #43cbff38,inset 0 0 20px #5ad3ff14; z-index:1;
+    }
+    .ice-radar-core svg { width:46%; height:46%; color:#b8f1ff !important; }
+    .ice-radar-track { position:absolute; inset:-5%; border-radius:50%; border:1px solid #77d7ff32; }
+    @keyframes ice-radar-wave { 0% { transform:scale(.62); opacity:.85; } 100% { transform:scale(1.75); opacity:0; } }
+    html.roulette-galaxy body.chatting #remoteStatus[data-phase="search"] :is(.remote-status-title,.remote-status-sub) { display:none; }
+    html.roulette-galaxy body.chatting #remoteStatus[data-phase="search"] .ice-search-copy { display:grid; gap:6px; justify-items:center; }
+    html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] :is(.remote-status-title,.ice-search-title) {
+      color:#effaff !important; font-size:clamp(16px,4.2vw,22px); font-weight:750; line-height:1.25; letter-spacing:-.025em;
+    }
+    html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] :is(.remote-status-sub,.ice-search-sub) {
+      color:#9cb7ca !important; font-size:clamp(12px,3vw,14px); font-weight:400; line-height:1.4;
+    }
+    html.roulette-galaxy body.chatting.connected .ice-live-chip {
+      display:flex; flex-direction:column; align-items:flex-end; position:absolute; z-index:34; top:14px; right:14px; gap:5px; pointer-events:none;
+      font:600 11px/1.2 system-ui,sans-serif;
+    }
+    .ice-live-chip > span {
+      display:flex; align-items:center; gap:6px; background:#0b1927c9; border:1px solid #a6e8ff30; color:#e4f9ff;
+      padding:7px 10px; border-radius:999px; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    }
+    .ice-live-chip .ice-connected-label { color:#b0f4d0; }
+    .ice-live-chip .ice-connected-label::before { content:""; width:7px; height:7px; background:#58e5a5; border-radius:50%; box-shadow:0 0 9px #58e5a590; }
+    html.roulette-galaxy body.chatting #matchMetaBar {
+      background:#081522ce !important; border:1px solid #a6e8ff33 !important; border-radius:12px !important; padding:8px 11px !important; color:#edfaff !important;
+      backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+      box-shadow:0 4px 18px #0004; overflow-wrap:anywhere;
+    }
+    html.roulette-galaxy body.chatting .remote-buttons {
+      gap:6px; padding:6px; border:1px solid #a6e8ff2c; border-radius:17px;
+      background:#0a1828c9; backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); box-shadow:0 8px 25px #0005;
+    }
+    html.roulette-galaxy body.chatting .remote-buttons button {
+      display:inline-flex; align-items:center; justify-content:center; gap:7px; border-radius:12px; min-height:42px; white-space:nowrap;
+    }
+    html.roulette-galaxy body.chatting .remote-buttons .btn-stop { background:#283746 !important; color:#e8f5ff !important; border:1px solid #ffffff15 !important; }
+    html.roulette-galaxy body.chatting .remote-buttons .btn-next { background:linear-gradient(110deg,#8feaff,#59bdfb) !important; color:#071827 !important; font-weight:750; }
+    html.roulette-galaxy .remote-buttons :is(.ice-next-label,.ice-control-icon) { display:inline-block; }
+    html.roulette-galaxy .remote-buttons .classic-next-label { display:none; }
+    .ice-control-icon { width:15px; height:15px; flex:none; }
+    html.roulette-galaxy body #chatBox .chat-messages {
+      display:flex; flex-direction:column; align-items:flex-start; gap:8px; background:transparent !important;
+    }
+    html.roulette-galaxy body #chatBox .chat-message {
+      align-self:flex-start; width:fit-content; max-width:88%; box-sizing:border-box; margin:0; padding:9px 12px;
+      border:1px solid #9bbad31e; background:#253749; border-radius:3px 15px 15px 15px; flex:none;
+    }
+    html.roulette-galaxy body #chatBox .chat-message.me {
+      align-self:flex-end; border-color:#68d6ff40; background:#16445d; border-radius:15px 3px 15px 15px; text-align:left;
+    }
+    html.roulette-galaxy body #chatBox .chat-label { color:#a9d8ee !important; font-size:11px; }
+    html.roulette-galaxy body #chatBox .chat-text { color:#f1f9ff !important; margin:0; overflow-wrap:anywhere; }
+    @media(min-width:801px) {
+      html.roulette-galaxy body.chatting #matchMetaBar { top:14px; bottom:auto; left:14px; max-width:calc(100% - 155px); }
+    }
+    @media(max-width:800px) {
+      html.roulette-galaxy body.chatting.connected .ice-live-chip { top:66px; right:12px; }
+      html.roulette-galaxy body.chatting .remote-buttons button { min-width:0; padding:10px 12px; }
+      html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] .ice-radar { width:clamp(64px,18vw,96px); margin-bottom:12px; }
+      html.roulette-galaxy body.chat-open #chatBox { background:#102132ed !important; backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
+    }
+    @media(max-height:500px) {
+      html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] .ice-radar { width:58px; margin:0 0 6px; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      .ice-radar::before,.ice-radar::after { animation:none; opacity:.2; transform:scale(1.3); }
+    }
   </style>
 </head>
 <body>
@@ -605,15 +696,27 @@
         <video id="remoteVideo" autoplay playsinline></video>
 
         <div id="matchMetaBar" class="match-meta-bar"></div>
+        <div class="ice-live-chip" aria-hidden="true">
+          <span class="ice-connected-label">Verbunden</span>
+          <span id="iceActiveFilter">Suche: Alle</span>
+        </div>
 
         <div class="buttons remote-buttons">
-          <button class="btn-stop" disabled>Stop</button>
-          <button class="btn-next" disabled>Nächster</button>
+          <button class="btn-stop" disabled><svg class="ice-control-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop</button>
+          <button class="btn-next" disabled><span class="classic-next-label">Nächster</span><span class="ice-next-label">Weiter</span><svg class="ice-control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button>
         </div>
 
         <div id="remoteStatus" class="remote-status show">
           <div class="remote-status-inner">
             <div class="spinner"></div>
+            <div class="ice-radar" aria-hidden="true">
+              <span class="ice-radar-track"></span>
+              <span class="ice-radar-core"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></span>
+            </div>
+            <div class="ice-search-copy">
+              <span class="ice-search-title">Suche passende Person...</span>
+              <span class="ice-search-sub">Wir suchen einen passenden Chatpartner.</span>
+            </div>
             <div class="remote-status-title">Bereit</div>
             <div class="remote-status-sub">Wähle Optionen und drücke Start</div>
           </div>
@@ -1395,7 +1498,7 @@
     <div id="rouletteHistoryList"></div>
     <p class="roulette-history-note">Bis zu 10 frühere Chats, maximal 15 Minuten. Freiwillige Nutzernamen werden nur vorübergehend angezeigt. Keine Bilder, Videos oder Nachrichten werden im Verlauf gespeichert. Wiederverbindungen sind nur mit Zustimmung möglich.</p>
   </dialog>
-  <script src="client.js?v=20261222-galaxy1"></script>
+  <script src="client.js?v=20261222-ice-radar1"></script>
   <script src="meeting-layout.js?v=20261001-09"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=20260408-01"></script>
@@ -1425,7 +1528,13 @@
         const select = document.getElementById(id);
         const choices = [...document.querySelectorAll('[data-choice-target="' + id + '"]')];
         if (!select) continue;
-        const syncChoices = () => choices.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.choiceValue === select.value)));
+        const syncChoices = () => {
+          choices.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.choiceValue === select.value)));
+          if (id === "search") {
+            const chip = document.getElementById("iceActiveFilter");
+            if (chip) chip.textContent = "Suche: " + (select.selectedOptions[0]?.textContent || "Alle");
+          }
+        };
         for (const button of choices) button.addEventListener("click", (event) => {
           // A label wraps the original field; prevent it from opening the old dropdown.
           event.preventDefault();
