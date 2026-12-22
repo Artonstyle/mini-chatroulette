@@ -148,7 +148,7 @@ function pruneHistory(ws) {
 function rememberPartner(ws, partner) {
     if (!ws.historyEnabled || !partner.historyEnabled || isBlocked(ws, partner)) return;
     ws.recentPartners = [
-        { id: crypto.randomUUID(), target: partner.historySession, at: Date.now() },
+        { id: crypto.randomUUID(), target: partner.historySession, at: Date.now(), nickname: profiles.get(partner)?.nickname || "" },
         ...pruneHistory(ws).filter(entry => entry.target !== partner.historySession)
     ].slice(0, 10);
 }
@@ -163,7 +163,7 @@ function canReconnect(a, b) {
 function sendHistory(ws) {
     if (!ws.historyEnabled) return;
     sendJson(ws, { type: "history", entries: pruneHistory(ws).map(entry => ({
-        id: entry.id, at: entry.at,
+        id: entry.id, at: entry.at, nickname: entry.nickname || "",
         available: Boolean(!entry.requested && canReconnect(ws, historySessions.get(entry.target)))
     })) });
 }
@@ -773,6 +773,14 @@ function broadcastUserCount() {
     });
 }
 
+function normalizeRouletteNickname(value) {
+    if (typeof value !== "string") return "";
+    const name = Array.from(value.normalize("NFC").replace(/[\p{Cc}\p{Cf}<>]/gu, "").replace(/\s+/gu, " ").trim()).slice(0, 24).join("").trim();
+    // Do not allow guest names that imitate built-in system labels.
+    if (/^(admin(?:istrator)?|system|moderator|support|ich|partner)$/iu.test(name)) return "";
+    return name;
+}
+
 function normalizeProfile(data = {}) {
     const safeGender = data.gender === "female" ? "female" : "male";
     const safeSearch = ["male","female","all"].includes(data.search) ? data.search : "female";
@@ -786,19 +794,21 @@ function normalizeProfile(data = {}) {
         search: safeSearch,
         country: safeCountry,
         locationText: safeLocationText,
+        nickname: normalizeRouletteNickname(data.nickname),
         location: null
     };
 }
 
-function getPublicProfile(profile) {
+function getPublicProfile(profile, includeNickname = true) {
     if (!profile) {
-        return { gender: "unknown", country: "Unbekannt", locationLabel: "" };
+        return { gender: "unknown", country: "Unbekannt", locationLabel: "", nickname: "" };
     }
 
     return {
         gender: profile.gender || "unknown",
         country: profile.country && profile.country !== "all" ? profile.country : "Unbekannt",
-        locationLabel: profile.location?.label || profile.locationText || ""
+        locationLabel: profile.location?.label || profile.locationText || "",
+        ...(includeNickname ? { nickname: profile.nickname || "" } : {})
     };
 }
 
@@ -1321,7 +1331,7 @@ wss.on("connection", (ws, req) => {
                 reporterAddress: ws.clientAddress,
                 targetId: partner?.clientId || null,
                 targetAddress: partner?.clientAddress || null,
-                partner: getPublicProfile(profiles.get(partner)),
+                partner: getPublicProfile(profiles.get(partner), false),
                 reason,
                 details
             };
