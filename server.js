@@ -6,7 +6,7 @@ const crypto = require("crypto");
 
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({ noServer: true });
 
 app.use(express.json({ limit: "15mb" }));
 // Anonymous browser identity survives refresh/reconnect; no message or media data.
@@ -237,6 +237,39 @@ const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "sb_publishable_wmBkx
 let nextClientId = 1;
 let nextReportId = 1;
 let nextAdminMessageId = 1;
+
+// Separate guest text-chat transport; the original video signaling stays on its existing URL.
+const community = require("./community-server")({
+    addressOf: req => normalizeIp(getClientAddress(req)),
+    isBanned: address => bannedAddresses.has(address),
+    onReport: (reporter, target, reason) => {
+        reports.push({
+            id: nextReportId++, createdAt: new Date().toISOString(),
+            reporterId: "Text-" + reporter.id.slice(0,8), reporterAddress: reporter.ws.address,
+            targetId: "Text-" + target.id.slice(0,8), targetAddress: target.ws.address,
+            partner: { nickname: target.name, gender: target.gender === "f" ? "female" : target.gender === "m" ? "male" : "unknown", locationLabel: target.city, country: "Unbekannt" },
+            reason, details: "Meldung aus dem privaten Textchat (keine Gesprächsinhalte gespeichert)."
+        });
+    }
+});
+server.on("upgrade", (req, socket, head) => {
+    const path = String(req.url || "").split("?")[0];
+    if (path === "/community-ws") {
+        let origin;
+        try { origin = new URL(req.headers.origin); } catch { socket.destroy(); return; }
+        const allowed = new Set([req.headers.host]);
+        try { if (process.env.RENDER_EXTERNAL_URL) allowed.add(new URL(process.env.RENDER_EXTERNAL_URL).host); } catch {}
+        if (!allowed.has(origin.host) || !["http:","https:"].includes(origin.protocol)) { socket.destroy(); return; }
+        community.wss.handleUpgrade(req,socket,head,ws=>community.wss.emit("connection",ws,req));
+    } else {
+        wss.handleUpgrade(req,socket,head,ws=>wss.emit("connection",ws,req));
+    }
+});
+app.get("/api/community/count", (req,res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ count:community.count() });
+});
+
 
 function getClientAddress(req) {
     const forwarded = req.headers["x-forwarded-for"];
@@ -936,6 +969,7 @@ function banClientByAddress(address) {
     if (!address) return;
 
     bannedAddresses.add(address);
+    community.ban(address);
 
     Array.from(wss.clients).forEach((client) => {
         if (client.clientAddress !== address) return;
