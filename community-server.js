@@ -16,6 +16,12 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
         try { ws.send(JSON.stringify(payload)); return true; } catch { return false; }
     };
     const publicUser = u => ({ id:u.id, name:u.name, gender:u.gender, city:u.city, status:u.status, guest:true });
+    const detailUser = u => ({...publicUser(u),age:u.age||"",interests:u.interests||"",bio:u.bio||""});
+    function updateDetails(u,d){
+        if(Object.hasOwn(d,"age"))u.age=typeof d.age==="string"&&/^[0-9]{2,3}$/.test(d.age)&&Number(d.age)>=18&&Number(d.age)<=120?String(Number(d.age)):"";
+        if(Object.hasOwn(d,"interests"))u.interests=safeText(d.interests,80);
+        if(Object.hasOwn(d,"bio"))u.bio=safeText(d.bio,160);
+    }
     const blocked = (a,b) => a.blocks.has(b.id) || b.blocks.has(a.id);
     function broadcastVisible(type, user) {
         for (const other of users.values()) {
@@ -77,9 +83,10 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
                 if(users.size>=MAX_USERS&&!old){send(ws,{type:"error",message:"Textchat ist gerade voll. Bitte später erneut versuchen."});ws.close(1013);return;}
                 if(old){send(old.ws,{type:"replaced"});old.ws.close(1000,"Neue Sitzung");unlink(old.ws);}
                 const u={id,ws,name:chooseName(d.name,id),gender:d.gender,city:safeText(d.city,40),status:"online",blocks:new Set(Array.isArray(d.blocks)?d.blocks.filter(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x)).slice(0,200):[])};
+                updateDetails(u,d);
                 ws.communityUser=u;users.set(id,u);names.set(key(u.name),id);
                 clearTimeout(timeout);
-                send(ws,{type:"welcome",self:publicUser(u),users:[...users.values()].filter(x=>x!==u&&!blocked(u,x)).map(publicUser),count:users.size});
+                send(ws,{type:"welcome",self:detailUser(u),users:[...users.values()].filter(x=>x!==u&&!blocked(u,x)).map(publicUser),count:users.size});
                 broadcastVisible("upsert",u);
                 return;
             }
@@ -91,7 +98,8 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
                 self.name=chooseName(d.name,self.id);names.set(key(self.name),self.id);
                 self.gender=d.gender;self.city=safeText(d.city,40);
                 self.status=["online","away","busy"].includes(d.status)?d.status:"online";
-                send(ws,{type:"profile",self:publicUser(self)});
+                updateDetails(self,d);
+                send(ws,{type:"profile",self:detailUser(self)});
                 broadcastVisible("upsert",self);return;
             }
             if(d.type==="block"&&typeof d.to==="string"&&/^[a-f0-9]{40}$/.test(d.to)&&d.to!==self.id){
@@ -102,8 +110,19 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
                 send(ws,{type:"blocked",id:d.to});return;
             }
             const target=targetFor(self,d.to);
-            if(!target){if(d.type==="message")send(ws,{type:"failed",id:d.id,message:"Nutzer ist offline oder nicht erreichbar."});return;}
-            if(d.type==="message"){
+            if(!target){if(d.type==="message")send(ws,{type:"failed",id:d.id,message:"Nutzer ist offline oder nicht erreichbar."});if(["profile-get","flirt"].includes(d.type))send(ws,{type:"error",message:"Nutzer ist offline oder nicht erreichbar."});return;}
+            if(d.type==="profile-get"){
+                send(ws,{type:"profile-detail",user:detailUser(target)});
+            } else if(d.type==="flirt"){
+                if(!["heart","wink"].includes(d.kind))return;
+                const now=Date.now();
+                if(now-(ws.lastFlirtAt||0)<10000){send(ws,{type:"error",message:"Bitte warte 10 Sekunden vor dem nächsten Flirt."});return;}
+                const event={id:crypto.randomUUID(),kind:d.kind,at:now};
+                if(send(target.ws,{type:"flirt",...event,from:publicUser(self)})){
+                    ws.lastFlirtAt=now;
+                    send(ws,{type:"flirt-sent",...event,to:target.id});
+                }else send(ws,{type:"error",message:"Nutzer ist nicht erreichbar."});
+            } else if(d.type==="message"){
                 const text=typeof d.text==="string"?d.text.trim().slice(0,2000):"";
                 if(!text||typeof d.id!=="string"||!/^[a-zA-Z0-9-]{16,64}$/.test(d.id)){send(ws,{type:"failed",id:d.id,message:"Ungültige Nachricht."});return;}
                 const message={type:"message",id:d.id,from:publicUser(self),text,at:Date.now()};
