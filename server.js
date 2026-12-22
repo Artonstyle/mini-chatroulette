@@ -9,7 +9,125 @@ const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
 app.use(express.json({ limit: "15mb" }));
+// Anonymous browser identity survives refresh/reconnect; no message or media data.
+const QUOTA_MAX = 10;
+const QUOTA_WINDOW = 5 * 60 * 1000;
+const quotaSecret = crypto.randomBytes(32);
+const quotas = new Map();
+const quotaReservations = new Map();
+
+function signedQuotaId(id) {
+    return id + "." + crypto.createHmac("sha256", quotaSecret).update(id).digest("hex");
+}
+function readQuotaId(req) {
+    const value = (req.headers.cookie || "").split(/;\s*/).find(part => part.startsWith("rouletteQuota="))?.slice(14);
+    if (!value || !/^[0-9a-f-]{36}\.[0-9a-f]{64}$/.test(value)) return null;
+    const id = value.split(".")[0];
+    const expected = signedQuotaId(id);
+    return crypto.timingSafeEqual(Buffer.from(value), Buffer.from(expected)) ? id : null;
+}
+app.use((req, res, next) => {
+    if (req.method === "GET" && (req.path === "/" || req.path === "/index.html") && !readQuotaId(req)) {
+        res.cookie("rouletteQuota", signedQuotaId(crypto.randomUUID()), {
+            httpOnly: true, sameSite: "lax", secure: req.secure || req.headers["x-forwarded-proto"] === "https",
+            maxAge: 30 * 24 * 60 * 60 * 1000, path: "/"
+        });
+        res.setHeader("Cache-Control", "no-store");
+    }
+    next();
+});
 app.use(express.static("public"));
+
+function quotaFor(ws) {
+    let q = quotas.get(ws.quotaKey);
+    if (!q) {
+        q = { remaining: QUOTA_MAX, resetAt: 0, exhaustions: 0, holds: new Set(), touched: Date.now() };
+        quotas.set(ws.quotaKey, q);
+    }
+    if (q.resetAt && q.resetAt <= Date.now()) {
+        q.remaining = QUOTA_MAX;
+        q.resetAt = 0;
+    }
+    q.touched = Date.now();
+    return q;
+}
+function quotaState(ws) {
+    const q = quotaFor(ws);
+    return { remaining: Math.max(0, q.remaining - q.holds.size), max: QUOTA_MAX,
+        resetAt: q.resetAt, cooldownMinutes: (q.exhaustions || 0) * 5 };
+}
+function sendQuota(ws) {
+    sendJson(ws, { type: "quota-state", ...quotaState(ws) });
+}
+function broadcastQuota(key) {
+    for (const client of wss.clients) if (isOpen(client) && client.quotaKey === key) sendQuota(client);
+}
+function needsQuota(ws, partner) {
+    return profiles.get(ws)?.search === "female" && profiles.get(partner)?.gender === "female";
+}
+function canPayForPair(a, b) {
+    if (!a || !b) return false;
+    const required = new Map();
+    for (const [ws, partner] of [[a,b],[b,a]]) {
+        if (!needsQuota(ws, partner)) continue;
+        const q = quotaFor(ws);
+        required.set(q, (required.get(q) || 0) + 1);
+    }
+    return [...required].every(([q, count]) => q.remaining - q.holds.size >= count);
+}
+function reserveMatchQuota(a, b, matchId) {
+    const holds = [];
+    for (const [ws, partner] of [[a,b],[b,a]]) {
+        if (!needsQuota(ws, partner)) continue;
+        const q = quotaFor(ws);
+        const hold = matchId + ":" + ws.clientId;
+        q.holds.add(hold);
+        holds.push({ ws, hold });
+    }
+    if (holds.length) {
+        quotaReservations.set(matchId, holds);
+        for (const {ws} of holds) broadcastQuota(ws.quotaKey);
+    }
+}
+function settleMatchQuota(matchId, connected) {
+    const holds = quotaReservations.get(matchId);
+    if (!holds) return;
+    quotaReservations.delete(matchId);
+    for (const { ws, hold } of holds) {
+        const q = quotaFor(ws);
+        q.holds.delete(hold);
+        if (connected) {
+            q.remaining = Math.max(0, q.remaining - 1);
+            if (q.remaining === 0 && !q.resetAt) {
+                q.exhaustions++;
+                q.resetAt = Date.now() + QUOTA_WINDOW * q.exhaustions;
+            }
+        }
+    }
+    for (const {ws} of holds) broadcastQuota(ws.quotaKey);
+}
+function hasSearchQuota(ws) {
+    const q = quotaFor(ws);
+    return profiles.get(ws)?.search !== "female" || q.remaining - q.holds.size > 0;
+}
+function limitSearch(ws) {
+    const profile = profiles.get(ws);
+    if (!profile || profile.search !== "female") return;
+    profile.search = "all";
+    sendJson(ws, { type: "quota-limit", fallback: "all", ...quotaState(ws) });
+}
+const quotaCleanup = setInterval(() => {
+    const activeKeys = new Set([...wss.clients].map(client => client.quotaKey));
+    for (const [key, q] of quotas) {
+        if (q.resetAt && q.resetAt <= Date.now()) {
+            q.remaining = QUOTA_MAX;
+            q.resetAt = 0;
+            broadcastQuota(key);
+        }
+        if (!activeKeys.has(key) && !q.resetAt && !q.holds.size && Date.now() - q.touched > 24 * 60 * 60 * 1000) quotas.delete(key);
+    }
+}, 5000);
+quotaCleanup.unref?.();
 
 const waitingClients = [];
 const pairs = new Map();
@@ -39,7 +157,7 @@ function canReconnect(a, b) {
     return a !== b && isOpen(a) && isOpen(b) && a.historyEnabled && b.historyEnabled &&
         a.chatActive && b.chatActive && !a.startPending && !b.startPending &&
         !bannedAddresses.has(a.clientAddress) && !bannedAddresses.has(b.clientAddress) &&
-        pairs.get(a) !== b && !isBlocked(a, b);
+        pairs.get(a) !== b && !isBlocked(a, b) && canPayForPair(a, b);
 }
 
 function sendHistory(ws) {
@@ -96,8 +214,8 @@ function respondReconnect(ws, data) {
         return endReconnect(request, "Chatpartner nicht mehr verfügbar.");
     }
     endReconnect(request, "Anfrage angenommen. Verbindung wird aufgebaut.");
-    releaseClient(from, true);
-    releaseClient(to, true);
+    releaseClient(from, true, true);
+    releaseClient(to, true, true);
     matchClients(from, to);
 }
 
@@ -610,7 +728,8 @@ function collectAdminOverview() {
                 partnerAddress: partner?.clientAddress || null,
                 gender: profile?.gender || "unknown",
                 search: profile?.search || "unknown",
-                country: profile?.country || "all"
+                country: profile?.country || "all",
+                quota: quotaState(client)
             };
         });
 
@@ -656,7 +775,7 @@ function broadcastUserCount() {
 
 function normalizeProfile(data = {}) {
     const safeGender = data.gender === "female" ? "female" : "male";
-    const safeSearch = data.search === "male" || data.search === "female" ? data.search : "female";
+    const safeSearch = ["male","female","all"].includes(data.search) ? data.search : "female";
     const safeCountry = typeof data.country === "string" && data.country.trim()
         ? data.country.trim()
         : "all";
@@ -711,9 +830,10 @@ function strictlyMatches(firstWs, secondWs) {
     if (isBlocked(firstWs, secondWs)) return false;
 
     return (
-        firstProfile.search === secondProfile.gender &&
-        secondProfile.search === firstProfile.gender &&
-        countriesCompatible(firstProfile, secondProfile)
+        (firstProfile.search === "all" || firstProfile.search === secondProfile.gender) &&
+        (secondProfile.search === "all" || secondProfile.search === firstProfile.gender) &&
+        firstWs.lastSkippedPartner !== secondWs && secondWs.lastSkippedPartner !== firstWs &&
+        countriesCompatible(firstProfile, secondProfile) && canPayForPair(firstWs, secondWs)
     );
 }
 
@@ -722,9 +842,10 @@ function canFallbackMatch(firstWs, secondWs) {
 }
 
 function findWaitingMatch(ws) {
-    for (const candidate of waitingClients) {
+    for (const candidate of [...waitingClients]) {
         if (candidate === ws || candidate.readyState !== WebSocket.OPEN) continue;
 
+        if (!hasSearchQuota(candidate)) limitSearch(candidate);
         if (strictlyMatches(ws, candidate)) {
             return candidate;
         }
@@ -733,11 +854,25 @@ function findWaitingMatch(ws) {
     return null;
 }
 
+function queueSearch(ws) {
+    if (!isOpen(ws) || !ws.chatActive || ws.startPending || pairs.has(ws) || !profiles.has(ws) || bannedAddresses.has(ws.clientAddress)) return;
+    removeFromWaiting(ws);
+    if (!hasSearchQuota(ws)) limitSearch(ws);
+    const partner = findWaitingMatch(ws);
+    if (partner) matchClients(ws, partner);
+    else {
+        waitingClients.push(ws);
+        sendJson(ws, { type: "no-match" });
+    }
+}
 function matchClients(firstWs, secondWs) {
+    if (!canPayForPair(firstWs, secondWs)) return false;
     cancelReconnect(firstWs);
     cancelReconnect(secondWs);
     const matchId = crypto.randomUUID();
+    firstWs.lastSkippedPartner = secondWs.lastSkippedPartner = null;
     firstWs.matchId = secondWs.matchId = matchId;
+    reserveMatchQuota(firstWs, secondWs, matchId);
     removeFromWaiting(firstWs);
     removeFromWaiting(secondWs);
 
@@ -764,7 +899,7 @@ function matchClients(firstWs, secondWs) {
     }));
 }
 
-function releaseClient(ws, notifyPartner = true) {
+function releaseClient(ws, notifyPartner = true, resumePartner = false) {
     cancelReconnect(ws);
     removeFromWaiting(ws);
 
@@ -774,6 +909,7 @@ function releaseClient(ws, notifyPartner = true) {
     cancelReconnect(partner);
     pairs.delete(ws);
     pairs.delete(partner);
+    settleMatchQuota(ws.matchId, false);
     ws.matchId = partner.matchId = null;
     rememberPartner(ws, partner);
     rememberPartner(partner, ws);
@@ -782,6 +918,7 @@ function releaseClient(ws, notifyPartner = true) {
 
     if (notifyPartner && isOpen(partner)) {
         sendJson(partner, { type: "partner-left" });
+        if (resumePartner) setImmediate(() => queueSearch(partner));
     }
 }
 
@@ -824,6 +961,19 @@ app.post("/admin/logout", requireAdmin, (req, res) => {
 
 app.get("/admin/overview", requireAdmin, (req, res) => {
     res.json({ ok: true, ...collectAdminOverview() });
+});
+
+app.post("/admin/quota", requireAdmin, (req, res) => {
+    const { clientId, action } = req.body || {};
+    const client = [...wss.clients].find(ws => isOpen(ws) && ws.clientId === Number(clientId));
+    if (!client) return res.status(404).json({ ok: false, error: "Nutzer nicht gefunden" });
+    if (action !== "refill") return res.status(400).json({ ok: false, error: "Ungültige Aktion" });
+    const q = quotaFor(client);
+    q.remaining = QUOTA_MAX;
+    q.resetAt = 0;
+    q.exhaustions = 0;
+    broadcastQuota(client.quotaKey);
+    res.json({ ok: true, quota: quotaState(client) });
 });
 
 app.post("/admin/ban", requireAdmin, (req, res) => {
@@ -1073,6 +1223,7 @@ wss.on("connection", (ws, req) => {
     ws.chatActive = false;
     ws.startRevision = 0;
     ws.clientAddress = normalizeIp(getClientAddress(req));
+    ws.quotaKey = readQuotaId(req) || "legacy:" + ws.clientAddress;
     ws.connectedAt = new Date().toISOString();
     ws.geo = {
         country: "Lädt...",
@@ -1099,6 +1250,7 @@ wss.on("connection", (ws, req) => {
     ws.on("error", () => ws.terminate());
     console.log("Neuer Client verbunden");
     broadcastUserCount();
+    sendQuota(ws);
 
     ws.on("message", async (msg) => {
         const data = parseIncomingMessage(msg);
@@ -1110,12 +1262,21 @@ wss.on("connection", (ws, req) => {
 
         if (data.type === "presence-ping") {
             sendJson(ws, { type: "presence-pong" });
+        } else if (data.type === "quota-get") {
+            sendQuota(ws);
+        } else if (data.type === "match-connected") {
+            if (data.matchId === ws.matchId && pairs.has(ws)) settleMatchQuota(ws.matchId, true);
+        } else if (data.type === "match-failed") {
+            if (data.matchId !== ws.matchId || !pairs.has(ws)) return;
+            ws.lastSkippedPartner = pairs.get(ws);
+            releaseClient(ws, true, true);
+            queueSearch(ws);
         } else if (data.type === "start") {
             const revision = ++ws.startRevision;
             ws.historyEnabled = data.historyV1 === true;
             ws.chatActive = true;
             ws.startPending = true;
-            releaseClient(ws, true);
+            releaseClient(ws, true, true);
             const profile = normalizeProfile(data);
             if (profile.locationText) {
                 profile.location = await geocodeLocationText(profile.locationText);
@@ -1127,14 +1288,7 @@ wss.on("connection", (ws, req) => {
             sendHistory(ws);
             removeFromWaiting(ws);
 
-            const partner = findWaitingMatch(ws);
-
-            if (partner) {
-                matchClients(ws, partner);
-            } else {
-                waitingClients.push(ws);
-                sendJson(ws, { type: "no-match" });
-            }
+            queueSearch(ws);
         } else if (data.type === "history-get") {
             sendHistory(ws);
         } else if (data.type === "reconnect-request") {
@@ -1147,7 +1301,11 @@ wss.on("connection", (ws, req) => {
             ws.startRevision++;
             ws.startPending = false;
             ws.chatActive = false;
-            releaseClient(ws, true);
+            if (data.type === "next") {
+                const partner = pairs.get(ws);
+                if (partner) ws.lastSkippedPartner = partner;
+            } else ws.lastSkippedPartner = null;
+            releaseClient(ws, true, true);
 
             if (data.type === "stop") {
                 removeFromWaiting(ws);
@@ -1180,9 +1338,10 @@ wss.on("connection", (ws, req) => {
                 ws.recentPartners = pruneHistory(ws).filter(entry => entry.target !== partner.historySession);
                 partner.recentPartners = pruneHistory(partner).filter(entry => entry.target !== ws.historySession);
                 addMutualBlock(ws.clientAddress, partner.clientAddress);
-                releaseClient(ws, true);
+                releaseClient(ws, true, true);
 
                 sendJson(ws, { type: "blocked" });
+                if (ws.chatActive) queueSearch(ws);
             }
         } else if (["offer", "answer", "candidate"].includes(data.type)) {
             const partner = pairs.get(ws);
@@ -1199,9 +1358,12 @@ wss.on("connection", (ws, req) => {
         ws.chatActive = false;
         ws.startRevision++;
         historySessions.delete(ws.historySession);
-        releaseClient(ws, true);
+        releaseClient(ws, true, true);
         ws.recentPartners = [];
-        for (const client of historySessions.values()) client.sessionBlocks.delete(ws.historySession);
+        for (const client of historySessions.values()) {
+            client.sessionBlocks.delete(ws.historySession);
+            if (client.lastSkippedPartner === ws) client.lastSkippedPartner = null;
+        }
         removeFromWaiting(ws);
         profiles.delete(ws);
         broadcastUserCount();
