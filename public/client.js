@@ -27,6 +27,112 @@ let manualNextRequested = false;
 let mobileControlsRevealTimer = null;
 let matchMetaRevealTimer = null;
 let currentMatchMetaText = "";
+let currentMatchId = null;
+let queuedIce = [];
+let videoHistory = [];
+let reconnectState = null;
+let historyNotice = "";
+const historyDialog = document.getElementById("rouletteHistoryDialog");
+const historyList = document.getElementById("rouletteHistoryList");
+const historyStatus = document.getElementById("rouletteHistoryStatus");
+const historyButton = document.getElementById("rouletteHistoryButton");
+const backButton = document.getElementById("rouletteBackButton");
+
+function sendHistoryEvent(payload) {
+    if (ws.readyState !== WebSocket.OPEN) return false;
+    ws.send(JSON.stringify(payload));
+    return true;
+}
+
+function renderVideoHistory() {
+    if (!historyDialog) return;
+    historyList.replaceChildren();
+    historyStatus.textContent = historyNotice;
+    backButton.disabled = !videoHistory[0] || !!reconnectState || ws.readyState !== WebSocket.OPEN;
+    historyButton.disabled = ws.readyState !== WebSocket.OPEN;
+
+    const action = (label, fn, disabled = false) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        button.disabled = disabled;
+        button.addEventListener("click", fn);
+        return button;
+    };
+    if (reconnectState?.incoming) {
+        const prompt = document.createElement("p");
+        prompt.textContent = "Ein früherer Chatpartner möchte dich erneut verbinden. Wenn du annimmst, endet dein aktueller Videochat.";
+        historyList.append(prompt,
+            action("Annehmen", () => replyToReconnect(true)),
+            action("Ablehnen", () => replyToReconnect(false)));
+        return;
+    }
+    if (reconnectState) {
+        historyList.append(action("Anfrage abbrechen", () => {
+            sendHistoryEvent({ type: "reconnect-cancel", id: reconnectState.id });
+            reconnectState = null;
+            historyNotice = "Anfrage abgebrochen.";
+            renderVideoHistory();
+        }, !reconnectState.id));
+    }
+    if (!videoHistory.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "Noch keine früheren Chatpartner.";
+        historyList.append(empty);
+    }
+    for (const [index, entry] of videoHistory.entries()) {
+        const row = document.createElement("div");
+        row.className = "roulette-history-entry";
+        const label = document.createElement("span");
+        const time = new Date(entry.at).toLocaleTimeString("de-DE", { hour: "2 digit", minute: "2 digit" });
+        label.textContent = (index === 0 ? "Letzter Chat" : "Früherer Chat") + " · " + time;
+        row.append(label, action(entry.available ? "Anfragen" : "Nicht verfügbar",
+            () => inviteRecentPartner(entry), !entry.available || !!reconnectState));
+        historyList.append(row);
+    }
+}
+
+function openVideoHistory() {
+    sendHistoryEvent({ type: "history-get" });
+    if (historyDialog && !historyDialog.open) historyDialog.showModal();
+    renderVideoHistory();
+}
+
+function inviteRecentPartner(entry) {
+    if (!entry || reconnectState) return;
+    historyNotice = "Anfrage wird gesendet …";
+    // Lock the buttons until the server confirms or rejects the invitation.
+    reconnectState = { id: null, incoming: false };
+    if (!sendHistoryEvent({ type: "reconnect-request", id: entry.id })) {
+        reconnectState = null;
+        historyNotice = "Server nicht erreichbar.";
+    }
+    openVideoHistory();
+}
+
+function replyToReconnect(accept) {
+    if (!reconnectState?.incoming) return;
+    sendHistoryEvent({ type: "reconnect-response", id: reconnectState.id, accept });
+    reconnectState = null;
+    historyNotice = accept ? "Verbindung wird angefragt …" : "Anfrage abgelehnt.";
+    renderVideoHistory();
+}
+
+if (historyDialog) {
+    historyButton.addEventListener("click", openVideoHistory);
+    backButton.addEventListener("click", () => inviteRecentPartner(videoHistory[0]));
+    document.getElementById("rouletteHistoryClose").addEventListener("click", () => {
+        if (reconnectState?.incoming) replyToReconnect(false);
+        historyDialog.close();
+    });
+    historyDialog.addEventListener("cancel", () => {
+        if (reconnectState?.incoming) replyToReconnect(false);
+    });
+    // Refresh availability while the controls are present, including after a skip.
+    setInterval(() => {
+        if (historyDialog.open) sendHistoryEvent({ type: "history-get" });
+    }, 5000);
+}
 
 function setMobileBottomMenuVisible(visible) {
     window.dispatchEvent(new CustomEvent("mini-chatroulette:set-mobile-menu-visibility", {
@@ -1081,15 +1187,26 @@ function closePeerConnection(showSearching = true, resetSession = true) {
     updateMsnVideoLaunchers();
 }
 
+async function flushQueuedIce(pc) {
+    const candidates = queuedIce.splice(0);
+    for (const candidate of candidates) {
+        if (pc !== peerConnection) return;
+        try { await pc.addIceCandidate(new RTCIceCandidate(candidate)); } catch (_) {}
+    }
+}
+
 function createPeerConnection() {
     closePeerConnection(false, false);
     peerConnection = new RTCPeerConnection(config);
+    const pc = peerConnection;
+    const matchId = currentMatchId;
 
     if (localStream) {
         localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
     }
 
     peerConnection.ontrack = (event) => {
+        if (pc !== peerConnection) return;
         document.body.classList.add("connected");
         remoteVideo.srcObject = event.streams[0];
         void ensureLocalVideoPreview();
@@ -1104,8 +1221,8 @@ function createPeerConnection() {
     };
 
     peerConnection.onicecandidate = (event) => {
-        if (event.candidate) {
-            ws.send(JSON.stringify({ type: "candidate", candidate: event.candidate }));
+        if (event.candidate && pc === peerConnection && matchId === currentMatchId) {
+            sendHistoryEvent({ type: "candidate", candidate: event.candidate, matchId });
         }
     };
 
@@ -1118,9 +1235,9 @@ function createPeerConnection() {
     };
 
     peerConnection.oniceconnectionstatechange = () => {
-        if (!peerConnection) return;
+        if (pc !== peerConnection) return;
 
-        const state = peerConnection.iceConnectionState;
+        const state = pc.iceConnectionState;
 
         if (state === "connected" || state === "completed") {
             if (disconnectGraceTimer) {
@@ -1150,6 +1267,7 @@ function createPeerConnection() {
 ws.onopen = () => {
     startBtn.disabled = false;
     stopBtn.disabled = false;
+    renderVideoHistory();
 
     setRemoteStatus(
         "Bereit",
@@ -1173,6 +1291,10 @@ ws.onerror = () => {
 };
 
 ws.onclose = () => {
+    videoHistory = [];
+    reconnectState = null;
+    historyNotice = "Verbindung zum Server getrennt.";
+    renderVideoHistory();
     startBtn.disabled = true;
     stopBtn.disabled = true;
     if (hasActiveSession()) return;
@@ -1186,7 +1308,41 @@ ws.onclose = () => {
 
 ws.onmessage = async (event) => {
     const data = JSON.parse(event.data);
-    if (data.type === "matched") clearPartnerSession();
+    if (data.type === "history") {
+        videoHistory = Array.isArray(data.entries) ? data.entries : [];
+        renderVideoHistory();
+        return;
+    }
+    if (data.type === "reconnect-invite") {
+        reconnectState = { id: data.id, incoming: true };
+        historyNotice = "Wiederverbindungsanfrage";
+        openVideoHistory();
+        return;
+    }
+    if (data.type === "reconnect-sent") {
+        reconnectState = { id: data.id, incoming: false };
+        historyNotice = "Warte auf Zustimmung. Bei Annahme wird dein aktueller Chat beendet.";
+        renderVideoHistory();
+        return;
+    }
+    if (data.type === "reconnect-result") {
+        if (!data.id || reconnectState?.id === data.id || !reconnectState?.id) {
+            reconnectState = null;
+            historyNotice = data.message || "";
+            renderVideoHistory();
+        }
+        return;
+    }
+    if (data.type === "matched") {
+        closePeerConnection(false);
+        currentMatchId = data.matchId;
+        queuedIce = [];
+        if (historyDialog?.open) historyDialog.close();
+        document.body.classList.add("chatting");
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+    }
+    if (["offer", "answer", "candidate"].includes(data.type) && data.matchId !== currentMatchId) return;
     const partnerLocationLabel = data.partner?.locationLabel || "";
     const distanceInfo =
         Number.isFinite(data.distanceKm) && partnerLocationLabel
@@ -1202,9 +1358,16 @@ ws.onmessage = async (event) => {
         setRemoteStatus("Partner gefunden", "Verbindung wird aufgebaut...", true, true);
         setMatchMeta(distanceInfo);
 
-        const offer = await peerConnection.createOffer();
-        await peerConnection.setLocalDescription(offer);
-        ws.send(JSON.stringify({ type: "offer", offer }));
+        const pc = peerConnection;
+        const matchId = currentMatchId;
+        try {
+            const offer = await pc.createOffer();
+            if (pc !== peerConnection || matchId !== currentMatchId) return;
+            await pc.setLocalDescription(offer);
+            if (pc === peerConnection && matchId === currentMatchId) sendHistoryEvent({ type: "offer", offer, matchId });
+        } catch (error) {
+            if (pc === peerConnection) console.warn("Video offer failed", error);
+        }
 
     } else if (data.type === "matched" && !data.should_offer) {
         manualStopRequested = false;
@@ -1214,23 +1377,43 @@ ws.onmessage = async (event) => {
 
     } else if (data.type === "offer") {
         if (!peerConnection) createPeerConnection();
-
-        await peerConnection.setRemoteDescription(new RTCSessionDescription(data.offer));
-        const answer = await peerConnection.createAnswer();
-        await peerConnection.setLocalDescription(answer);
-        ws.send(JSON.stringify({ type: "answer", answer }));
-
-    } else if (data.type === "answer") {
-        await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
-
-    } else if (data.type === "candidate" && peerConnection) {
+        const pc = peerConnection;
+        const matchId = currentMatchId;
         try {
-            await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
-        } catch (err) {
-            console.warn("Fehler beim Hinzufügen des ICE Candidate:", err);
+            await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
+            if (pc !== peerConnection || matchId !== currentMatchId) return;
+            await flushQueuedIce(pc);
+            const answer = await pc.createAnswer();
+            if (pc !== peerConnection || matchId !== currentMatchId) return;
+            await pc.setLocalDescription(answer);
+            if (pc === peerConnection && matchId === currentMatchId) sendHistoryEvent({ type: "answer", answer, matchId });
+        } catch (error) {
+            if (pc === peerConnection) console.warn("Video answer failed", error);
+        }
+
+    } else if (data.type === "answer" && peerConnection) {
+        const pc = peerConnection;
+        try {
+            await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+            if (pc === peerConnection) await flushQueuedIce(pc);
+        } catch (error) {
+            if (pc === peerConnection) console.warn("Video answer failed", error);
+        }
+
+    } else if (data.type === "candidate") {
+        if (!peerConnection?.remoteDescription) {
+            if (queuedIce.length < 100) queuedIce.push(data.candidate);
+        } else {
+            try {
+                await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
+            } catch (err) {
+                console.warn("Fehler beim Hinzufügen des ICE Candidate:", err);
+            }
         }
 
     } else if (data.type === "partner-left") {
+        currentMatchId = null;
+        queuedIce = [];
         if (manualStopRequested || manualNextRequested) return;
         closePeerConnection(true);
 
@@ -1286,6 +1469,7 @@ startBtn.onclick = async () => {
 
     ws.send(JSON.stringify({
         type: "start",
+        historyV1: Boolean(historyDialog),
         gender: genderSelect.value,
         search: searchSelect.value,
         country: countrySelect.value,
@@ -1312,16 +1496,18 @@ nextBtn.onclick = async () => {
     setRemoteButtonsVisible(false, false);
     setMatchMeta("");
 
-    if (peerConnection) {
-        ws.send(JSON.stringify({ type: "next" }));
-        closePeerConnection(false);
-    }
+    if (ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({ type: "next" }));
+    currentMatchId = null;
+    queuedIce = [];
+    closePeerConnection(false);
 
     clearVideoElement(remoteVideo);
     setRemoteStatus("Neuer Partner wird gesucht...", "Bitte kurz warten", true, true);
 
     ws.send(JSON.stringify({
         type: "start",
+        historyV1: Boolean(historyDialog),
         gender: genderSelect.value,
         search: searchSelect.value,
         country: countrySelect.value,
@@ -1337,6 +1523,8 @@ nextBtn.onclick = async () => {
 stopBtn.onclick = () => {
     manualStopRequested = true;
     manualNextRequested = false;
+    currentMatchId = null;
+    queuedIce = [];
     document.body.classList.remove("connected");
     document.body.classList.remove("chatting");
     document.body.classList.remove("filter-open");
@@ -1377,6 +1565,8 @@ if (blockBtn) {
         if (ws.readyState !== WebSocket.OPEN) return;
         manualNextRequested = true;
         ws.send(JSON.stringify({ type: "block" }));
+        currentMatchId = null;
+        queuedIce = [];
         closePeerConnection(true);
     };
 }
