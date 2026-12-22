@@ -78,6 +78,13 @@ let mobileControlsRevealTimer = null;
 let matchMetaRevealTimer = null;
 let currentMatchMetaText = "";
 let currentMatchId = null;
+let currentPartnerNickname = "";
+
+function setPartnerNickname(value = "") {
+    currentPartnerNickname = typeof value === "string" ? value.trim() : "";
+    const heading = document.getElementById("videoChatHeading");
+    if (heading) heading.textContent = currentPartnerNickname ? "Nachrichten · " + currentPartnerNickname : "Nachrichten";
+}
 let queuedIce = [];
 let videoHistory = [];
 let reconnectState = null;
@@ -136,7 +143,7 @@ function renderVideoHistory() {
         const person = document.createElement("span");
         person.className = "roulette-history-person";
         const label = document.createElement("strong");
-        label.textContent = "Chatpartner " + (index + 1);
+        label.textContent = entry.nickname || "Chatpartner " + (index + 1);
         const time = document.createElement("small");
         time.textContent = new Date(entry.at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + (index === 0 ? " Uhr · Letzter Chat" : " Uhr");
         person.append(label, time);
@@ -288,6 +295,15 @@ setInterval(updateQuotaDisplay, 1000);
 updateQuotaDisplay();
 const countrySelect = document.getElementById("country");
 const locationInput = document.getElementById("locationText");
+const nicknameInput = document.getElementById("rouletteNickname");
+try {
+    if (nicknameInput) {
+        nicknameInput.value = sessionStorage.getItem("rouletteGuestNickname") || "";
+        nicknameInput.addEventListener("input", () => {
+            try { sessionStorage.setItem("rouletteGuestNickname", nicknameInput.value); } catch (_) {}
+        });
+    }
+} catch (_) {}
 
 let enterToSendEnabled = false;
 
@@ -766,7 +782,7 @@ function addMessage(sender, text, isSystem = false) {
         label.textContent = "Ich:";
     } else {
         wrapper.classList.add("partner");
-        label.textContent = "Partner:";
+        label.textContent = (currentPartnerNickname || "Partner") + ":";
     }
 
     content.textContent = text;
@@ -1268,6 +1284,7 @@ async function switchCamera() {
 }
 
 function clearPartnerSession() {
+    setPartnerNickname();
     setMatchMeta("");
     messagesDiv.replaceChildren();
     input.value = "";
@@ -1331,6 +1348,7 @@ function createPeerConnection() {
         void ensureLocalVideoPreview();
         syncRemoteVideoAspectRatio();
         setRemoteStatus("", "", false, false);
+        if (currentPartnerNickname) revealMatchMeta();
         updateMsnVideoLaunchers();
         setRemoteButtonsVisible(false, false);
 
@@ -1346,11 +1364,15 @@ function createPeerConnection() {
     };
 
     dataChannel = peerConnection.createDataChannel("chat");
-    dataChannel.onmessage = (event) => addMessage("Partner", event.data);
+    dataChannel.onmessage = (event) => {
+        if (pc === peerConnection && matchId === currentMatchId) addMessage("Partner", event.data);
+    };
 
     peerConnection.ondatachannel = (event) => {
         dataChannel = event.channel;
-        dataChannel.onmessage = (e) => addMessage("Partner", e.data);
+        dataChannel.onmessage = (e) => {
+            if (pc === peerConnection && matchId === currentMatchId) addMessage("Partner", e.data);
+        };
     };
 
     peerConnection.oniceconnectionstatechange = () => {
@@ -1474,6 +1496,7 @@ socket.onmessage = async (event) => {
     if (data.type === "matched") {
         closePeerConnection(false);
         currentMatchId = data.matchId;
+        setPartnerNickname(data.partner?.nickname);
         queuedIce = [];
         if (historyDialog?.open) historyDialog.close();
         document.body.classList.add("chatting");
@@ -1482,12 +1505,13 @@ socket.onmessage = async (event) => {
     }
     if (["offer", "answer", "candidate"].includes(data.type) && data.matchId !== currentMatchId) return;
     const partnerLocationLabel = data.partner?.locationLabel || "";
-    const distanceInfo =
+    const locationInfo =
         Number.isFinite(data.distanceKm) && partnerLocationLabel
             ? `${partnerLocationLabel} · Partner ist ca. ${data.distanceKm} km entfernt`
             : Number.isFinite(data.distanceKm)
                 ? `Partner ist ca. ${data.distanceKm} km entfernt`
                 : (partnerLocationLabel ? `Ort: ${partnerLocationLabel}` : "");
+    const distanceInfo = [currentPartnerNickname, locationInfo].filter(Boolean).join(" · ");
 
     if (data.type === "matched" && data.should_offer) {
         manualStopRequested = false;
@@ -1654,7 +1678,8 @@ startBtn.onclick = async () => {
         gender: genderSelect.value,
         search: searchSelect.value,
         country: countrySelect.value,
-        locationText: locationInput?.value?.trim() || ""
+        locationText: locationInput?.value?.trim() || "",
+        nickname: nicknameInput?.value?.trim() || ""
     }));
 
     setMobileBottomMenuVisible(false);
@@ -1693,7 +1718,8 @@ nextBtn.onclick = async () => {
         gender: genderSelect.value,
         search: searchSelect.value,
         country: countrySelect.value,
-        locationText: locationInput?.value?.trim() || ""
+        locationText: locationInput?.value?.trim() || "",
+        nickname: nicknameInput?.value?.trim() || ""
     }));
 
     setMobileBottomMenuVisible(false);
