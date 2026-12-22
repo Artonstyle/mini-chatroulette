@@ -76,6 +76,7 @@ function handle(d){
     else if(d.type==="blocked"){notify("Nutzer blockiert.")}
     else if(d.type==="reported"){notify("Meldung an den Admin gesendet.")}
     else if(d.type==="replaced"){desired=false;notify("Textchat wurde auf einem anderen Tab geöffnet.")}
+    else if(d.type==="gender-required"){desired=false;clearTimeout(retryTimer);self=null;selected=null;$("workspace").hidden=true;$("joinView").hidden=false;$("joinGender").value="";$("joinError").textContent=d.message;notify(d.message)}
     else if(d.type==="error"){notify(d.message);$("joinError").textContent=d.message;if(!self)desired=false}
 }
 function connect(){
@@ -88,7 +89,7 @@ function connect(){
     socket.onclose=e=>{if(ws!==socket)return;users.clear();onlineCount=0;setConnection("Offline");for(const t of threads.values()){let changed=false;for(const m of t.messages)if(m.mine&&m.state==="pending"){m.state="failed";changed=true}if(changed)persist(t)}refresh();if(selected)renderMessages();if(e.code===1008)desired=false;if(desired){clearTimeout(retryTimer);retryTimer=setTimeout(connect,Math.min(15000,1000*2**Math.min(retry++,4)))}else if(!self)$("joinError").textContent=$("joinError").textContent||"Verbindung nicht möglich. Bitte erneut versuchen."};
 }
 $("joinName").value=prefs.name;$("joinGender").value=prefs.gender;$("joinCity").value=prefs.city;
-$("joinForm").onsubmit=async e=>{e.preventDefault();if(!$("ageConfirm").checked)return;if(ws?.readyState===WebSocket.CONNECTING||ws?.readyState===WebSocket.OPEN)return;prefs.name=$("joinName").value.trim();prefs.gender=$("joinGender").value;prefs.city=$("joinCity").value.trim();savePrefs();$("joinError").textContent="";desired=true;await openDb();connect()};
+$("joinForm").onsubmit=async e=>{e.preventDefault();if(!$("ageConfirm").checked)return;if(!["m","f"].includes($("joinGender").value)){$("joinError").textContent="Bitte wähle Mann oder Frau.";$("joinGender").focus();return;}if(ws?.readyState===WebSocket.CONNECTING||ws?.readyState===WebSocket.OPEN)return;prefs.name=$("joinName").value.trim();prefs.gender=$("joinGender").value;prefs.city=$("joinCity").value.trim();savePrefs();$("joinError").textContent="";desired=true;await openDb();connect()};
 $("messageForm").onsubmit=e=>{e.preventDefault();const text=$("messageInput").value.trim(),t=threads.get(selected);if(!text||!t||!users.has(selected))return;const id=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");const m={id,text,at:Date.now(),mine:true,state:"pending"};t.messages.push(m);if(!send({type:"message",to:selected,text,id})){m.state="failed";notify("Keine Verbindung.");}else $("messageInput").value="";persist(t);renderMessages();renderLists()};
 $("messageInput").oninput=()=>{if(Date.now()-lastTyping>1200&&selected){lastTyping=Date.now();send({type:"typing",to:selected})}};
 document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderLists()});
@@ -97,7 +98,7 @@ document.querySelectorAll("[data-screen]").forEach(b=>b.onclick=()=>mobile(b.dat
 $("peopleSearch").oninput=renderLists;$("showPeople").onclick=$("inboxPeople").onclick=()=>mobile("people");$("chatBack").onclick=()=>mobile("inbox");
 function profile(){if(!self)return;$("profileName").value=self.name;$("profileGender").value=self.gender;$("profileCity").value=self.city;$("profileStatus").value=self.status;$("profileDialog").showModal()}
 $("profileButton").onclick=$("mobileProfile").onclick=profile;
-$("profileForm").onsubmit=e=>{e.preventDefault();if(send({type:"profile",name:$("profileName").value,gender:$("profileGender").value,city:$("profileCity").value,status:$("profileStatus").value}))$("profileDialog").close();else notify("Keine Verbindung.")};
+$("profileForm").onsubmit=e=>{e.preventDefault();if(!["m","f"].includes($("profileGender").value)){notify("Bitte wähle Mann oder Frau.");return;}if(send({type:"profile",name:$("profileName").value,gender:$("profileGender").value,city:$("profileCity").value,status:$("profileStatus").value}))$("profileDialog").close();else notify("Keine Verbindung.")};
 $("logout").onclick=()=>{desired=false;clearTimeout(retryTimer);ws?.close();location.href="/"};
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
 $("moreButton").onclick=()=>$("optionsDialog").showModal();
