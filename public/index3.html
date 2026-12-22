@@ -1,0 +1,1822 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini Chatroulette - Videochat online</title>
+  <meta name="description" content="Treffe neue Leute per Videochat - kostenlos Mini Chatroulette online.">
+  <meta name="robots" content="index, follow">
+  <meta name="google-site-verification" content="R18AgRj5XCuOv_p3Lr0YY-XwHXl67vZXX75hyb7442k" />
+  <script>
+    // Detect the installed Capacitor Android app for its always-available navigation.
+    (() => {
+      function detectNativeApp() {
+        let native = false;
+        try {
+          const cap = window.Capacitor;
+          native = (cap?.getPlatform?.() === "android" && cap?.isNativePlatform?.() === true) ||
+            typeof window.androidBridge?.postMessage === "function";
+        } catch (_) {}
+        const root = document.documentElement;
+        const changed = root.classList.contains("mini-native-app") !== native;
+        root.classList.toggle("mini-native-app", native);
+        if (changed) window.dispatchEvent(new Event("mini-chatroulette:platform-ready"));
+      }
+      detectNativeApp();
+      document.addEventListener("DOMContentLoaded", detectNativeApp, { once:true });
+      window.addEventListener("load", detectNativeApp, { once:true });
+      if (!document.documentElement.classList.contains("mini-native-app")) {
+        setTimeout(detectNativeApp, 400);
+        setTimeout(detectNativeApp, 1200);
+      }
+    })();
+  </script>
+  <script>
+    // The chosen visual design is local to this browser, and is reversible.
+    (() => {
+      let design = "galaxy";
+      try { design = localStorage.getItem("roulette-visual-design") || design; } catch (_) {}
+      document.documentElement.classList.toggle("roulette-galaxy", design !== "classic");
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css?v=20261001-23">
+  <link rel="stylesheet" href="mobile-design.css?v=20261004-03">
+  <style>
+    html:not(.mini-native-app) body:not(.auth-logged-in) .mobile-bottom-nav { display:none !important; }
+    #rouletteHistoryDialog button { font:600 13px/1.2 system-ui,sans-serif; padding:9px 12px; min-height:36px; border:1px solid #53627a; border-radius:9px; background:#1e293b; color:#f8fafc; cursor:pointer; }
+    #rouletteHistoryButton { right:18px; width:46px; }
+    #rouletteHistoryButton svg, #rouletteHistoryMobile svg { width:20px; height:20px; display:block; margin:auto; pointer-events:none; }
+    .roulette-history-mobile { display:none; }
+    @media(min-width:801px) {
+      body.chatting #rouletteHistoryButton { right:74px; }
+      body.chatting #themeToggleDesktop { right:130px; }
+      body.chatting #bgToggleDesktop { right:194px; }
+      body.chatting #desktopLayoutToggle { right:258px; }
+      body.chatting #authToggleDesktop { right:322px; }
+    }
+    @media(min-width:801px) and (max-width:1280px) {
+      body[class] header { margin-left:0; margin-right:390px; font-size:clamp(1.35rem,2.1vw,1.8rem); }
+      body[class].chatting header { margin-right:448px; }
+    }
+    @media(max-width:800px) {
+      #rouletteHistoryMobile { display:inline-flex; align-items:center; justify-content:center; flex:0 0 42px; }
+      .mobile-topbar .mobile-top-actions { gap:6px; flex-shrink:0; }
+      .mobile-topbar .mobile-logo { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+    }
+    /* Mobile videochat: keep camera controls, messages and history in one right-side column. */
+    .mobile-side-actions { display:none; }
+    .video-icon-btn .mobile-control-icon { display:none !important; }
+    @media(max-width:800px) {
+      body[class] .local-video-controls .video-icon-btn { color:#f0f0f0; }
+      body[class] .local-video-controls .video-icon-btn.active { color:#8bd7ee; }
+      body[class] .local-video-controls :is(#btnMute,#btnVideo).active { color:#ff8094; }
+      .video-icon-btn .desktop-control-icon { display:none !important; }
+      body[class] .local-video-controls .video-icon-btn .mobile-control-icon {
+        display:block !important; width:24px; height:24px; margin:auto; filter:drop-shadow(0 1px 3px #000b);
+      }
+    }
+    @media(max-width:800px) {
+      body { --roulette-side-bottom:108px; --roulette-side-size:44px; --roulette-side-gap:10px; }
+      body.mobile-bottom-nav-hidden { --roulette-side-bottom:78px; }
+      .mobile-topbar .mobile-side-actions {
+        display:flex; flex-direction:column; align-items:center; gap:var(--roulette-side-gap);
+        position:fixed; right:14px; bottom:var(--roulette-side-bottom);
+        pointer-events:auto; z-index:81;
+        opacity:1; visibility:visible; transform:translateY(0);
+        transition:opacity .2s ease, transform .2s ease, visibility .2s;
+      }
+      body:not(.chatting) .mobile-topbar .mobile-side-actions { display:none !important; }
+      body.chatting:not(.mobile-video-controls-open):not(.chat-open) .mobile-topbar .mobile-side-actions {
+        opacity:0; visibility:hidden; transform:translateY(12px); pointer-events:none;
+      }
+      .mobile-topbar .mobile-side-actions :is(#chatToggle,#rouletteHistoryMobile) {
+        display:inline-flex; align-items:center; justify-content:center;
+        width:var(--roulette-side-size); height:var(--roulette-side-size); min-width:var(--roulette-side-size);
+        flex:0 0 var(--roulette-side-size); padding:0; border:0; border-radius:0;
+        color:#f0f0f0; background:transparent; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none;
+      }
+      .mobile-topbar .mobile-side-actions :is(#chatToggle,#rouletteHistoryMobile) svg { width:24px; height:24px; filter:drop-shadow(0 1px 3px #000b); }
+      body[class] .local-video-controls {
+        right:14px;
+        bottom:calc(var(--roulette-side-bottom) + var(--roulette-side-size) + var(--roulette-side-size) + var(--roulette-side-gap) + var(--roulette-side-gap));
+        gap:var(--roulette-side-gap);
+      }
+      body[class] .local-video-controls .video-icon-btn { width:var(--roulette-side-size); height:var(--roulette-side-size); }
+      body.filter-open .mobile-side-actions { visibility:hidden; pointer-events:none; }
+      body.chat-open .mobile-topbar .mobile-side-actions { top:72px; bottom:auto; }
+      body.chat-open #rouletteHistoryMobile { display:none !important; }
+    }
+    #rouletteNickname {
+      box-sizing:border-box; width:100%; min-width:0; padding:6px 10px;
+      height:34px; border-radius:12px; border:1px solid var(--ui-border, #53627a);
+      background:var(--ui-field, #26323b); color:var(--text-main,#fff); font:inherit;
+    }
+    #videoChatHeading { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+    #idleConnectionNotice { display:none; }
+    @media(max-width:800px) {
+      body { --roulette-start-footer:86px; }
+      body.mobile-bottom-nav-hidden { --roulette-start-footer:0px; }
+      html:not(.mini-native-app) body:not(.auth-logged-in) { --roulette-start-footer:0px; }
+      body:not(.chatting) .remote-wrap,
+      body:not(.chatting) .local-video-wrap {
+        background:transparent !important; border-color:transparent !important; box-shadow:none !important;
+      }
+      body:not(.chatting) #remoteStatus { display:none !important; }
+      body:not(.chatting) .local-video-wrap .profile-form {
+        position:fixed; top:calc((100dvh + 58px - var(--roulette-start-footer)) / 2);
+        left:50%; right:auto; transform:translate(-50%,-50%);
+        box-sizing:border-box; width:calc(100% - 32px); max-width:420px;
+        max-height:calc(100dvh - 76px - var(--roulette-start-footer));
+        min-height:0; overflow-y:auto; overscroll-behavior:contain;
+        justify-content:flex-start; gap:12px; padding:18px;
+        background:var(--mobile-panel,#111b2a); border:1px solid var(--mobile-line,#2a384c);
+        border-radius:24px;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form .form-left {
+        width:100%; min-width:0; flex:0 0 auto; gap:10px;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form .form-left > label {
+        display:block; margin:0; width:100%; min-width:0;
+        color:var(--text-main,#f0f5fc); font-size:13px; font-weight:600; line-height:1.25;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form :is(.mobile-inline-select,#rouletteNickname,#locationText,.btn-start) {
+        box-sizing:border-box; width:100%; max-width:none; min-width:0;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form .mobile-inline-select { margin-top:5px; }
+      body:not(.chatting) .local-video-wrap .profile-form :is(.mobile-inline-select-btn,#rouletteNickname,#locationText) {
+        box-sizing:border-box; height:44px; min-height:44px; padding:10px 12px;
+        border:1px solid var(--mobile-line,#2a384c); border-radius:12px;
+        background:var(--ui-field,#0d1624); color:var(--text-main,#fff); font:inherit; font-size:16px; font-weight:400;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form :is(#rouletteNickname,#locationText) { display:block; margin:5px 0 0; }
+      body:not(.chatting) .local-video-wrap .profile-form :is(#rouletteNickname,#locationText)::placeholder { color:var(--text-soft,#a9b8ce); opacity:.78; }
+      body:not(.chatting) .local-video-wrap .profile-form .mobile-inline-select-menu {
+        max-height:180px; overflow-y:auto; background:var(--mobile-raised,#1a273a); border-color:var(--mobile-line,#2a384c);
+      }
+      body:not(.chatting) .local-video-wrap .profile-form .mobile-inline-select:has(#country) .mobile-inline-select-menu {
+        top:auto; bottom:calc(100% + 6px); transform-origin:bottom center;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form .btn-start {
+        height:48px; min-height:48px; margin:4px 0 0; padding:10px 14px; border-radius:14px; font-size:16px;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form .online-right {
+        order:-2; align-self:flex-start; box-sizing:border-box; width:auto; max-width:100%;
+        display:inline-flex; align-items:center; gap:5px; margin:0;
+        border-radius:999px; padding:6px 10px; background:#13352a;
+        color:#86efac; font-size:12px; line-height:1.25; font-weight:600;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form .online-right::before {
+        content:""; width:7px; height:7px; flex:0 0 7px; border-radius:50%; background:#4ade80;
+      }
+      body:not(.chatting) .local-video-wrap .profile-form #idleConnectionNotice:not([hidden]) {
+        display:block; order:-1; color:var(--text-soft,#a9b8ce); font-size:12px; line-height:1.4;
+      }
+      #rouletteNickname { font-size:16px; height:44px; }
+    }
+    @media(max-width:800px) and (max-height:720px) {
+      body:not(.chatting) .local-video-wrap .profile-form { gap:8px; padding:13px; border-radius:20px; }
+      body:not(.chatting) .local-video-wrap .profile-form .form-left { gap:7px; }
+      body:not(.chatting) .local-video-wrap .profile-form :is(.mobile-inline-select-btn,#rouletteNickname,#locationText) { height:40px; min-height:40px; padding:8px 10px; }
+      body:not(.chatting) .local-video-wrap .profile-form .btn-start { height:44px; min-height:44px; }
+    }
+    #womenQuota { display:block; font-size:12px; line-height:1.35; color:var(--text-soft,#a9b8ce); margin-top:5px; }
+    #womenQuota[hidden], #liveWomenQuota[hidden] { display:none !important; }
+    #liveWomenQuota {
+      display:none; position:fixed; z-index:52; left:14px; top:72px;
+      padding:6px 10px; border-radius:12px; background:#101824d9;
+      color:#a5e3f5; font:600 12px/1.2 system-ui,sans-serif; pointer-events:none;
+    }
+    body.chatting #liveWomenQuota:not([hidden]) { display:block; }
+    /* Account access lives in the existing mobile hamburger menu. */
+    @media(max-width:800px) {
+      .mobile-topbar .moderation-menu { width:min(172px, calc(100vw - 32px)); }
+      #authToggleMobile.menu-account-btn {
+        display:block; width:100%; min-height:44px; padding:10px 12px;
+        border:1px solid var(--mobile-line, #2a384c); border-radius:12px;
+        background:var(--mobile-raised, #1a273a); color:var(--mobile-accent, #8bd7ee);
+        text-align:left; font:600 14px/1.2 system-ui,sans-serif;
+        cursor:pointer; touch-action:manipulation;
+      }
+      #authToggleMobile .menu-profile-label { display:none; }
+      body.auth-logged-in #authToggleMobile .menu-login-label { display:none; }
+      body.auth-logged-in #authToggleMobile .menu-profile-label { display:inline; }
+    }
+    /* Mobile videochat messages: an explicit close action and immediate tap handling. */
+    .video-chat-header { display:none; }
+    @media(max-width:800px) {
+      #chatToggle, #videoChatClose { touch-action:manipulation; }
+      body.chat-open #chatBox { max-height:calc(100dvh - 120px); transition:none; }
+      body.chat-open #chatBox .video-chat-header {
+        display:flex; align-items:center; justify-content:space-between;
+        flex:0 0 auto; padding:2px 6px 2px 14px;
+        border-bottom:1px solid var(--mobile-line, #2a384c);
+        color:var(--text-main, #f0f5fc); font-size:14px; font-weight:600;
+      }
+      #videoChatClose {
+        display:inline-flex; align-items:center; justify-content:center;
+        width:44px; height:44px; flex:0 0 44px; padding:0;
+        border:0; border-radius:10px; background:transparent;
+        color:inherit; cursor:pointer;
+      }
+      #videoChatClose svg { width:22px; height:22px; pointer-events:none; }
+      body.chat-open #chatBox .chat-messages { min-height:0; flex:1 1 220px; overflow-y:auto; }
+      body.chat-open #chatBox .chat-input { flex:0 0 auto; }
+    }
+    /* In the split mobile videochat, show the remote partner above the local preview. */
+    @media(max-width:800px) {
+      body.mobile-split-view .video-container > .remote-wrap { order:-1; }
+      body.mobile-split-view .video-container > .local-video-wrap { order:1; }
+      /* Keep both panes within the visible viewport and favor the lower camera crop. */
+      body.mobile-split-view .video-container { min-height:0; }
+      body.mobile-split-view .video-container > :is(.remote-wrap,.local-video-wrap) {
+        aspect-ratio:auto !important;
+      }
+      body.mobile-split-view .local-video-wrap #localVideo {
+        object-position:center bottom !important;
+      }
+    }
+    /* Use the freed space at the bottom of the mobile browser viewport. */
+    @media(max-width:800px) {
+      html:not(.mini-native-app) body:not(.auth-logged-in) { --roulette-side-bottom:78px; }
+      html:not(.mini-native-app) body:not(.auth-logged-in) .buttons.remote-buttons { bottom:max(10px, env(safe-area-inset-bottom, 0px)); }
+      html:not(.mini-native-app) body:not(.auth-logged-in) .match-meta-bar { bottom:72px; }
+      html:not(.mini-native-app) body:not(.auth-logged-in).chat-open .chat-box { bottom:max(12px, env(safe-area-inset-bottom, 0px)); }
+      html:not(.mini-native-app) body:not(.auth-logged-in).mobile-split-view .video-container { height:100dvh; min-height:0; }
+    }
+    @media(max-width:800px) and (max-height:550px) {
+      html:not(.mini-native-app) body:not(.auth-logged-in) { --roulette-side-bottom:64px; }
+    }
+    @media(max-width:800px) and (max-height:550px) {
+      body { --roulette-side-size:36px; --roulette-side-gap:4px; --roulette-side-bottom:90px; }
+      body.mobile-bottom-nav-hidden { --roulette-side-bottom:64px; }
+    }
+    @media(max-width:380px) {
+      .mobile-topbar { padding-left:8px; padding-right:8px; }
+      .mobile-topbar .mobile-top-actions { gap:4px; }
+      .mobile-topbar .mobile-logo { font-size:12px; padding:7px; }
+    }
+    #rouletteHistoryButton:disabled, #rouletteHistoryMobile:disabled, #rouletteHistoryDialog button:disabled { opacity:.5; cursor:default; }
+    #rouletteHistoryDialog { box-sizing:border-box; width:min(440px,calc(100% - 24px)); max-height:80vh; overflow:auto; margin:auto; padding:20px; border:1px solid #475569; border-radius:16px; background:#101827; color:#f8fafc; box-shadow:0 20px 70px #0009; }
+    #rouletteHistoryDialog::backdrop { background:#0009; }
+    .roulette-history-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    .roulette-history-heading h2 { font:700 19px/1.3 system-ui,sans-serif; margin:0; }
+    #rouletteHistoryStatus { color:#b6d6ff; font-size:14px; min-height:18px; }
+    #rouletteHistoryList { display:grid; gap:10px; }
+    #rouletteHistoryDialog .roulette-history-entry { display:flex; align-items:center; justify-content:space-between; gap:10px; text-align:left; width:100%; min-height:58px; padding:12px; font:14px/1.4 system-ui,sans-serif; }
+    .roulette-history-entry .roulette-history-person { display:flex; flex-direction:column; gap:3px; }
+    .roulette-history-person strong { font-size:14px; }
+    .roulette-history-person small { color:#b6c8dd; }
+    .roulette-history-entry .roulette-history-action { font-size:12px; color:#94dfff; text-align:right; }
+    #rouletteHistoryDialog .roulette-history-entry:not(:disabled):hover { border-color:#94dfff; background:#263b50; }
+    #rouletteHistoryDialog .roulette-history-note { color:#94a3b8; font-size:12px; margin:14px 0 0; }
+    /* A reversible visual design; it does not change signaling or matching. */
+    .galaxy-welcome, .galaxy-choices, .galaxy-online-label { display:none; }
+    .roulette-design-switch {
+      min-height:40px; padding:9px 10px; text-align:left; border-radius:12px;
+      border:1px solid #31586b; background:#142b3a; color:#d6f6ff;
+      font:600 13px/1.3 system-ui,sans-serif; cursor:pointer; touch-action:manipulation;
+    }
+    #rouletteDesignDesktop { display:none; }
+    @media(min-width:801px) {
+      #rouletteDesignDesktop { display:block; position:fixed; bottom:14px; left:14px; z-index:90; }
+    }
+    html.roulette-galaxy body {
+      --ui-panel:#101c2a; --ui-raised:#172b3b; --ui-field:#0b1725;
+      --ui-accent:#91e7ff; --ui-secondary:#46b8ff; --ui-ink:#061923; --ui-border:#28516a;
+      --mobile-bg:#070b15; --mobile-panel:#101c2a; --mobile-raised:#172b3b; --mobile-line:#28516a; --mobile-accent:#91e7ff;
+      --panel-border:#28516a; --text-main:#effaff; --text-soft:#a6c4d6;
+      background:radial-gradient(ellipse at 14% 12%,#124c7866,transparent 42%),radial-gradient(ellipse at 88% 73%,#087d9944,transparent 45%),#070b15 !important;
+    }
+    html.roulette-galaxy body:is(.theme-1,.theme-2,.theme-3) :is(header,.mobile-logo) { color:#e6f9ff !important; }
+    html.roulette-galaxy body:not(.chatting) .galaxy-welcome {
+      display:block; order:-1; text-align:center; line-height:1.3;
+    }
+    .galaxy-welcome .galaxy-kicker { color:#d6edf9; font-size:14px; font-weight:600; }
+    .galaxy-welcome h1 {
+      font:800 clamp(24px,6.8vw,32px)/1.2 system-ui,sans-serif; letter-spacing:-.7px;
+      margin:2px 0 6px; color:#b9f5ff;
+      background:linear-gradient(100deg,#79e5ff 12%,#c3f6ff 88%);
+      background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+      filter:drop-shadow(0 0 9px #00d9ff65);
+    }
+    .galaxy-welcome p { margin:0 0 4px; color:var(--text-soft); font-size:12px; }
+    .galaxy-welcome strong { font-size:13px; color:#def5ff; font-weight:700; }
+    html.roulette-galaxy .classic-online-label { display:none; }
+    html.roulette-galaxy .galaxy-online-label { display:inline; }
+    html.roulette-galaxy body .profile-form .online-right {
+      order:-2; align-self:center; display:inline-flex; align-items:center; justify-content:center;
+      gap:5px; width:auto; max-width:100%; min-width:0; margin:0; padding:6px 10px;
+      border:1px solid #2c674f; border-radius:999px; background:#153628; color:#9af7c7;
+      font-size:12px; font-weight:600; white-space:nowrap; box-sizing:border-box;
+    }
+    html.roulette-galaxy body .profile-form .online-right::before { content:""; width:7px; height:7px; border-radius:50%; background:#4ade80; box-shadow:0 0 7px #4ade8088; flex:0 0 7px; }
+    html.roulette-galaxy body #onlineCount { font-weight:800; }
+    html.roulette-galaxy body .profile-form .galaxy-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; width:100%; margin-top:5px; }
+    html.roulette-galaxy body .profile-form .galaxy-search-choices { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    html.roulette-galaxy body .profile-form :is(#gender,#search,.mobile-inline-select:has(#gender),.mobile-inline-select:has(#search)) { display:none !important; }
+    html.roulette-galaxy .galaxy-choices button {
+      min-width:0; min-height:39px; padding:7px 4px; border:1px solid #27485d; border-radius:11px;
+      background:#132535; color:#d2e8f5; font:600 13px/1.2 system-ui,sans-serif;
+      cursor:pointer; touch-action:manipulation;
+    }
+    html.roulette-galaxy .galaxy-choices button[aria-pressed="true"] { border-color:#65d7fa; background:#18425c; color:#ecfcff; box-shadow:inset 0 0 0 1px #65d7fa30; }
+    html.roulette-galaxy body[class] :is(.btn-start,.btn-next,.btn-send,.auth-primary-btn) {
+      background:linear-gradient(110deg,#55d2ef,#93e7ff) !important; color:#061b27 !important; border-color:transparent !important;
+    }
+    html.roulette-galaxy body[class] :is(.profile-form,.chat-box,.auth-dialog,.mobile-bottom-nav) { border-color:#2b5970 !important; }
+    html.roulette-galaxy body[class] :is(#chatBox,.auth-dialog) { background:#101c2a !important; }
+    html.roulette-galaxy body .profile-form :is(#rouletteNickname,#locationText,.mobile-inline-select-btn) {
+      background:#0b1725 !important; border-color:#28516a !important; color:#effaff !important;
+    }
+    html.roulette-galaxy body .profile-form .mobile-inline-select-menu { background:#172b3b !important; border-color:#28516a !important; }
+    @media(max-width:800px) {
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form { gap:8px; padding:15px; border-radius:23px; background:#101c2af5 !important; border-color:#2b5970 !important; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .form-left { gap:7px; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form :is(.mobile-inline-select-btn,#rouletteNickname,#locationText) { height:40px; min-height:40px; padding:8px 10px; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .btn-start { height:44px; min-height:44px; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form #idleConnectionNotice:not([hidden]) { order:0; }
+      html.roulette-galaxy body .mobile-bottom-tab:is(.active,[aria-pressed="true"]) { color:#91e7ff; background:#91e7ff19; }
+    }
+    @media(max-width:800px) and (max-height:650px) {
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form { padding:11px; gap:6px; }
+      html.roulette-galaxy .galaxy-welcome h1 { font-size:24px; margin-bottom:3px; }
+      html.roulette-galaxy .galaxy-welcome .galaxy-kicker { font-size:12px; }
+      html.roulette-galaxy .galaxy-welcome p { font-size:11px; margin-bottom:2px; }
+      html.roulette-galaxy .galaxy-welcome strong { font-size:12px; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .form-left { gap:5px; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form :is(.mobile-inline-select-btn,#rouletteNickname,#locationText,.galaxy-choices button) { height:37px; min-height:37px; }
+    }
+    @media(min-width:801px) {
+      /* Give the optional desktop landing page its own centered space;
+         active video layouts are not affected. */
+      html.roulette-galaxy body:not(.chatting) .desktop-layout-shell {
+        display:block !important; margin:18px auto 30px !important; max-width:465px !important;
+        width:calc(100% - 32px); height:auto !important; min-height:0 !important;
+      }
+      html.roulette-galaxy body:not(.chatting) .desktop-layout-shell .videos {
+        display:block !important; width:100%; height:auto !important; min-height:0 !important;
+        padding:0 !important; margin:0 !important; background:transparent !important; border:0 !important; box-shadow:none !important;
+      }
+      html.roulette-galaxy body:not(.chatting) .video-container { display:block !important; height:auto !important; min-height:0 !important; }
+      html.roulette-galaxy body:not(.chatting) :is(.remote-wrap,.local-video-controls,.msn-local-launch,.msn-video-launch,.desktop-layout-shell .chat-box,.meeting-toolbar) { display:none !important; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap {
+        display:block !important; position:relative !important; width:100% !important; height:auto !important;
+        min-height:0 !important; aspect-ratio:auto !important; padding:0 !important; margin:0 !important; background:transparent !important; border:0 !important; box-shadow:none !important;
+      }
+      html.roulette-galaxy body:not(.chatting) #localVideo { position:absolute !important; width:1px !important; height:1px !important; opacity:0 !important; pointer-events:none; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap::before { display:none !important; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .action-row {
+        display:block !important; position:static !important; inset:auto !important; transform:none !important;
+        max-height:none !important; width:100% !important; height:auto !important; overflow:visible !important; margin:0 !important;
+      }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form {
+        display:flex !important; flex-direction:column !important; width:100% !important; box-sizing:border-box;
+        padding:22px !important; gap:12px !important; margin:0 !important; border-radius:24px !important; background:#101c2a !important;
+      }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .form-left { display:flex !important; flex-direction:column !important; width:100%; gap:9px !important; }
+      html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .form-left > label {
+        display:block !important; width:100%; font-size:13px; font-weight:600; line-height:1.25;
+      }
+      html.roulette-galaxy body:not(.chatting) .profile-form :is(#rouletteNickname,#locationText,#country) {
+        display:block; box-sizing:border-box; width:100%; height:40px !important; margin:5px 0 0; padding:8px 12px !important; font-size:15px;
+      }
+      html.roulette-galaxy body:not(.chatting) .profile-form .btn-start { width:100%; margin:4px 0 0; height:44px; }
+      html.roulette-galaxy body:not(.chatting) .profile-form #idleConnectionNotice:not([hidden]) { display:block; color:#a6c4d6; font-size:12px; }
+    }
+
+    /* Neon Ice Blue: a separate live-chat experience, including the matching scene. */
+    .ice-radar, .ice-search-copy, .ice-live-chip, .ice-next-label, .ice-control-icon { display:none; }
+    html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] {
+      background:radial-gradient(ellipse at 50% 43%, #17374b 0%, #0c202f 34%, #070f1c 76%) !important;
+      overflow:hidden; padding:12px;
+    }
+    html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] .remote-status-inner {
+      width:100%; min-width:0; max-width:100%; padding:0; gap:7px; background:transparent !important;
+      border:0 !important; box-shadow:none !important; position:relative;
+    }
+    html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] .spinner { display:none !important; }
+    html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] .ice-radar {
+      display:grid; place-items:center; width:clamp(72px, 16vw, 112px); aspect-ratio:1;
+      position:relative; margin:4px 0 16px; isolation:isolate; color:#a3ecff !important;
+    }
+    .ice-radar::before, .ice-radar::after {
+      content:""; position:absolute; inset:0; border:1.5px solid #6fe5ff; border-radius:50%;
+      pointer-events:none; animation:ice-radar-wave 2.8s cubic-bezier(.15,.55,.3,1) infinite;
+    }
+    .ice-radar::after { animation-delay:1.4s; }
+    .ice-radar-core {
+      display:grid; place-items:center; width:62%; aspect-ratio:1; border-radius:50%;
+      background:linear-gradient(145deg,#214b63,#102e43); border:1px solid #8ce8ff;
+      box-shadow:0 0 30px #43cbff38,inset 0 0 20px #5ad3ff14; z-index:1;
+    }
+    .ice-radar-core svg { width:46%; height:46%; color:#b8f1ff !important; }
+    .ice-radar-track { position:absolute; inset:-5%; border-radius:50%; border:1px solid #77d7ff32; }
+    @keyframes ice-radar-wave { 0% { transform:scale(.62); opacity:.85; } 100% { transform:scale(1.75); opacity:0; } }
+    html.roulette-galaxy body.chatting #remoteStatus[data-phase="search"] :is(.remote-status-title,.remote-status-sub) { display:none; }
+    html.roulette-galaxy body.chatting #remoteStatus[data-phase="search"] .ice-search-copy { display:grid; gap:6px; justify-items:center; }
+    html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] :is(.remote-status-title,.ice-search-title) {
+      color:#effaff !important; font-size:clamp(16px,4.2vw,22px); font-weight:750; line-height:1.25; letter-spacing:-.025em;
+    }
+    html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] :is(.remote-status-sub,.ice-search-sub) {
+      color:#9cb7ca !important; font-size:clamp(12px,3vw,14px); font-weight:400; line-height:1.4;
+    }
+    html.roulette-galaxy body.chatting.connected .ice-live-chip {
+      display:flex; flex-direction:column; align-items:flex-end; position:absolute; z-index:34; top:14px; right:14px; gap:5px; pointer-events:none;
+      font:600 11px/1.2 system-ui,sans-serif;
+    }
+    .ice-live-chip > span {
+      display:flex; align-items:center; gap:6px; background:#0b1927c9; border:1px solid #a6e8ff30; color:#e4f9ff;
+      padding:7px 10px; border-radius:999px; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    }
+    .ice-live-chip .ice-connected-label { color:#b0f4d0; }
+    .ice-live-chip .ice-connected-label::before { content:""; width:7px; height:7px; background:#58e5a5; border-radius:50%; box-shadow:0 0 9px #58e5a590; }
+    html.roulette-galaxy body.chatting #matchMetaBar {
+      background:#081522ce !important; border:1px solid #a6e8ff33 !important; border-radius:12px !important; padding:8px 11px !important; color:#edfaff !important;
+      backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+      box-shadow:0 4px 18px #0004; overflow-wrap:anywhere;
+    }
+    html.roulette-galaxy body.chatting .remote-buttons {
+      gap:6px; padding:6px; border:1px solid #a6e8ff2c; border-radius:17px;
+      background:#0a1828c9; backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); box-shadow:0 8px 25px #0005;
+    }
+    html.roulette-galaxy body.chatting .remote-buttons button {
+      display:inline-flex; align-items:center; justify-content:center; gap:7px; border-radius:12px; min-height:42px; white-space:nowrap;
+    }
+    html.roulette-galaxy body.chatting .remote-buttons .btn-stop { background:#283746 !important; color:#e8f5ff !important; border:1px solid #ffffff15 !important; }
+    html.roulette-galaxy body.chatting .remote-buttons .btn-next { background:linear-gradient(110deg,#8feaff,#59bdfb) !important; color:#071827 !important; font-weight:750; }
+    html.roulette-galaxy .remote-buttons :is(.ice-next-label,.ice-control-icon) { display:inline-block; }
+    html.roulette-galaxy .remote-buttons .classic-next-label { display:none; }
+    .ice-control-icon { width:15px; height:15px; flex:none; }
+    html.roulette-galaxy body #chatBox .chat-messages {
+      display:flex; flex-direction:column; align-items:flex-start; gap:8px; background:transparent !important;
+    }
+    html.roulette-galaxy body #chatBox .chat-message {
+      align-self:flex-start; width:fit-content; max-width:88%; box-sizing:border-box; margin:0; padding:9px 12px;
+      border:1px solid #9bbad31e; background:#253749; border-radius:3px 15px 15px 15px; flex:none;
+    }
+    html.roulette-galaxy body #chatBox .chat-message.me {
+      align-self:flex-end; border-color:#68d6ff40; background:#16445d; border-radius:15px 3px 15px 15px; text-align:left;
+    }
+    html.roulette-galaxy body #chatBox .chat-label { color:#a9d8ee !important; font-size:11px; }
+    html.roulette-galaxy body #chatBox .chat-text { color:#f1f9ff !important; margin:0; overflow-wrap:anywhere; }
+    @media(min-width:801px) {
+      html.roulette-galaxy body.chatting #matchMetaBar { top:14px; bottom:auto; left:14px; max-width:calc(100% - 155px); }
+    }
+    @media(max-width:800px) {
+      html.roulette-galaxy body.chatting.connected .ice-live-chip { top:66px; right:12px; }
+      html.roulette-galaxy body.chatting .remote-buttons button { min-width:0; padding:10px 12px; }
+      html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] .ice-radar { width:clamp(64px,18vw,96px); margin-bottom:12px; }
+      html.roulette-galaxy body.chat-open #chatBox { background:#102132ed !important; backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
+    }
+    @media(max-height:500px) {
+      html.roulette-galaxy body.chatting #remoteStatus[data-loading="true"] .ice-radar { width:58px; margin:0 0 6px; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      .ice-radar::before,.ice-radar::after { animation:none; opacity:.2; transform:scale(1.3); }
+    }
+  </style>
+</head>
+<body>
+  <input id="localBgInput" type="file" accept="image/*" hidden>
+
+  <div class="mobile-topbar">
+    <div class="mobile-logo">Mini Chatroulette</div>
+
+    <div class="mobile-top-actions">
+      <div class="mobile-side-actions">
+        <button id="chatToggle" class="mobile-icon-btn" type="button" aria-label="Chat öffnen" aria-controls="chatBox" aria-expanded="false">
+          <svg aria-hidden="true" class="mobile-chat-icon"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+</svg>
+          <span id="chatBadge" class="mobile-badge">0</span>
+        </button>
+        <button id="rouletteHistoryMobile" class="mobile-icon-btn roulette-history-mobile" type="button" disabled title="Verlauf" aria-label="Verlauf öffnen"><svg aria-hidden="true"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+  <path d="M3 3v5h5" />
+  <path d="M12 7v5l4 2" />
+</svg></button>
+      </div>
+      <div class="moderation-actions moderation-actions-top">
+        <button class="btn-moderation-menu" type="button" aria-label="Menü öffnen" title="Menü" aria-expanded="false" aria-controls="mobileTopMenu">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 7h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M5 17h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <div class="moderation-menu" id="mobileTopMenu">
+          <button id="authToggleMobile" class="auth-mobile-btn menu-account-btn" type="button">
+            <span class="menu-login-label">Anmelden</span>
+            <span class="menu-profile-label">Mein Konto</span>
+          </button>
+          <button id="rouletteDesignMobile" type="button" class="roulette-design-switch">Design wechseln</button>
+          <button class="btn-report" type="button">Melden</button>
+          <button class="btn-block" type="button">Blockieren</button>
+        </div>
+        <div class="report-panel">
+          <div class="report-panel-title">Melden</div>
+          <select id="reportReason">
+            <option value="Nacktheit">Nacktheit</option>
+            <option value="Belästigung">Belästigung</option>
+            <option value="Hassrede">Hassrede</option>
+            <option value="Spam / Fake">Spam / Fake</option>
+            <option value="Minderjährige Gefahr">Minderjährige Gefahr</option>
+            <option value="Sonstiges">Sonstiges</option>
+          </select>
+          <textarea id="reportText" rows="3" placeholder="Zusätzliche Details für den Admin..."></textarea>
+          <div class="report-panel-actions">
+            <button class="btn-report-send" type="button">An Admin melden</button>
+            <button class="btn-report-cancel" type="button">Abbrechen</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <span id="liveWomenQuota" hidden></span>
+  <div id="mobileOverlay" class="mobile-overlay"></div>
+  <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+    <button class="mobile-bottom-tab" type="button" data-mobile-tab="chat" aria-pressed="false">
+      <span class="mobile-bottom-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 7.5h12A2.5 2.5 0 0 1 20.5 10v6A2.5 2.5 0 0 1 18 18.5h-6.2l-3.9 3v-3H6A2.5 2.5 0 0 1 3.5 16v-6A2.5 2.5 0 0 1 6 7.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="mobile-bottom-label">Chat</span>
+    </button>
+    <button class="mobile-bottom-tab" type="button" data-mobile-tab="status" aria-pressed="false">
+      <span class="mobile-bottom-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="7.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M12 8.2v4.2l2.8 1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="mobile-bottom-label">Status</span>
+    </button>
+    <button class="mobile-bottom-tab" type="button" data-mobile-tab="calls" aria-pressed="false">
+      <span class="mobile-bottom-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7.8 4.8h2.4l1.2 3.5-1.6 1.3a13 13 0 0 0 4.4 4.4l1.3-1.6 3.5 1.2v2.4a1.8 1.8 0 0 1-1.8 1.8A13.4 13.4 0 0 1 4.8 7.8 1.8 1.8 0 0 1 6.6 6h1.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="mobile-bottom-label">Anrufe</span>
+    </button>
+    <button class="mobile-bottom-tab active" type="button" data-mobile-tab="chats" aria-pressed="true">
+      <span class="mobile-bottom-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3.8 14.5 9l5.7.83-4.1 4 .97 5.67L12 16.9l-5.07 2.6.97-5.67-4.1-4L9.5 9Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="mobile-bottom-label">Videochat</span>
+    </button>
+    <button class="mobile-bottom-tab" type="button" data-mobile-tab="settings" aria-pressed="false">
+      <span class="mobile-bottom-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 8.2a3.8 3.8 0 1 1 0 7.6 3.8 3.8 0 0 1 0-7.6Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M19.1 13.1a7.6 7.6 0 0 0 .06-1.1 7.6 7.6 0 0 0-.06-1.1l1.92-1.49-1.82-3.15-2.33.94a8.2 8.2 0 0 0-1.9-1.1l-.35-2.48H9.37l-.35 2.48a8.2 8.2 0 0 0-1.9 1.1l-2.33-.94L2.97 9.4l1.92 1.49a7.6 7.6 0 0 0-.06 1.1 7.6 7.6 0 0 0 .06 1.1l-1.92 1.49 1.82 3.15 2.33-.94a8.2 8.2 0 0 0 1.9 1.1l.35 2.48h5.26l.35-2.48a8.2 8.2 0 0 0 1.9-1.1l2.33.94 1.82-3.15-1.92-1.49Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="mobile-bottom-label">Profil</span>
+    </button>
+  </nav>
+
+  <header>Mini Chatroulette</header>
+  <button id="rouletteDesignDesktop" type="button" class="roulette-design-switch">Design wechseln</button>
+  <button id="authToggleDesktop" class="auth-launch-btn" type="button">Anmelden</button>
+  <button id="desktopLayoutToggle" class="layout-switch-btn" type="button" aria-label="Desktop-Layout wechseln" title="Desktop-Layout wechseln"></button>
+  <button id="bgToggleDesktop" class="bg-switch-btn" type="button" aria-label="Hintergrund wechseln" title="Hintergrund wechseln"></button>
+  <button id="themeToggleDesktop" class="theme-switch-btn" type="button" aria-label="Theme wechseln" title="Theme wechseln"></button>
+  <button id="rouletteHistoryButton" class="theme-switch-btn" type="button" disabled title="Verlauf" aria-label="Verlauf öffnen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 2.64 6.36M3 12V6m0 6h6"/><path d="M12 7v5l3 2"/></svg></button>
+  <button id="menuToggle" class="desktop-menu-toggle" type="button" aria-label="Suchfeld öffnen" title="Suchfeld öffnen">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 7h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M4 12h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+  </button>
+
+  <div class="desktop-layout-shell">
+  <section class="videos">
+    <div class="video-container">
+      <div class="local-video-wrap">
+        <video id="localVideo" autoplay muted playsinline></video>
+
+        <div class="local-video-controls">
+          <button class="video-icon-btn" id="btnMute" disabled aria-label="Mikrofon stummschalten" title="Mikrofon stummschalten"></button>
+          <button class="video-icon-btn" id="btnVideo" disabled aria-label="Kamera ausschalten" title="Kamera ausschalten"></button>
+          <button class="video-icon-btn" id="btnCamera" disabled aria-label="Kamera wechseln" title="Kamera wechseln"></button>
+          <button class="video-icon-btn" id="btnLayout" type="button" aria-label="Ansicht wechseln" title="Ansicht wechseln"></button>
+        </div>
+
+        <div class="action-row">
+          <section class="profile-form">
+            <div class="galaxy-welcome">
+              <div class="galaxy-kicker">Willkommen bei der neuen</div>
+              <h1>Mini Chatroulette</h1>
+              <p>Lerne neue Menschen kennen und entdecke die Welt.</p>
+              <strong>Viel Spaß beim Chatten!</strong>
+            </div>
+            <div class="form-left">
+              <label>Nutzername (freiwillig):
+                <input id="rouletteNickname" type="text" maxlength="24" autocomplete="nickname" placeholder="z. B. Alex">
+              </label>
+
+              <label>Ich bin:
+                <select id="gender">
+                  <option value="male">Mann</option>
+                  <option value="female">Frau</option>
+                </select>
+                <span class="galaxy-choices" role="group" aria-label="Ich bin">
+                  <button type="button" data-choice-target="gender" data-choice-value="male" aria-pressed="false">Mann</button>
+                  <button type="button" data-choice-target="gender" data-choice-value="female" aria-pressed="false">Frau</button>
+                </span>
+              </label>
+
+              <label>Ich suche:
+                <select id="search">
+                  <option value="all">Alle</option>
+                  <option value="female">Frauen</option>
+                  <option value="male">Männer</option>
+                </select>
+                <span class="galaxy-choices galaxy-search-choices" role="group" aria-label="Ich suche">
+                  <button type="button" data-choice-target="search" data-choice-value="all" aria-pressed="false">Alle</button>
+                  <button type="button" data-choice-target="search" data-choice-value="female" aria-pressed="false">Frauen</button>
+                  <button type="button" data-choice-target="search" data-choice-value="male" aria-pressed="false">Männer</button>
+                </span>
+                <small id="womenQuota" hidden></small>
+              </label>
+
+              <label>Wähle Land aus:
+                <select id="country">
+                  <option value="all">Alle Länder</option>
+                  <option value="Deutschland">Deutschland</option>
+                  <option value="Österreich">Österreich</option>
+                  <option value="Schweiz">Schweiz</option>
+                </select>
+              </label>
+
+              <label>Ort (freiwillig):
+                <input id="locationText" type="text" placeholder="z. B. Berlin">
+              </label>
+
+              <button class="btn-start" disabled>Start</button>
+            </div>
+
+            <div class="online-right">
+              <span class="classic-online-label">Online:</span><span class="galaxy-online-label">Aktuell</span> <span id="onlineCount">–</span><span class="galaxy-online-label">Nutzer online</span>
+            </div>
+            <div id="idleConnectionNotice" role="status" hidden></div>
+          </section>
+        </div>
+      </div>
+
+      <div class="remote-wrap">
+        <video id="remoteVideo" autoplay playsinline></video>
+
+        <div id="matchMetaBar" class="match-meta-bar"></div>
+        <div class="ice-live-chip" aria-hidden="true">
+          <span class="ice-connected-label">Verbunden</span>
+          <span id="iceActiveFilter">Suche: Alle</span>
+        </div>
+
+        <div class="buttons remote-buttons">
+          <button class="btn-stop" disabled><svg class="ice-control-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop</button>
+          <button class="btn-next" disabled><span class="classic-next-label">Nächster</span><span class="ice-next-label">Weiter</span><svg class="ice-control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button>
+        </div>
+
+        <div id="remoteStatus" class="remote-status show">
+          <div class="remote-status-inner">
+            <div class="spinner"></div>
+            <div class="ice-radar" aria-hidden="true">
+              <span class="ice-radar-track"></span>
+              <span class="ice-radar-core"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></span>
+            </div>
+            <div class="ice-search-copy">
+              <span class="ice-search-title">Suche passende Person...</span>
+              <span class="ice-search-sub">Wir suchen einen passenden Chatpartner.</span>
+            </div>
+            <div class="remote-status-title">Bereit</div>
+            <div class="remote-status-sub">Wähle Optionen und drücke Start</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <section class="chat-box" id="chatBox">
+    <div class="video-chat-header">
+      <span id="videoChatHeading">Nachrichten</span>
+      <button id="videoChatClose" type="button" aria-label="Nachrichten schließen" title="Schließen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="chat-messages"></div>
+    <div class="chat-input">
+      <input id="msgInput" type="text" placeholder="Nachricht schreiben..." disabled>
+      <button class="btn-send" disabled>Senden</button>
+    </div>
+  </section>
+  </div>
+
+  <section id="mobileHub" class="mobile-hub" hidden>
+    <section class="mobile-pane" data-mobile-pane="status">
+      <div class="mobile-status-shell">
+        <div class="mobile-status-topbar">
+          <strong>Aktuelles</strong>
+          <div class="mobile-status-top-actions">
+            <button class="mobile-status-icon-btn" type="button" aria-label="Suchen">⌕</button>
+            <button class="mobile-status-icon-btn" type="button" aria-label="Mehr">⋮</button>
+          </div>
+        </div>
+
+        <div class="mobile-status-content">
+          <section class="mobile-status-section">
+            <div class="mobile-status-section-head">
+              <strong>Status</strong>
+              <span>Stories von Leuten aus deinem Chat</span>
+            </div>
+            <div id="statusRail" class="mobile-status-rail">
+              <button id="statusComposerToggle" class="mobile-status-card mobile-status-card-own" type="button">
+                <span class="mobile-status-thumb">+</span>
+                <span class="mobile-status-name">Status hinzufügen</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="mobile-status-section">
+            <div class="mobile-status-section-head">
+              <strong>Neueste Updates</strong>
+              <span>Alle aktiven Status für 24 Stunden</span>
+            </div>
+            <div id="statusList" class="mobile-status-feed">
+              <div class="mobile-empty-state">Noch keine Statusmeldungen.</div>
+            </div>
+          </section>
+        </div>
+
+        <div id="statusViewer" class="mobile-status-viewer" hidden>
+          <div class="mobile-status-viewer-top">
+            <button id="statusViewerClose" class="mobile-status-viewer-back" type="button" aria-label="Schließen">←</button>
+            <div class="mobile-status-viewer-head">
+              <strong id="statusViewerName">Status</strong>
+              <span id="statusViewerMeta">Gerade eben</span>
+            </div>
+            <button id="statusViewerDelete" class="mobile-status-viewer-delete" type="button" aria-label="Status löschen" hidden>🗑</button>
+            <button class="mobile-status-viewer-more" type="button" aria-label="Mehr">⋮</button>
+          </div>
+          <div class="mobile-status-viewer-media-wrap">
+            <img id="statusViewerImage" class="mobile-status-viewer-media" alt="Status" hidden>
+            <video id="statusViewerVideo" class="mobile-status-viewer-media" playsinline controls hidden></video>
+            <div id="statusViewerText" class="mobile-status-viewer-text" hidden></div>
+          </div>
+          <div class="mobile-status-viewer-bottom">
+            <input id="statusViewerReply" type="text" placeholder="Antworten">
+            <button class="mobile-status-viewer-heart" type="button" aria-label="Gefällt mir">♡</button>
+          </div>
+        </div>
+
+        <div id="statusEditor" class="mobile-status-editor" hidden>
+          <div class="mobile-status-editor-top">
+            <button id="statusEditorClose" class="mobile-status-editor-close" type="button" aria-label="Schließen">×</button>
+            <div class="mobile-status-editor-tools">
+              <button class="mobile-status-editor-tool" type="button" data-status-tool="music" aria-label="Musik">♪</button>
+              <button class="mobile-status-editor-tool" type="button" data-status-tool="crop" aria-label="Zuschneiden">◱</button>
+              <button class="mobile-status-editor-tool" type="button" data-status-tool="stickers" aria-label="Sticker">☺</button>
+              <button class="mobile-status-editor-tool" type="button" data-status-tool="text" aria-label="Text">Aa</button>
+              <button class="mobile-status-editor-tool" type="button" data-status-tool="draw" aria-label="Zeichnen">✎</button>
+            </div>
+          </div>
+          <div class="mobile-status-editor-media-wrap">
+            <img id="statusEditorImage" class="mobile-status-editor-media" alt="Status-Vorschau" hidden>
+            <video id="statusEditorVideo" class="mobile-status-editor-media" playsinline controls hidden></video>
+            <canvas id="statusDrawCanvas" class="mobile-status-draw-canvas" hidden></canvas>
+            <div id="statusTextOverlay" class="mobile-status-text-overlay" hidden></div>
+          </div>
+          <div id="statusEditorToolPanel" class="mobile-status-tool-panel" hidden>
+            <div id="statusTextTool" class="mobile-status-tool-group" hidden>
+              <input id="statusTextToolInput" type="text" placeholder="Text auf dem Bild">
+              <button id="statusTextToolApply" type="button">Text setzen</button>
+            </div>
+            <div id="statusDrawTool" class="mobile-status-tool-group" hidden>
+              <div class="mobile-status-color-row">
+                <button class="mobile-status-color active" type="button" data-draw-color="#ffffff" style="--draw-color:#ffffff"></button>
+                <button class="mobile-status-color" type="button" data-draw-color="#31dd76" style="--draw-color:#31dd76"></button>
+                <button class="mobile-status-color" type="button" data-draw-color="#4aa8ff" style="--draw-color:#4aa8ff"></button>
+                <button class="mobile-status-color" type="button" data-draw-color="#ffb020" style="--draw-color:#ffb020"></button>
+                <button class="mobile-status-color" type="button" data-draw-color="#ff5e7a" style="--draw-color:#ff5e7a"></button>
+              </div>
+              <div class="mobile-status-draw-actions">
+                <button id="statusDrawClear" type="button">Löschen</button>
+                <button id="statusDrawDone" type="button">Fertig</button>
+              </div>
+            </div>
+          </div>
+          <div class="mobile-status-editor-filter">Filter</div>
+          <div class="mobile-status-editor-bottom">
+            <input id="statusEditorCaption" type="text" placeholder="Bildunterschrift hinzufügen ...">
+            <button id="statusPublishBtn" class="mobile-status-editor-send" type="button" aria-label="Status senden">➜</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="mobile-pane" data-mobile-pane="calls">
+      <div class="mobile-pane-head">
+        <div>
+          <strong>Anrufe</strong>
+          <span>Deine letzten Sprach- und Videoanrufe</span>
+        </div>
+      </div>
+      <div class="mobile-pane-scroll">
+        <div id="callLogList" class="mobile-list">
+          <div class="mobile-empty-state">Noch keine Anrufe vorhanden.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="mobile-pane" data-mobile-pane="chat">
+      <div class="mobile-chat-shell">
+        <section id="directChatListView" class="mobile-chat-list-view">
+          <div class="mobile-chat-appbar">
+            <strong>Chat</strong>
+            <span>Deine Direktnachrichten</span>
+          </div>
+          <div class="mobile-chat-search-wrap">
+            <div class="mobile-chat-search">
+              <span class="mobile-chat-search-icon" aria-hidden="true">⌕</span>
+              <input id="directChatSearch" type="search" placeholder="Person oder Telefonnummer suchen">
+            </div>
+          </div>
+          <div id="directChatList" class="mobile-chat-contact-list">
+            <div class="mobile-empty-state">Keine Kontakte gefunden.</div>
+          </div>
+          <button class="mobile-chat-fab" type="button" aria-label="Neuen Chat starten">+</button>
+        </section>
+        <section id="directChatThreadView" class="mobile-chat-thread-view" hidden>
+          <div class="mobile-thread-appbar">
+            <button id="directChatBack" class="mobile-thread-back" type="button" aria-label="Zurück">←</button>
+            <span id="directChatAvatar" class="mobile-thread-avatar" aria-hidden="true">?</span>
+            <div class="mobile-thread-title-wrap">
+              <strong id="directChatTitle">Kontakt wählen</strong>
+              <span id="directChatMeta">Wähle einen registrierten Nutzer aus.</span>
+            </div>
+            <button id="directChatClear" class="mobile-thread-clear" type="button" aria-label="Chat löschen">🗑</button>
+          </div>
+          <section class="mobile-chat-thread">
+            <div id="directChatHeader" class="mobile-card mobile-thread-header">
+              <strong>Kontakt wählen</strong>
+              <span>Wähle einen registrierten Nutzer aus.</span>
+            </div>
+            <div id="directChatTyping" class="mobile-thread-typing" hidden>tippt...</div>
+            <div id="directMessageList" class="mobile-message-list">
+              <div class="mobile-empty-state">Noch keine Nachrichten.</div>
+            </div>
+            <form id="directMessageForm" class="mobile-message-form">
+              <button id="directMessageAttach" class="mobile-message-icon-btn" type="button" aria-label="Medien senden">＋</button>
+              <input id="directMessageInput" type="text" placeholder="Nachricht schreiben..." disabled>
+              <button id="directMessageMic" class="mobile-message-icon-btn" type="button" aria-label="Sprachnachricht">🎤</button>
+              <button id="directMessageSend" type="submit" disabled>Senden</button>
+              <input id="directMessageMediaInput" type="file" accept="image/*,video/*,audio/*" hidden>
+            </form>
+          </section>
+        </section>
+      </div>
+    </section>
+
+    <section class="mobile-pane" data-mobile-pane="settings">
+      <div class="mobile-pane-head">
+        <div>
+          <strong>Einstellung</strong>
+          <span>Konto, Profil und weitere Optionen</span>
+        </div>
+      </div>
+      <div class="mobile-pane-scroll">
+        <div class="mobile-settings-stack">
+          <div id="mobileSettingsHomeView" class="mobile-settings-view active">
+            <section class="mobile-card mobile-settings-card">
+              <div class="mobile-settings-list">
+                <button id="mobileSettingsAccountBtn" class="mobile-settings-item mobile-settings-item-primary" type="button">
+                  <span class="mobile-settings-item-copy">
+                    <strong>Profil</strong>
+                    <span>Profilbild, Name, Bio und Kontodaten</span>
+                  </span>
+                  <span class="mobile-settings-item-meta">Öffnen</span>
+                </button>
+              </div>
+            </section>
+
+            <section class="mobile-card mobile-settings-card">
+              <div class="mobile-settings-list">
+                <button class="mobile-settings-item" type="button" data-settings-item="privacy">
+                  <span class="mobile-settings-item-copy">
+                    <strong>Datenschutz</strong>
+                    <span>Blockieren, Sichtbarkeit und Privatsphäre</span>
+                  </span>
+                  <span class="mobile-settings-item-meta">Öffnen</span>
+                </button>
+                <button class="mobile-settings-item" type="button" data-settings-item="chats">
+                  <span class="mobile-settings-item-copy">
+                    <strong>Chats</strong>
+                    <span>Hintergrund, Verlauf und Sendeverhalten</span>
+                  </span>
+                  <span class="mobile-settings-item-meta">Öffnen</span>
+                </button>
+                <button class="mobile-settings-item" type="button" data-settings-item="notifications">
+                  <span class="mobile-settings-item-copy">
+                    <strong>Benachrichtigungen</strong>
+                    <span>Töne, Vorschau und Stummschalten</span>
+                  </span>
+                  <span class="mobile-settings-item-meta">Öffnen</span>
+                </button>
+                <button class="mobile-settings-item" type="button" data-settings-item="calls">
+                  <span class="mobile-settings-item-copy">
+                    <strong>Anrufe</strong>
+                    <span>Klingelton, Datenverbrauch und Geräte</span>
+                  </span>
+                  <span class="mobile-settings-item-meta">Öffnen</span>
+                </button>
+                <button class="mobile-settings-item" type="button" data-settings-item="storage">
+                  <span class="mobile-settings-item-copy">
+                    <strong>Speicher</strong>
+                    <span>Medien, große Dateien und Bereinigung</span>
+                  </span>
+                  <span class="mobile-settings-item-meta">Öffnen</span>
+                </button>
+                <button class="mobile-settings-item" type="button" data-settings-item="help">
+                  <span class="mobile-settings-item-copy">
+                    <strong>Hilfe</strong>
+                    <span>Support, FAQ und App-Informationen</span>
+                  </span>
+                  <span class="mobile-settings-item-meta">Öffnen</span>
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <div id="mobileSettingsPrivacyView" class="mobile-settings-view" hidden>
+            <section class="mobile-card mobile-settings-card mobile-settings-detail-card">
+              <div class="mobile-settings-detail-head">
+                <div class="mobile-settings-detail-copy">
+                  <strong>Datenschutz</strong>
+                  <span>Lege fest, was andere sehen und wie sie dich erreichen.</span>
+                </div>
+              </div>
+
+              <div class="mobile-privacy-list">
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Online-Status anzeigen</strong>
+                    <span>Andere sehen, ob du gerade aktiv bist.</span>
+                  </span>
+                  <input id="privacyShowOnline" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Telefonnummer sichtbar</strong>
+                    <span>Zeige deine Nummer in Profil und Direktchat.</span>
+                  </span>
+                  <input id="privacyShowPhone" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Profilbild sichtbar</strong>
+                    <span>Andere dürfen dein Profilbild sehen.</span>
+                  </span>
+                  <input id="privacyShowAvatar" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Direktnachrichten erlauben</strong>
+                    <span>Registrierte Nutzer dürfen dir direkt schreiben.</span>
+                  </span>
+                  <input id="privacyAllowDirectMessages" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Lesebestätigungen</strong>
+                    <span>Zeige an, wenn du Nachrichten gelesen hast.</span>
+                  </span>
+                  <input id="privacyReadReceipts" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+              </div>
+
+              <div class="mobile-settings-divider"></div>
+
+              <div class="mobile-settings-blocked">
+                <div class="mobile-settings-detail-copy">
+                  <strong>Blockierte Nutzer</strong>
+                  <span>Hier siehst du, wen du blockiert hast.</span>
+                </div>
+                <div id="privacyBlockedList" class="mobile-blocked-list">
+                  <div class="mobile-empty-state">Noch keine blockierten Nutzer.</div>
+                </div>
+              </div>
+
+              <div id="mobilePrivacyStatus" class="auth-status mobile-settings-status" aria-live="polite"></div>
+            </section>
+          </div>
+
+          <div id="mobileSettingsChatsView" class="mobile-settings-view" hidden>
+            <section class="mobile-card mobile-settings-card mobile-settings-detail-card">
+              <div class="mobile-settings-detail-head">
+                <div class="mobile-settings-detail-copy">
+                  <strong>Chats</strong>
+                  <span>Lege fest, wie sich Nachrichten und Chatbereich verhalten.</span>
+                </div>
+              </div>
+
+              <div class="mobile-privacy-list">
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Enter zum Senden</strong>
+                    <span>Sende Nachrichten direkt mit der Enter-Taste.</span>
+                  </span>
+                  <input id="chatEnterToSend" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Chatverlauf behalten</strong>
+                    <span>Nachrichten auf diesem Gerät zwischenspeichern.</span>
+                  </span>
+                  <input id="chatKeepHistory" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Medien automatisch laden</strong>
+                    <span>Lade Bilder und Videos im Chat automatisch.</span>
+                  </span>
+                  <input id="chatAutoLoadMedia" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+              </div>
+
+              <div class="mobile-settings-divider"></div>
+
+              <div class="mobile-settings-blocked">
+                <div class="mobile-settings-detail-copy">
+                  <strong>Chat-Hintergrund</strong>
+                  <span>Wähle den Look für deinen Nachrichtenbereich.</span>
+                </div>
+                <div class="mobile-choice-list">
+                  <button class="mobile-choice-btn" type="button" data-chat-background="default" aria-pressed="false">Standard</button>
+                  <button class="mobile-choice-btn" type="button" data-chat-background="dark" aria-pressed="false">Dunkel</button>
+                  <button class="mobile-choice-btn" type="button" data-chat-background="soft" aria-pressed="false">Sanft</button>
+                </div>
+                <div class="mobile-settings-actions">
+                  <button id="chatBackgroundPick" class="mobile-settings-btn" type="button">Eigenes Bild</button>
+                  <input id="chatBackgroundInput" type="file" accept="image/*" hidden>
+                </div>
+              </div>
+
+              <div class="mobile-settings-divider"></div>
+
+              <div class="mobile-settings-blocked">
+                <div class="mobile-settings-detail-copy">
+                  <strong>Schriftgröße</strong>
+                  <span>Stelle ein, wie groß Chat-Nachrichten angezeigt werden.</span>
+                </div>
+                <div class="mobile-choice-list">
+                  <button class="mobile-choice-btn" type="button" data-chat-font-size="small" aria-pressed="false">Klein</button>
+                  <button class="mobile-choice-btn" type="button" data-chat-font-size="medium" aria-pressed="false">Mittel</button>
+                  <button class="mobile-choice-btn" type="button" data-chat-font-size="large" aria-pressed="false">Groß</button>
+                </div>
+              </div>
+
+              <div id="mobileChatsStatus" class="auth-status mobile-settings-status" aria-live="polite"></div>
+            </section>
+          </div>
+
+          <div id="mobileSettingsNotificationsView" class="mobile-settings-view" hidden>
+            <section class="mobile-card mobile-settings-card mobile-settings-detail-card">
+              <div class="mobile-settings-detail-head">
+                <div class="mobile-settings-detail-copy">
+                  <strong>Benachrichtigungen</strong>
+                  <span>Lege fest, welche Hinweise, Töne und Vorschauen du sehen möchtest.</span>
+                </div>
+              </div>
+
+              <div class="mobile-privacy-list">
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Nachrichtenton</strong>
+                    <span>Spiele einen Ton bei neuen Chats und Direktnachrichten.</span>
+                  </span>
+                  <input id="notificationsMessageSound" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Vibration</strong>
+                    <span>Dein Handy vibriert bei neuen Nachrichten und Hinweisen.</span>
+                  </span>
+                  <input id="notificationsVibration" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Vorschau anzeigen</strong>
+                    <span>Zeige eine kurze Nachrichtenvorschau auf dem Gerät.</span>
+                  </span>
+                  <input id="notificationsPreview" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Status-Benachrichtigungen</strong>
+                    <span>Informiere mich über neue Status von Kontakten.</span>
+                  </span>
+                  <input id="notificationsStatusAlerts" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Anruf-Benachrichtigungen</strong>
+                    <span>Zeige Hinweise bei verpassten oder eingehenden Anrufen.</span>
+                  </span>
+                  <input id="notificationsCallAlerts" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Nachts stummschalten</strong>
+                    <span>Reduziere Benachrichtigungen in der Nacht automatisch.</span>
+                  </span>
+                  <input id="notificationsQuietHours" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+              </div>
+
+              <div id="mobileNotificationsStatus" class="auth-status mobile-settings-status" aria-live="polite"></div>
+            </section>
+          </div>
+
+          <div id="mobileSettingsCallsView" class="mobile-settings-view" hidden>
+            <section class="mobile-card mobile-settings-card mobile-settings-detail-card">
+              <div class="mobile-settings-detail-head">
+                <div class="mobile-settings-detail-copy">
+                  <strong>Anrufe</strong>
+                  <span>Steuere Klingeln, Video und Datenverbrauch für deine Anrufe.</span>
+                </div>
+              </div>
+
+              <div class="mobile-privacy-list">
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Klingelton aktiv</strong>
+                    <span>Spiele einen Klingelton bei eingehenden Anrufen.</span>
+                  </span>
+                  <input id="callsRingtoneEnabled" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Vibration bei Anrufen</strong>
+                    <span>Lass das Handy bei eingehenden Anrufen vibrieren.</span>
+                  </span>
+                  <input id="callsVibrationEnabled" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Video standardmäßig einschalten</strong>
+                    <span>Starte Anrufe bevorzugt direkt mit Kamera.</span>
+                  </span>
+                  <input id="callsVideoDefault" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Daten sparen</strong>
+                    <span>Reduziere Qualität, um mobiles Datenvolumen zu schonen.</span>
+                  </span>
+                  <input id="callsDataSaver" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Verpasste Anrufe anzeigen</strong>
+                    <span>Erinnere mich an verpasste Sprach- und Videoanrufe.</span>
+                  </span>
+                  <input id="callsMissedAlerts" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+              </div>
+
+              <div class="mobile-settings-divider"></div>
+
+              <div class="mobile-settings-blocked">
+                <div class="mobile-settings-detail-copy">
+                  <strong>Klingelton auswählen</strong>
+                  <span>Wähle den Ton, den deine App für Anrufe verwenden soll.</span>
+                </div>
+                <div class="mobile-choice-list">
+                  <button class="mobile-choice-btn" type="button" data-call-ringtone="classic" aria-pressed="false">Klassisch</button>
+                  <button class="mobile-choice-btn" type="button" data-call-ringtone="soft" aria-pressed="false">Sanft</button>
+                  <button class="mobile-choice-btn" type="button" data-call-ringtone="digital" aria-pressed="false">Digital</button>
+                </div>
+              </div>
+
+              <div id="mobileCallsStatus" class="auth-status mobile-settings-status" aria-live="polite"></div>
+            </section>
+          </div>
+
+          <div id="mobileSettingsStorageView" class="mobile-settings-view" hidden>
+            <section class="mobile-card mobile-settings-card mobile-settings-detail-card">
+              <div class="mobile-settings-detail-head">
+                <div class="mobile-settings-detail-copy">
+                  <strong>Speicher</strong>
+                  <span>Verwalte Cache, Medien und den belegten Platz in deiner App.</span>
+                </div>
+              </div>
+
+              <div class="mobile-privacy-list">
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Medien automatisch löschen</strong>
+                    <span>Entferne ältere Chat-Medien nach einiger Zeit automatisch.</span>
+                  </span>
+                  <input id="storageAutoDeleteMedia" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Große Dateien markieren</strong>
+                    <span>Hebt größere Bilder und Videos in Chats deutlicher hervor.</span>
+                  </span>
+                  <input id="storageHighlightLargeFiles" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="mobile-privacy-item">
+                  <span class="mobile-privacy-copy">
+                    <strong>Chat-Medien behalten</strong>
+                    <span>Bewahre Bilder und Videos lokal auf diesem Gerät auf.</span>
+                  </span>
+                  <input id="storageKeepChatMedia" type="checkbox">
+                  <span class="mobile-switch" aria-hidden="true"></span>
+                </label>
+              </div>
+
+              <div class="mobile-settings-divider"></div>
+
+              <div class="mobile-settings-blocked">
+                <div class="mobile-settings-detail-copy">
+                  <strong>Freier Speicher</strong>
+                  <span id="mobileStorageUsageText">Die App hält deine lokalen Medien und Einstellungen bereit.</span>
+                </div>
+                <div class="mobile-choice-list mobile-choice-list-single">
+                  <button id="storageClearCacheBtn" class="mobile-choice-btn" type="button">Cache leeren</button>
+                  <button id="storageReviewMediaBtn" class="mobile-choice-btn" type="button">Chat-Medien prüfen</button>
+                </div>
+              </div>
+
+              <div id="mobileStorageStatus" class="auth-status mobile-settings-status" aria-live="polite"></div>
+            </section>
+          </div>
+
+          <div id="mobileSettingsHelpView" class="mobile-settings-view" hidden>
+            <section class="mobile-card mobile-settings-card mobile-settings-detail-card">
+              <div class="mobile-settings-detail-head">
+                <div class="mobile-settings-detail-copy">
+                  <strong>Hilfe</strong>
+                  <span>Finde Antworten, melde Probleme und prüfe deine App-Informationen.</span>
+                </div>
+              </div>
+
+              <div class="mobile-settings-list">
+                <button id="helpSupportBtn" class="mobile-settings-item" type="button">
+                  <span class="mobile-settings-item-copy">
+                    <strong>Support kontaktieren</strong>
+                    <span>Öffne einen schnellen Kontaktweg bei Fragen oder Problemen.</span>
+                  </span>
+                  <span class="mobile-settings-item-meta">Öffnen</span>
+                </button>
+
+                <button id="helpFaqBtn" class="mobile-settings-item" type="button">
+                  <span class="mobile-settings-item-copy">
+                    <strong>FAQ</strong>
+                    <span>Kurze Antworten auf typische Fragen rund um Chat, Status und Anrufe.</span>
+                  </span>
+                  <span class="mobile-settings-item-meta">Öffnen</span>
+                </button>
+
+                <button id="helpRulesBtn" class="mobile-settings-item" type="button">
+                  <span class="mobile-settings-item-copy">
+                    <strong>Datenschutz & Regeln</strong>
+                    <span>Wichtige Hinweise zu App-Nutzung, Schutz und Verhalten.</span>
+                  </span>
+                  <span class="mobile-settings-item-meta">Öffnen</span>
+                </button>
+
+                <button id="helpReportBugBtn" class="mobile-settings-item" type="button">
+                  <span class="mobile-settings-item-copy">
+                    <strong>Fehler melden</strong>
+                    <span>Sende einen Hinweis, wenn etwas nicht sauber funktioniert.</span>
+                  </span>
+                  <span class="mobile-settings-item-meta">Senden</span>
+                </button>
+              </div>
+
+              <div class="mobile-settings-divider"></div>
+
+              <div class="mobile-settings-blocked">
+                <div class="mobile-settings-detail-copy">
+                  <strong>App-Version</strong>
+                  <span id="mobileHelpVersionText">Mini Chatroulette · Web-App</span>
+                </div>
+              </div>
+
+              <div id="mobileHelpStatus" class="auth-status mobile-settings-status" aria-live="polite"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <div id="authModal" class="auth-modal" hidden>
+    <div class="auth-backdrop"></div>
+    <div class="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <button id="authClose" class="auth-close-btn" type="button" aria-label="Schließen">×</button>
+      <div class="auth-headline">
+        <div class="auth-kicker">Anmelden</div>
+      </div>
+
+      <section class="auth-panel auth-panel-login active" data-auth-panel="login">
+        <h2 id="authTitle">Anmelden</h2>
+        <label class="auth-field">E-Mail-Adresse
+          <input id="loginEmail" type="email" autocomplete="email" placeholder="deine@email.de">
+        </label>
+        <label class="auth-field">Passwort
+          <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Passwort">
+        </label>
+        <button class="auth-text-link auth-text-link-inline" type="button" data-auth-switch="forgot">Passwort vergessen?</button>
+        <button id="loginSubmit" class="auth-primary-btn" type="button">Anmelden</button>
+        <button class="auth-text-link" type="button" data-auth-switch="register">Noch kein Konto? Jetzt registrieren</button>
+      </section>
+
+      <section class="auth-panel auth-panel-register" data-auth-panel="register">
+        <h2>Konto erstellen</h2>
+        <label class="auth-field">E-Mail-Adresse
+          <input id="registerEmail" type="email" autocomplete="email" placeholder="deine@email.de">
+        </label>
+        <label class="auth-field">Passwort
+          <input id="registerPassword" type="password" autocomplete="new-password" placeholder="Passwort">
+        </label>
+        <label class="auth-field">Passwort wiederholen
+          <input id="registerPasswordRepeat" type="password" autocomplete="new-password" placeholder="Passwort wiederholen">
+        </label>
+        <button id="registerSubmit" class="auth-primary-btn" type="button">Registrieren</button>
+        <button class="auth-text-link" type="button" data-auth-switch="login">Du hast schon ein Konto? Jetzt anmelden</button>
+      </section>
+
+      <section class="auth-panel auth-panel-forgot" data-auth-panel="forgot">
+        <h2>Passwort vergessen</h2>
+        <p class="auth-hint">Gib deine E-Mail-Adresse ein. Du bekommst einen Link, um ein neues Passwort zu setzen.</p>
+        <label class="auth-field">E-Mail-Adresse
+          <input id="forgotEmail" type="email" autocomplete="email" placeholder="deine@email.de">
+        </label>
+        <button id="forgotSubmit" class="auth-primary-btn" type="button">Link senden</button>
+        <button class="auth-text-link" type="button" data-auth-switch="login">Zurück zur Anmeldung</button>
+      </section>
+
+      <section class="auth-panel auth-panel-reset" data-auth-panel="reset">
+        <h2>Neues Passwort</h2>
+        <p class="auth-hint">Vergib ein neues Passwort und wiederhole es zur Sicherheit.</p>
+        <label class="auth-field">Neues Passwort
+          <input id="resetPassword" type="password" autocomplete="new-password" placeholder="Neues Passwort">
+        </label>
+        <label class="auth-field">Passwort wiederholen
+          <input id="resetPasswordRepeat" type="password" autocomplete="new-password" placeholder="Passwort wiederholen">
+        </label>
+        <button id="resetSubmit" class="auth-primary-btn" type="button">Passwort speichern</button>
+        <button class="auth-text-link" type="button" data-auth-switch="login">Zurück zur Anmeldung</button>
+      </section>
+
+      <section class="auth-panel auth-panel-profile" data-auth-panel="profile">
+        <h2>Dein Konto</h2>
+        <p class="auth-hint">Hier kannst du dein Profil, dein Passwort und deine Kontodaten verwalten.</p>
+        <div class="auth-avatar-row">
+          <div id="profileAvatarPreview" class="auth-avatar-preview" aria-hidden="true">+</div>
+          <div class="auth-avatar-copy">
+            <strong>Profilbild</strong>
+            <span>Wähle ein Bild für dein Konto.</span>
+          </div>
+          <button id="profileAvatarPick" class="auth-secondary-btn auth-avatar-btn" type="button">Bild wählen</button>
+          <input id="profileAvatarInput" type="file" accept="image/*" hidden>
+        </div>
+        <div id="profileAvatarStatus" class="auth-status auth-status-inline" aria-live="polite"></div>
+        <div id="authProfileSummary" class="auth-profile-summary">
+          <strong>Nicht eingeloggt</strong>
+          <span>Melde dich freiwillig an, um dein Profil zu speichern.</span>
+        </div>
+        <label class="auth-field">Benutzername
+          <input id="profileUsername" type="text" placeholder="Benutzername">
+        </label>
+        <label class="auth-field">Anzeigename
+          <input id="profileDisplayName" type="text" placeholder="Anzeigename">
+        </label>
+        <label class="auth-field">Telefonnummer
+          <input id="profilePhoneNumber" type="tel" placeholder="z. B. +49 151 23456789">
+        </label>
+        <label class="auth-field">Alter
+          <input id="profileAge" type="number" min="18" max="120" placeholder="z. B. 25">
+        </label>
+        <label class="auth-field">Stadt
+          <input id="profileCity" type="text" placeholder="z. B. Mannheim">
+        </label>
+        <label class="auth-field">Land
+          <input id="profileCountry" type="text" placeholder="z. B. Deutschland">
+        </label>
+        <label class="auth-field">Bio
+          <textarea id="profileBio" rows="4" placeholder="Erzähl kurz etwas über dich..."></textarea>
+        </label>
+        <div id="profileStatusInline" class="auth-status auth-status-inline" aria-live="polite"></div>
+        <div class="auth-profile-actions">
+          <button id="profileSave" class="auth-primary-btn" type="button">Profil speichern</button>
+          <button id="profileChangePassword" class="auth-secondary-btn" type="button">Passwort ändern</button>
+          <button id="logoutSubmit" class="auth-secondary-btn" type="button">Logout</button>
+        </div>
+      </section>
+
+      <div id="authStatus" class="auth-status" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <dialog id="rouletteHistoryDialog" aria-labelledby="rouletteHistoryTitle">
+    <div class="roulette-history-heading">
+      <h2 id="rouletteHistoryTitle">Letzte Chatpartner</h2>
+      <button id="rouletteHistoryClose" type="button" aria-label="Verlauf schließen">Schließen</button>
+    </div>
+    <p id="rouletteHistoryStatus" role="status" aria-live="polite"></p>
+    <div id="rouletteHistoryList"></div>
+    <p class="roulette-history-note">Bis zu 10 frühere Chats, maximal 15 Minuten. Freiwillige Nutzernamen werden nur vorübergehend angezeigt. Keine Bilder, Videos oder Nachrichten werden im Verlauf gespeichert. Wiederverbindungen sind nur mit Zustimmung möglich.</p>
+  </dialog>
+  <script src="client.js?v=20261222-two-layouts1"></script>
+  <script src="meeting-layout.js?v=20261001-09"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js?v=20260408-01"></script>
+  <script src="auth.js?v=20260408-01"></script>
+  <script src="mobile-hub.js?v=20261004-01"></script>
+
+  <script>
+    (function () {
+      const body = document.body;
+      const designButtons = [document.getElementById("rouletteDesignDesktop"), document.getElementById("rouletteDesignMobile")].filter(Boolean);
+      function syncDesignButtons() {
+        const galaxy = document.documentElement.classList.contains("roulette-galaxy");
+        for (const button of designButtons) {
+          button.textContent = galaxy ? "Design: Neon Ice Blue" : "Design: Klassisch";
+          button.title = galaxy ? "Zum klassischen Design wechseln" : "Neon Ice Blue wählen";
+          button.setAttribute("aria-label", button.title);
+        }
+      }
+      for (const button of designButtons) button.addEventListener("click", () => {
+        const galaxy = document.documentElement.classList.toggle("roulette-galaxy");
+        try { localStorage.setItem("roulette-visual-design", galaxy ? "galaxy" : "classic"); } catch (_) {}
+        syncDesignButtons();
+        if (button.id === "rouletteDesignMobile" && typeof setModerationMenuOpen === "function") setModerationMenuOpen(false);
+      });
+      syncDesignButtons();
+      for (const id of ["gender","search"]) {
+        const select = document.getElementById(id);
+        const choices = [...document.querySelectorAll('[data-choice-target="' + id + '"]')];
+        if (!select) continue;
+        const syncChoices = () => {
+          choices.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.choiceValue === select.value)));
+          if (id === "search") {
+            const chip = document.getElementById("iceActiveFilter");
+            if (chip) chip.textContent = "Suche: " + (select.selectedOptions[0]?.textContent || "Alle");
+          }
+        };
+        for (const button of choices) button.addEventListener("click", (event) => {
+          // A label wraps the original field; prevent it from opening the old dropdown.
+          event.preventDefault();
+          select.value = button.dataset.choiceValue;
+          select.dispatchEvent(new Event("change", { bubbles:true }));
+        });
+        select.addEventListener("change", syncChoices);
+        syncChoices();
+      }
+      const accountMenuButton = document.getElementById("authToggleMobile");
+      const hamburger = document.querySelector(".mobile-topbar .btn-moderation-menu");
+      const hamburgerContainer = hamburger?.closest(".moderation-actions");
+      accountMenuButton?.addEventListener("click", () => {
+        if (typeof setModerationMenuOpen === "function") setModerationMenuOpen(false);
+      });
+      if (hamburgerContainer) {
+        const syncMenuExpanded = () => {
+          hamburger.setAttribute("aria-expanded", String(hamburgerContainer.classList.contains("menu-open")));
+        };
+        new MutationObserver(syncMenuExpanded).observe(hamburgerContainer, { attributes:true, attributeFilter:["class"] });
+        syncMenuExpanded();
+      }
+      const idleNotice = document.getElementById("idleConnectionNotice");
+      const remoteStatusNotice = document.getElementById("remoteStatus");
+      function syncIdleNotice() {
+        if (!idleNotice || !remoteStatusNotice) return;
+        const title = remoteStatusNotice.querySelector(".remote-status-title")?.textContent?.trim() || "";
+        const sub = remoteStatusNotice.querySelector(".remote-status-sub")?.textContent?.trim() || "";
+        const visible = remoteStatusNotice.classList.contains("show") && title && title !== "Bereit";
+        idleNotice.hidden = !visible;
+        idleNotice.textContent = visible ? [title, sub].filter(Boolean).join(" · ") : "";
+      }
+      if (remoteStatusNotice) {
+        new MutationObserver(syncIdleNotice).observe(remoteStatusNotice, {
+          attributes:true, attributeFilter:["class"], childList:true, characterData:true, subtree:true
+        });
+        syncIdleNotice();
+      }
+      const chatToggle = document.getElementById("chatToggle");
+      const videoChatClose = document.getElementById("videoChatClose");
+      const videoChatBox = document.getElementById("chatBox");
+      const menuToggle = document.getElementById("menuToggle");
+      const chatBadge = document.getElementById("chatBadge");
+      const overlay = document.getElementById("mobileOverlay");
+      const bottomTabs = Array.from(document.querySelectorAll(".mobile-bottom-tab"));
+      const mobileHub = document.getElementById("mobileHub");
+      const mobilePanes = Array.from(document.querySelectorAll("[data-mobile-pane]"));
+
+      let unread = 0;
+      let currentMobileTab = "chats";
+      let mobileMenuVisibleInChats = true;
+
+      function isMobile() {
+        return window.innerWidth <= 800;
+      }
+
+      function setChatOpen(open) {
+        const wasOpen = body.classList.contains("chat-open");
+        body.classList.toggle("chat-open", open);
+        chatToggle?.setAttribute("aria-expanded", String(open));
+        chatToggle?.setAttribute("aria-label", open ? "Chat schließen" : "Chat öffnen");
+        if (!open && wasOpen && videoChatBox?.contains(document.activeElement)) {
+          document.activeElement.blur();
+        }
+        if (open) {
+          unread = 0;
+          updateBadge();
+          const messages = videoChatBox?.querySelector(".chat-messages");
+          if (messages) messages.scrollTop = messages.scrollHeight;
+        }
+      }
+
+      function closePanels() {
+        setChatOpen(false);
+        body.classList.remove("filter-open");
+      }
+
+      function updateBadge() {
+        if (unread > 0) {
+          chatBadge.textContent = unread > 99 ? "99+" : unread;
+          chatBadge.classList.add("show");
+        } else {
+          chatBadge.classList.remove("show");
+        }
+      }
+
+      function syncMobileHub(tabName) {
+        const shouldOpenHub = tabName === "status" || tabName === "calls" || tabName === "chat" || tabName === "settings";
+        body.classList.toggle("mobile-pane-open", shouldOpenHub);
+        body.classList.toggle("mobile-status-mode", tabName === "status");
+        body.classList.toggle("mobile-chat-mode", tabName === "chat");
+        body.classList.toggle("mobile-settings-mode", tabName === "settings");
+
+        if (mobileHub) {
+          mobileHub.hidden = !shouldOpenHub;
+        }
+
+        mobilePanes.forEach((pane) => {
+          pane.classList.toggle("active", shouldOpenHub && pane.dataset.mobilePane === tabName);
+        });
+      }
+
+      function hasFullNavigation() {
+        return document.documentElement.classList.contains("mini-native-app") || body.classList.contains("auth-logged-in");
+      }
+
+      function syncMobileChrome() {
+        const hideBottomNav = isMobile() && (!hasFullNavigation() ||
+          (currentMobileTab === "chats" && !mobileMenuVisibleInChats) ||
+          (currentMobileTab === "chat" && body.classList.contains("mobile-chat-thread-open")));
+        body.classList.toggle("mobile-bottom-nav-hidden", hideBottomNav);
+      }
+
+      // Auth.js reflects the real Supabase session in auth-logged-in.
+      // Watch that existing state so sign-in/out changes the menu without a reload.
+      let fullNavigationAvailable = hasFullNavigation();
+      function refreshNavigationAccess() {
+        const available = hasFullNavigation();
+        if (available === fullNavigationAvailable) return;
+        fullNavigationAvailable = available;
+        if (!available && currentMobileTab !== "chats") {
+          closePanels();
+          setActiveBottomTab("chats", { pushHistory: false });
+          window.history.replaceState({ ...(window.history.state || {}), miniChatrouletteTab: "chats" }, "");
+        } else {
+          syncMobileChrome();
+        }
+      }
+      window.addEventListener("mini-chatroulette:platform-ready", refreshNavigationAccess);
+      new MutationObserver(refreshNavigationAccess).observe(body, { attributes:true, attributeFilter:["class"] });
+
+      function setMobileMenuVisibilityInChats(visible) {
+        mobileMenuVisibleInChats = !!visible;
+        syncMobileChrome();
+      }
+
+      function setActiveBottomTab(tabName, options = {}) {
+        if (!hasFullNavigation()) tabName = "chats";
+        const pushHistory = options.pushHistory !== false;
+        bottomTabs.forEach((button) => {
+          const isActive = button.dataset.mobileTab === tabName;
+          button.classList.toggle("active", isActive);
+          button.setAttribute("aria-pressed", isActive ? "true" : "false");
+        });
+        currentMobileTab = tabName;
+        if (tabName !== "chats") {
+          mobileMenuVisibleInChats = true;
+        }
+        syncMobileHub(tabName);
+        syncMobileChrome();
+        if (pushHistory && isMobile()) {
+          const nextState = { ...(window.history.state || {}), miniChatrouletteTab: tabName };
+          window.history.pushState(nextState, "");
+        }
+        window.dispatchEvent(new CustomEvent("mini-chatroulette:mobile-tab", {
+          detail: { tab: tabName }
+        }));
+      }
+
+      function playSound() {
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.frequency.value = 880;
+          gain.gain.value = 0.05;
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start();
+          osc.stop(ctx.currentTime + 0.15);
+        } catch {}
+      }
+
+      function vibrate() {
+        if (navigator.vibrate) {
+          navigator.vibrate([120, 60, 120]);
+        }
+      }
+
+      if (chatToggle) {
+        // The global camera pointerdown handler hides controls. Keep the
+        // tapped chat icon visible until its native click has completed.
+        chatToggle.addEventListener("pointerdown", (event) => {
+          if (!isMobile()) return;
+          event.stopPropagation();
+          if (body.classList.contains("chatting") && typeof setMobileControlsVisible === "function") {
+            setMobileControlsVisible(true);
+          }
+        });
+        chatToggle.addEventListener("click", () => {
+          if (!isMobile()) return;
+          body.classList.remove("filter-open");
+          setChatOpen(!body.classList.contains("chat-open"));
+        });
+      }
+      videoChatClose?.addEventListener("click", () => {
+        if (isMobile()) setChatOpen(false);
+      });
+      videoChatBox?.addEventListener("pointerdown", (event) => {
+        if (isMobile()) event.stopPropagation();
+      });
+
+      bottomTabs.forEach((button) => {
+        button.addEventListener("click", () => {
+          if (!isMobile()) return;
+
+          const tabName = button.dataset.mobileTab;
+          if (tabName !== currentMobileTab) {
+            setActiveBottomTab(tabName);
+          }
+
+          if (tabName === "chats") {
+            closePanels();
+            return;
+          }
+
+          closePanels();
+        });
+      });
+
+      if (menuToggle) {
+        menuToggle.addEventListener("click", () => {
+          if (isMobile()) return;
+
+          body.classList.toggle("filter-open");
+        });
+      }
+
+      if (overlay) {
+        overlay.addEventListener("click", closePanels);
+      }
+
+      window.addEventListener("mini-chatroulette:set-mobile-menu-visibility", (event) => {
+        if (!isMobile()) return;
+        if (currentMobileTab !== "chats") return;
+        setMobileMenuVisibilityInChats(event.detail?.visible !== false);
+      });
+
+      window.toggleMiniChatrouletteMobileMenu = function toggleMiniChatrouletteMobileMenu() {
+        if (!isMobile()) return;
+        if (currentMobileTab !== "chats") return;
+        setMobileMenuVisibilityInChats(!mobileMenuVisibleInChats);
+      };
+
+      window.addEventListener("mini-chatroulette:toggle-mobile-menu", () => {
+        window.toggleMiniChatrouletteMobileMenu();
+      });
+
+      window.history.replaceState({ ...(window.history.state || {}), miniChatrouletteTab: "chats" }, "");
+      window.addEventListener("popstate", (event) => {
+        if (!isMobile()) return;
+        if (body.classList.contains("auth-open")) return;
+
+        const tabName = event.state?.miniChatrouletteTab || "chats";
+        if (tabName !== currentMobileTab) {
+          setActiveBottomTab(tabName, { pushHistory: false });
+        }
+      });
+
+      window.addEventListener("partner-message-received", () => {
+        if (!isMobile()) return;
+        if (body.classList.contains("chat-open")) return;
+
+        unread += 1;
+        updateBadge();
+        playSound();
+        vibrate();
+      });
+
+      window.addEventListener("resize", () => {
+        if (!isMobile()) {
+          closePanels();
+          body.classList.remove("mobile-bottom-nav-hidden");
+          return;
+        }
+        syncMobileChrome();
+      });
+
+      setActiveBottomTab("chats", { pushHistory: false });
+    })();
+  </script>
+  <script src="neon-activity.js?v=20261001-18"></script>
+</body>
+</html>
