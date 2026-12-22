@@ -644,7 +644,7 @@ function collectAdminOverview() {
 }
 
 function broadcastUserCount() {
-    const count = wss.clients.size;
+    const count = Array.from(wss.clients).filter(isOpen).length;
     const message = JSON.stringify({ type: "user-count", count });
 
     wss.clients.forEach((client) => {
@@ -1094,6 +1094,9 @@ wss.on("connection", (ws, req) => {
         return;
     }
 
+    ws.isAlive = true;
+    ws.on("pong", () => { ws.isAlive = true; });
+    ws.on("error", () => ws.terminate());
     console.log("Neuer Client verbunden");
     broadcastUserCount();
 
@@ -1105,7 +1108,9 @@ wss.on("connection", (ws, req) => {
             return;
         }
 
-        if (data.type === "start") {
+        if (data.type === "presence-ping") {
+            sendJson(ws, { type: "presence-pong" });
+        } else if (data.type === "start") {
             const revision = ++ws.startRevision;
             ws.historyEnabled = data.historyV1 === true;
             ws.chatActive = true;
@@ -1202,6 +1207,21 @@ wss.on("connection", (ws, req) => {
         broadcastUserCount();
     });
 });
+
+// Native WebSocket ping/pong detects abandoned tabs and lost network links.
+// Browsers reply automatically, even if their JavaScript timers are throttled.
+const presenceHeartbeat = setInterval(() => {
+    for (const client of wss.clients) {
+        if (!isOpen(client)) continue;
+        if (client.isAlive === false) {
+            client.terminate();
+            continue;
+        }
+        client.isAlive = false;
+        client.ping();
+    }
+}, 25000);
+wss.on("close", () => clearInterval(presenceHeartbeat));
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => console.log(`Signalisierungsserver läuft auf Port ${PORT}`));
