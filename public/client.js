@@ -9,7 +9,57 @@ try {
     document.body?.classList.remove("custom-bg-active");
     document.body?.style.removeProperty("--custom-bg-image");
 } catch (_) {}
-const ws = new WebSocket(WS_URL);
+let ws = new WebSocket(WS_URL);
+let signalingBanned = false;
+let reconnectTimer = null;
+let reconnectDelay = 1000;
+let presenceDeadline = null;
+let presenceInterval = null;
+let cameraStartPending = false;
+
+function setOnlineCount(count = "–") {
+    const element = document.getElementById("onlineCount");
+    if (element) element.textContent = count;
+}
+
+function stopPresenceMonitor() {
+    clearTimeout(presenceDeadline);
+    clearInterval(presenceInterval);
+    presenceDeadline = presenceInterval = null;
+}
+
+function pingPresence(socket) {
+    if (socket !== ws || socket.readyState !== WebSocket.OPEN || document.hidden || presenceDeadline !== null) return;
+    try {
+        socket.send(JSON.stringify({ type: "presence-ping" }));
+        presenceDeadline = setTimeout(() => {
+            presenceDeadline = null;
+            if (socket === ws && socket.readyState === WebSocket.OPEN && !document.hidden) {
+                socket.close(4000, "Presence timeout");
+            }
+        }, 12000);
+    } catch (_) {
+        socket.close();
+    }
+}
+
+function scheduleSignalingReconnect(immediate = false) {
+    if (signalingBanned || navigator.onLine === false) return;
+    if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) return;
+    if (reconnectTimer !== null) {
+        if (!immediate) return;
+        clearTimeout(reconnectTimer);
+    }
+    const delay = immediate ? 0 : reconnectDelay + Math.floor(Math.random() * 400);
+    reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (signalingBanned || navigator.onLine === false ||
+            ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) return;
+        reconnectDelay = Math.min(reconnectDelay * 2, 15000);
+        ws = new WebSocket(WS_URL);
+        bindSignalingSocket(ws);
+    }, delay);
+}
 const titleEl = document.querySelector("header");
 
 let localStream;
@@ -1285,50 +1335,59 @@ function createPeerConnection() {
 }
 
 // --- WebSocket Events ---
-ws.onopen = () => {
-    startBtn.disabled = false;
-    stopBtn.disabled = false;
-    renderVideoHistory();
+function bindSignalingSocket(socket) {
+    socket.onopen = () => {
+        if (socket !== ws) return;
+        reconnectDelay = 1000;
+        historyNotice = "";
+        startBtn.disabled = cameraStartPending;
+        stopBtn.disabled = false;
+        renderVideoHistory();
+        setRemoteStatus("Bereit", "Wähle Optionen und drücke Start", true, false);
+        resetControlState();
+        stopPresenceMonitor();
+        presenceInterval = setInterval(() => pingPresence(socket), 20000);
+        pingPresence(socket);
+    };
 
-    setRemoteStatus(
-        "Bereit",
-        "Wähle Optionen und drücke Start",
-        true,
-        false
-    );
+    socket.onerror = () => {
+        if (socket !== ws || signalingBanned) return;
+        startBtn.disabled = true;
+        setOnlineCount();
+        if (!hasActiveSession()) setRemoteStatus("Verbindung unterbrochen", "Verbinde automatisch erneut …", true, true);
+    };
 
-    resetControlState();
-};
+    socket.onclose = () => {
+        if (socket !== ws) return;
+        stopPresenceMonitor();
+        setOnlineCount();
+        videoHistory = [];
+        reconnectState = null;
+        historyNotice = "Verbindung zum Server getrennt.";
+        // The server no longer knows the old match. End it locally rather than
+        // silently opening a new chat or leaving the camera running.
+        if (document.body.classList.contains("chatting") || localStream || hasActiveSession()) stopBtn.onclick();
+        currentMatchId = null;
+        queuedIce = [];
+        renderVideoHistory();
+        startBtn.disabled = true;
+        stopBtn.disabled = true;
+        if (signalingBanned) {
+            setRemoteStatus("Gerät gesperrt", "Dieses Gerät wurde gesperrt.", true, false);
+            return;
+        }
+        setRemoteStatus("Verbindung getrennt", "Verbinde automatisch erneut …", true, true);
+        scheduleSignalingReconnect();
+    };
 
-ws.onerror = () => {
-    startBtn.disabled = true;
-    if (hasActiveSession()) return;
-    setRemoteStatus(
-        "Verbindung fehlgeschlagen",
-        "Bitte Seite neu laden und erneut versuchen",
-        true,
-        false
-    );
-};
-
-ws.onclose = () => {
-    videoHistory = [];
-    reconnectState = null;
-    historyNotice = "Verbindung zum Server getrennt.";
-    renderVideoHistory();
-    startBtn.disabled = true;
-    stopBtn.disabled = true;
-    if (hasActiveSession()) return;
-    setRemoteStatus(
-        "Verbindung getrennt",
-        "Bitte Seite neu laden",
-        true,
-        false
-    );
-};
-
-ws.onmessage = async (event) => {
+socket.onmessage = async (event) => {
+    if (socket !== ws) return;
     const data = JSON.parse(event.data);
+    if (data.type === "presence-pong") {
+        clearTimeout(presenceDeadline);
+        presenceDeadline = null;
+        return;
+    }
     if (data.type === "history") {
         videoHistory = Array.isArray(data.entries) ? data.entries : [];
         renderVideoHistory();
@@ -1444,10 +1503,7 @@ ws.onmessage = async (event) => {
         setRemoteStatus("Partner wird gesucht...", "Bitte kurz warten", true, true);
 
     } else if (data.type === "user-count") {
-        const onlineCountElement = document.getElementById("onlineCount");
-        if (onlineCountElement) {
-            onlineCountElement.textContent = data.count;
-        }
+        if (Number.isInteger(data.count) && data.count >= 0) setOnlineCount(data.count);
     } else if (data.type === "report-saved") {
         addMessage("System", "Meldung wurde gespeichert.", true);
         setReportPanelOpen(false);
@@ -1457,28 +1513,73 @@ ws.onmessage = async (event) => {
         manualNextRequested = false;
         showSearchingOverlay("Nutzer blockiert", "Suche einen neuen Partner...");
     } else if (data.type === "banned") {
-        showStoppedOverlay();
+        signalingBanned = true;
+        setOnlineCount();
+        stopPresenceMonitor();
+        if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+        if (document.body.classList.contains("chatting") || localStream) stopBtn.onclick();
+        startBtn.disabled = true;
+        stopBtn.disabled = true;
+        setRemoteStatus("Gerät gesperrt", "Dieses Gerät wurde gesperrt.", true, false);
         addMessage("System", "Dieses Gerät wurde gesperrt.", true);
     } else if (data.type === "admin-message") {
         addMessage("Admin", data.text || "", false);
     }
 };
 
+}
+
+bindSignalingSocket(ws);
+window.addEventListener("online", () => scheduleSignalingReconnect(true));
+window.addEventListener("offline", () => {
+    setOnlineCount();
+    if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) ws.close();
+});
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+        clearTimeout(presenceDeadline);
+        presenceDeadline = null;
+        return;
+    }
+    if (ws.readyState === WebSocket.OPEN) pingPresence(ws);
+    else scheduleSignalingReconnect(true);
+});
+
 // --- Buttons ---
 startBtn.onclick = async () => {
+    if (cameraStartPending || signalingBanned) return;
     manualStopRequested = false;
     manualNextRequested = false;
     if (ws.readyState !== WebSocket.OPEN) {
         setRemoteStatus(
             "Server nicht bereit",
-            "Bitte Seite neu laden und erneut versuchen",
+            "Verbinde automatisch erneut …",
             true,
             false
         );
         return;
     }
 
-    if (!await startCamera(false)) return;
+    if (cameraStartPending) return;
+    const startSocket = ws;
+    cameraStartPending = true;
+    startBtn.disabled = true;
+    try {
+        if (!await startCamera(false)) return;
+        if (ws !== startSocket || ws.readyState !== WebSocket.OPEN || manualStopRequested || signalingBanned) {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+                clearVideoElement(localVideo);
+                localStream = null;
+            }
+            resetControlState();
+            return;
+        }
+    } finally {
+        cameraStartPending = false;
+        startBtn.disabled = ws.readyState !== WebSocket.OPEN || signalingBanned;
+    }
 
     document.body.classList.add("chatting");
     document.body.classList.remove("filter-open");
@@ -1564,7 +1665,7 @@ stopBtn.onclick = () => {
     showStoppedOverlay();
 
     setMobileBottomMenuVisible(true);
-    startBtn.disabled = false;
+    startBtn.disabled = ws.readyState !== WebSocket.OPEN || signalingBanned || cameraStartPending;
     stopBtn.disabled = true;
     nextBtn.disabled = true;
     sendBtn.disabled = true;
