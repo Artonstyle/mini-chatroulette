@@ -789,6 +789,7 @@ function setMobileControlsVisible(visible) {
     if (!isMobile()) visible = false;
 
     localVideoWrap.classList.toggle("mobile-controls-open", visible);
+    document.body.classList.toggle("mobile-video-controls-open", visible);
 
     if (mobileControlsRevealTimer) {
         clearTimeout(mobileControlsRevealTimer);
@@ -798,6 +799,7 @@ function setMobileControlsVisible(visible) {
     if (visible && document.body.classList.contains("chatting")) {
         mobileControlsRevealTimer = setTimeout(() => {
             localVideoWrap.classList.remove("mobile-controls-open");
+            document.body.classList.remove("mobile-video-controls-open");
             mobileControlsRevealTimer = null;
         }, 3000);
     }

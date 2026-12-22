@@ -49,6 +49,11 @@
         display:flex; flex-direction:column; align-items:center; gap:var(--roulette-side-gap);
         position:fixed; right:14px; bottom:var(--roulette-side-bottom);
         pointer-events:auto; z-index:81;
+        opacity:1; visibility:visible; transform:translateY(0);
+        transition:opacity .2s ease, transform .2s ease, visibility .2s;
+      }
+      body.chatting:not(.mobile-video-controls-open):not(.chat-open) .mobile-topbar .mobile-side-actions {
+        opacity:0; visibility:hidden; transform:translateY(12px); pointer-events:none;
       }
       .mobile-topbar .mobile-side-actions :is(#chatToggle,#rouletteHistoryMobile) {
         display:inline-flex; align-items:center; justify-content:center;
@@ -1071,7 +1076,7 @@
     <div id="rouletteHistoryList"></div>
     <p class="roulette-history-note">Bis zu 10 frühere Chats, maximal 15 Minuten. Keine Bilder, Videos oder Nachrichten werden im Verlauf gespeichert. Wiederverbindungen sind nur mit Zustimmung möglich.</p>
   </dialog>
-  <script src="client.js?v=20261222-mobile-icons3"></script>
+  <script src="client.js?v=20261222-mobile-icons4"></script>
   <script src="meeting-layout.js?v=20261001-09"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=20260408-01"></script>
