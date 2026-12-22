@@ -4,7 +4,7 @@ const { WebSocketServer, WebSocket } = require("ws");
 
 // Community messages are relayed directly; no server-side conversation storage.
 module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
-    const wss = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: false });
+    const wss = new WebSocketServer({ noServer: true, maxPayload: 16384, perMessageDeflate: false });
     const users = new Map(), names = new Map();
     const MAX_USERS = 500;
     const MAX_QUEUE = 128 * 1024;
@@ -15,12 +15,36 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
         if (ws.bufferedAmount > MAX_QUEUE) { ws.close(1013, "Langsame Verbindung"); return false; }
         try { ws.send(JSON.stringify(payload)); return true; } catch { return false; }
     };
-    const publicUser = u => ({ id:u.id, name:u.name, gender:u.gender, city:u.city, status:u.status, guest:true });
+    const publicUser = u => ({ id:u.id, name:u.name, gender:u.gender, city:u.city, status:u.status, guest:true,photoVersion:u.photoVersion||"" });
     const detailUser = u => ({...publicUser(u),age:u.age||"",interests:u.interests||"",bio:u.bio||""});
     function updateDetails(u,d){
         if(Object.hasOwn(d,"age"))u.age=typeof d.age==="string"&&/^[0-9]{2,3}$/.test(d.age)&&Number(d.age)>=18&&Number(d.age)<=120?String(Number(d.age)):"";
         if(Object.hasOwn(d,"interests"))u.interests=safeText(d.interests,80);
         if(Object.hasOwn(d,"bio"))u.bio=safeText(d.bio,160);
+    }
+    // Only small JPEG thumbnails are held in memory while the guest is online.
+    function validPhoto(v){
+        if(typeof v!=="string"||v.length>12000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v))return false;
+        const b=Buffer.from(v.slice(23),"base64");
+        if(b.length<20||b[0]!==255||b[1]!==216||b[b.length-2]!==255||b[b.length-1]!==217)return false;
+        let sizeOK=false;
+        for(let i=2;i+3<b.length;){
+            if(b[i++]!==255)return false;
+            while(b[i]===255)i++;
+            const marker=b[i++];
+            if(marker===218)return sizeOK;
+            if(marker===217||i+1>=b.length)return false;
+            const len=b.readUInt16BE(i);
+            if(len<2||i+len>b.length)return false;
+            if([192,193,194].includes(marker)){
+                if(len<8)return false;
+                const h=b.readUInt16BE(i+3),w=b.readUInt16BE(i+5);
+                if(!w||!h||w>256||h>256)return false;
+                sizeOK=true;
+            }
+            i+=len;
+        }
+        return false;
     }
     const blocked = (a,b) => a.blocks.has(b.id) || b.blocks.has(a.id);
     function broadcastVisible(type, user) {
@@ -102,6 +126,13 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
                 send(ws,{type:"profile",self:detailUser(self)});
                 broadcastVisible("upsert",self);return;
             }
+            if(d.type==="photo-set"){
+                if(d.photo!==""&&!validPhoto(d.photo)){send(ws,{type:"photo-error",message:"Profilfoto ungültig oder zu groß."});return;}
+                if(d.photo&&Date.now()-(ws.lastPhotoAt||0)<5000){send(ws,{type:"photo-error",message:"Bitte warte 5 Sekunden, bevor du ein neues Foto speicherst."});return;}
+                if((self.photo||"")===d.photo){send(ws,{type:"photo-saved",version:self.photoVersion||""});return;}
+                ws.lastPhotoAt=Date.now();self.photo=d.photo;self.photoVersion=d.photo?crypto.randomUUID():"";
+                send(ws,{type:"photo-saved",version:self.photoVersion});broadcastVisible("upsert",self);return;
+            }
             if(d.type==="block"&&typeof d.to==="string"&&/^[a-f0-9]{40}$/.test(d.to)&&d.to!==self.id){
                 if(self.blocks.size>=200){send(ws,{type:"error",message:"Blockierliste voll."});return;}
                 self.blocks.add(d.to);
@@ -111,7 +142,9 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
             }
             const target=targetFor(self,d.to);
             if(!target){if(d.type==="message")send(ws,{type:"failed",id:d.id,message:"Nutzer ist offline oder nicht erreichbar."});if(["profile-get","flirt"].includes(d.type))send(ws,{type:"error",message:"Nutzer ist offline oder nicht erreichbar."});return;}
-            if(d.type==="profile-get"){
+            if(d.type==="photo-get"){
+                if(target.photo&&d.version===target.photoVersion)send(ws,{type:"photo",id:target.id,version:target.photoVersion,photo:target.photo});
+            } else if(d.type==="profile-get"){
                 send(ws,{type:"profile-detail",user:detailUser(target)});
             } else if(d.type==="flirt"){
                 if(!["heart","wink"].includes(d.kind))return;
@@ -133,7 +166,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
             } else if(d.type==="read"&&typeof d.id==="string"&&/^[a-zA-Z0-9-]{16,64}$/.test(d.id)){
                 send(target.ws,{type:"read",from:self.id,id:d.id});
             } else if(d.type==="report"){
-                const reasons=["Belästigung","Hassrede","Spam / Fake","Minderjährige Gefahr","Sonstiges"];
+                const reasons=["Belästigung","Hassrede","Spam / Fake","Minderjährige Gefahr","Unangemessenes Profilfoto","Sonstiges"];
                 const reason=reasons.includes(d.reason)?d.reason:"Sonstiges";
                 onReport(self,target,reason);
                 send(ws,{type:"reported"});
