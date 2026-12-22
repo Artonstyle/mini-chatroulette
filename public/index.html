@@ -98,6 +98,14 @@
       body.chat-open .mobile-topbar .mobile-side-actions { top:72px; bottom:auto; }
       body.chat-open #rouletteHistoryMobile { display:none !important; }
     }
+    #womenQuota { display:block; font-size:12px; line-height:1.35; color:var(--text-soft,#a9b8ce); margin-top:5px; }
+    #womenQuota[hidden], #liveWomenQuota[hidden] { display:none !important; }
+    #liveWomenQuota {
+      display:none; position:fixed; z-index:52; left:14px; top:72px;
+      padding:6px 10px; border-radius:12px; background:#101824d9;
+      color:#a5e3f5; font:600 12px/1.2 system-ui,sans-serif; pointer-events:none;
+    }
+    body.chatting #liveWomenQuota:not([hidden]) { display:block; }
     /* Account access lives in the existing mobile hamburger menu. */
     @media(max-width:800px) {
       .mobile-topbar .moderation-menu { width:min(172px, calc(100vw - 32px)); }
@@ -258,6 +266,7 @@
     </div>
   </div>
 
+  <span id="liveWomenQuota" hidden></span>
   <div id="mobileOverlay" class="mobile-overlay"></div>
   <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
     <button class="mobile-bottom-tab" type="button" data-mobile-tab="chat" aria-pressed="false">
@@ -343,9 +352,11 @@
 
               <label>Ich suche:
                 <select id="search">
+                  <option value="all">Alle</option>
                   <option value="female">Frauen</option>
                   <option value="male">Männer</option>
                 </select>
+                <small id="womenQuota" hidden></small>
               </label>
 
               <label>Wähle Land aus:
@@ -1165,7 +1176,7 @@
     <div id="rouletteHistoryList"></div>
     <p class="roulette-history-note">Bis zu 10 frühere Chats, maximal 15 Minuten. Keine Bilder, Videos oder Nachrichten werden im Verlauf gespeichert. Wiederverbindungen sind nur mit Zustimmung möglich.</p>
   </dialog>
-  <script src="client.js?v=20261222-auto-reconnect1"></script>
+  <script src="client.js?v=20261222-women-quota1"></script>
   <script src="meeting-layout.js?v=20261001-09"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=20260408-01"></script>
