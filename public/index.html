@@ -7,9 +7,34 @@
   <meta name="description" content="Treffe neue Leute per Videochat - kostenlos Mini Chatroulette online.">
   <meta name="robots" content="index, follow">
   <meta name="google-site-verification" content="R18AgRj5XCuOv_p3Lr0YY-XwHXl67vZXX75hyb7442k" />
+  <script>
+    // The five-tab navigation is reserved for the installed Capacitor Android app.
+    (() => {
+      function detectNativeApp() {
+        let native = false;
+        try {
+          const cap = window.Capacitor;
+          native = (cap?.getPlatform?.() === "android" && cap?.isNativePlatform?.() === true) ||
+            typeof window.androidBridge?.postMessage === "function";
+        } catch (_) {}
+        const root = document.documentElement;
+        const changed = root.classList.contains("mini-native-app") !== native;
+        root.classList.toggle("mini-native-app", native);
+        if (changed) window.dispatchEvent(new Event("mini-chatroulette:platform-ready"));
+      }
+      detectNativeApp();
+      document.addEventListener("DOMContentLoaded", detectNativeApp, { once:true });
+      window.addEventListener("load", detectNativeApp, { once:true });
+      if (!document.documentElement.classList.contains("mini-native-app")) {
+        setTimeout(detectNativeApp, 400);
+        setTimeout(detectNativeApp, 1200);
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="style.css?v=20261001-23">
   <link rel="stylesheet" href="mobile-design.css?v=20261004-03">
   <style>
+    html:not(.mini-native-app) .mobile-bottom-nav { display:none !important; }
     #rouletteHistoryDialog button { font:600 13px/1.2 system-ui,sans-serif; padding:9px 12px; min-height:36px; border:1px solid #53627a; border-radius:9px; background:#1e293b; color:#f8fafc; cursor:pointer; }
     #rouletteHistoryButton { right:18px; width:46px; }
     #rouletteHistoryButton svg, #rouletteHistoryMobile svg { width:20px; height:20px; display:block; margin:auto; pointer-events:none; }
@@ -72,6 +97,17 @@
       body.filter-open .mobile-side-actions { visibility:hidden; pointer-events:none; }
       body.chat-open .mobile-topbar .mobile-side-actions { top:72px; bottom:auto; }
       body.chat-open #rouletteHistoryMobile { display:none !important; }
+    }
+    /* Use the freed space at the bottom of the mobile browser viewport. */
+    @media(max-width:800px) {
+      html:not(.mini-native-app) body { --roulette-side-bottom:78px; }
+      html:not(.mini-native-app) body .buttons.remote-buttons { bottom:max(10px, env(safe-area-inset-bottom, 0px)); }
+      html:not(.mini-native-app) body .match-meta-bar { bottom:72px; }
+      html:not(.mini-native-app) body.chat-open .chat-box { bottom:max(12px, env(safe-area-inset-bottom, 0px)); }
+      html:not(.mini-native-app) body.mobile-split-view .video-container { height:100dvh; min-height:100vh; }
+    }
+    @media(max-width:800px) and (max-height:550px) {
+      html:not(.mini-native-app) body { --roulette-side-bottom:64px; }
     }
     @media(max-width:800px) and (max-height:550px) {
       body { --roulette-side-size:36px; --roulette-side-gap:4px; --roulette-side-bottom:90px; }
@@ -1134,9 +1170,12 @@
       }
 
       function syncMobileChrome() {
-        const hideBottomNav = isMobile() && currentMobileTab === "chats" && !mobileMenuVisibleInChats;
+        const isNativeApp = document.documentElement.classList.contains("mini-native-app");
+        const hideBottomNav = isMobile() && (!isNativeApp || (currentMobileTab === "chats" && !mobileMenuVisibleInChats));
         body.classList.toggle("mobile-bottom-nav-hidden", hideBottomNav);
       }
+
+      window.addEventListener("mini-chatroulette:platform-ready", syncMobileChrome);
 
       function setMobileMenuVisibilityInChats(visible) {
         mobileMenuVisibleInChats = !!visible;
