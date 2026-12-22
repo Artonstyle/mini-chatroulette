@@ -60,19 +60,31 @@ function receivePhoto(d){
 }
 function clearPhoto(id){photoCache.delete(id);photoRequested.delete(id)}
 async function compressPhoto(file){
-    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>15*1024*1024)throw Error("Bitte JPG, PNG oder WebP bis 15 MB wählen.");
-    const url=URL.createObjectURL(file);
+    // Accept any format the platform can decode, including files with missing MIME types.
+    // The original file never leaves the device.
+    if(!file||!file.size)throw Error("Das Bild ist leer. Bitte ein anderes auswählen.");
+    if(file.size>50*1024*1024)throw Error("Das Bild ist größer als 50 MB. Bitte vor dem Auswählen verkleinern.");
+    const types={jpg:"image/jpeg",jpeg:"image/jpeg",jfif:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",bmp:"image/bmp",avif:"image/avif",heic:"image/heic",heif:"image/heif",tif:"image/tiff",tiff:"image/tiff",ico:"image/x-icon",svg:"image/svg+xml"};
+    const ext=(file.name||"").split(".").pop().toLowerCase();
+    const source=(!file.type.startsWith("image/")&&types[ext])?new Blob([file],{type:types[ext]}):file;
+    const url=URL.createObjectURL(source);
+    let bitmap=null;
     try{
-        const img=new Image();img.src=url;await img.decode();
+        let img=new Image(),w=0,h=0;
+        try{img.src=url;await img.decode();w=img.naturalWidth;h=img.naturalHeight;}
+        catch{
+            if(typeof createImageBitmap==="function"){try{bitmap=await createImageBitmap(source);img=bitmap;w=bitmap.width;h=bitmap.height;}catch{}}
+        }
+        if(!w||!h)throw Error("Dieses Bildformat kann dein Browser nicht öffnen. Bitte als JPG oder PNG speichern und erneut wählen.");
         const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{alpha:false});
-        if(!ctx||!img.naturalWidth||!img.naturalHeight)throw Error("Foto konnte nicht gelesen werden.");
-        const side=Math.min(img.naturalWidth,img.naturalHeight),x=(img.naturalWidth-side)/2,y=(img.naturalHeight-side)/2;
+        if(!ctx)throw Error("Foto konnte nicht verarbeitet werden.");
+        const side=Math.min(w,h),x=(w-side)/2,y=(h-side)/2;
         for(const size of [256,224,192,160,128,96]){
             canvas.width=canvas.height=size;ctx.fillStyle="#142737";ctx.fillRect(0,0,size,size);ctx.drawImage(img,x,y,side,side,0,0,size,size);
             for(const q of [.8,.65,.5,.35,.2]){const data=canvas.toDataURL("image/jpeg",q);if(validPhotoURL(data))return data}
         }
         throw Error("Foto konnte nicht ausreichend komprimiert werden.");
-    }finally{URL.revokeObjectURL(url)}
+    }finally{bitmap?.close();URL.revokeObjectURL(url)}
 }
 document.addEventListener("scroll",schedulePhotos,true);
 window.addEventListener("resize",schedulePhotos);
