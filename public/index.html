@@ -10,22 +10,45 @@
   <link rel="stylesheet" href="style.css?v=20261001-23">
   <link rel="stylesheet" href="mobile-design.css?v=20261004-03">
   <style>
-    .roulette-history-controls { position:absolute; top:12px; left:12px; z-index:70; display:flex; gap:6px; align-items:center; }
-    .roulette-history-controls button, #rouletteHistoryDialog button { font:600 13px/1.2 system-ui,sans-serif; padding:9px 12px; min-height:36px; border:1px solid #53627a; border-radius:9px; background:#1e293b; color:#f8fafc; cursor:pointer; }
-    #rouletteHistoryButton { display:inline-grid; place-items:center; box-sizing:border-box; width:40px; min-width:40px; height:36px; padding:0; }
-    #rouletteHistoryButton svg { width:21px; height:21px; display:block; pointer-events:none; }
-    @media(max-width:800px) { #rouletteHistoryButton { width:44px; min-width:44px; height:44px; } }
-    .roulette-history-controls button:disabled, #rouletteHistoryDialog button:disabled { opacity:.5; cursor:default; }
+    #rouletteHistoryDialog button { font:600 13px/1.2 system-ui,sans-serif; padding:9px 12px; min-height:36px; border:1px solid #53627a; border-radius:9px; background:#1e293b; color:#f8fafc; cursor:pointer; }
+    #rouletteHistoryButton { right:18px; width:46px; }
+    #rouletteHistoryButton svg, #rouletteHistoryMobile svg { width:20px; height:20px; display:block; margin:auto; pointer-events:none; }
+    .roulette-history-mobile { display:none; }
+    @media(min-width:801px) {
+      body.chatting #rouletteHistoryButton { right:74px; }
+      body.chatting #themeToggleDesktop { right:130px; }
+      body.chatting #bgToggleDesktop { right:194px; }
+      body.chatting #desktopLayoutToggle { right:258px; }
+      body.chatting #authToggleDesktop { right:322px; }
+    }
+    @media(min-width:801px) and (max-width:1280px) {
+      body[class] header { margin-left:0; margin-right:390px; font-size:clamp(1.35rem,2.1vw,1.8rem); }
+      body[class].chatting header { margin-right:448px; }
+    }
+    @media(max-width:800px) {
+      #rouletteHistoryMobile { display:inline-flex; align-items:center; justify-content:center; flex:0 0 42px; }
+      .mobile-topbar .mobile-top-actions { gap:6px; flex-shrink:0; }
+      .mobile-topbar .mobile-logo { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+    }
+    @media(max-width:380px) {
+      .mobile-topbar { padding-left:8px; padding-right:8px; }
+      .mobile-topbar .mobile-top-actions { gap:4px; }
+      .mobile-topbar .mobile-logo { font-size:12px; padding:7px; }
+    }
+    #rouletteHistoryButton:disabled, #rouletteHistoryMobile:disabled, #rouletteHistoryDialog button:disabled { opacity:.5; cursor:default; }
     #rouletteHistoryDialog { box-sizing:border-box; width:min(440px,calc(100% - 24px)); max-height:80vh; overflow:auto; margin:auto; padding:20px; border:1px solid #475569; border-radius:16px; background:#101827; color:#f8fafc; box-shadow:0 20px 70px #0009; }
     #rouletteHistoryDialog::backdrop { background:#0009; }
     .roulette-history-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
     .roulette-history-heading h2 { font:700 19px/1.3 system-ui,sans-serif; margin:0; }
     #rouletteHistoryStatus { color:#b6d6ff; font-size:14px; min-height:18px; }
     #rouletteHistoryList { display:grid; gap:10px; }
-    .roulette-history-entry { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 0; border-top:1px solid #334155; font:14px/1.4 system-ui,sans-serif; }
-    .roulette-history-entry button { flex-shrink:0; }
+    #rouletteHistoryDialog .roulette-history-entry { display:flex; align-items:center; justify-content:space-between; gap:10px; text-align:left; width:100%; min-height:58px; padding:12px; font:14px/1.4 system-ui,sans-serif; }
+    .roulette-history-entry .roulette-history-person { display:flex; flex-direction:column; gap:3px; }
+    .roulette-history-person strong { font-size:14px; }
+    .roulette-history-person small { color:#b6c8dd; }
+    .roulette-history-entry .roulette-history-action { font-size:12px; color:#94dfff; text-align:right; }
+    #rouletteHistoryDialog .roulette-history-entry:not(:disabled):hover { border-color:#94dfff; background:#263b50; }
     #rouletteHistoryDialog .roulette-history-note { color:#94a3b8; font-size:12px; margin:14px 0 0; }
-    @media(max-width:800px) { .roulette-history-controls { top:70px; left:9px; } .roulette-history-controls button { padding:8px; min-height:40px; } }
   </style>
 </head>
 <body>
@@ -49,6 +72,7 @@
         </svg>
         <span id="chatBadge" class="mobile-badge">0</span>
       </button>
+      <button id="rouletteHistoryMobile" class="mobile-icon-btn roulette-history-mobile" type="button" disabled title="Verlauf" aria-label="Verlauf öffnen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 2.64 6.36M3 12V6m0 6h6"/><path d="M12 7v5l3 2"/></svg></button>
       <div class="moderation-actions moderation-actions-top">
         <button class="btn-moderation-menu" type="button" aria-label="Moderation öffnen" title="Moderation öffnen">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -132,6 +156,7 @@
   <button id="desktopLayoutToggle" class="layout-switch-btn" type="button" aria-label="Desktop-Layout wechseln" title="Desktop-Layout wechseln"></button>
   <button id="bgToggleDesktop" class="bg-switch-btn" type="button" aria-label="Hintergrund wechseln" title="Hintergrund wechseln"></button>
   <button id="themeToggleDesktop" class="theme-switch-btn" type="button" aria-label="Theme wechseln" title="Theme wechseln"></button>
+  <button id="rouletteHistoryButton" class="theme-switch-btn" type="button" disabled title="Verlauf" aria-label="Verlauf öffnen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 2.64 6.36M3 12V6m0 6h6"/><path d="M12 7v5l3 2"/></svg></button>
   <button id="menuToggle" class="desktop-menu-toggle" type="button" aria-label="Suchfeld öffnen" title="Suchfeld öffnen">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M4 7h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
@@ -197,15 +222,6 @@
         <video id="remoteVideo" autoplay playsinline></video>
 
         <div id="matchMetaBar" class="match-meta-bar"></div>
-        <div class="roulette-history-controls">
-          <button id="rouletteBackButton" type="button" disabled title="Letzten Chatpartner erneut anfragen">↶ Zurück</button>
-          <button id="rouletteHistoryButton" type="button" disabled title="Verlauf" aria-label="Verlauf öffnen">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 12a9 9 0 1 1 2.64 6.36M3 12V6m0 6h6"/>
-              <path d="M12 7v5l3 2"/>
-            </svg>
-          </button>
-        </div>
 
         <div class="buttons remote-buttons">
           <button class="btn-stop" disabled>Stop</button>
@@ -990,7 +1006,7 @@
     <div id="rouletteHistoryList"></div>
     <p class="roulette-history-note">Bis zu 10 frühere Chats, maximal 15 Minuten. Keine Bilder, Videos oder Nachrichten werden im Verlauf gespeichert. Wiederverbindungen sind nur mit Zustimmung möglich.</p>
   </dialog>
-  <script src="client.js?v=20261222-history1"></script>
+  <script src="client.js?v=20261222-history2"></script>
   <script src="meeting-layout.js?v=20261001-09"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=20260408-01"></script>

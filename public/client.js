@@ -35,8 +35,7 @@ let historyNotice = "";
 const historyDialog = document.getElementById("rouletteHistoryDialog");
 const historyList = document.getElementById("rouletteHistoryList");
 const historyStatus = document.getElementById("rouletteHistoryStatus");
-const historyButton = document.getElementById("rouletteHistoryButton");
-const backButton = document.getElementById("rouletteBackButton");
+const historyButtons = [document.getElementById("rouletteHistoryButton"), document.getElementById("rouletteHistoryMobile")].filter(Boolean);
 
 function sendHistoryEvent(payload) {
     if (ws.readyState !== WebSocket.OPEN) return false;
@@ -48,8 +47,7 @@ function renderVideoHistory() {
     if (!historyDialog) return;
     historyList.replaceChildren();
     historyStatus.textContent = historyNotice;
-    backButton.disabled = !videoHistory[0] || !!reconnectState || ws.readyState !== WebSocket.OPEN;
-    historyButton.disabled = ws.readyState !== WebSocket.OPEN;
+    historyButtons.forEach(button => { button.disabled = ws.readyState !== WebSocket.OPEN; });
 
     const action = (label, fn, disabled = false) => {
         const button = document.createElement("button");
@@ -81,13 +79,22 @@ function renderVideoHistory() {
         historyList.append(empty);
     }
     for (const [index, entry] of videoHistory.entries()) {
-        const row = document.createElement("div");
+        const row = document.createElement("button");
+        row.type = "button";
         row.className = "roulette-history-entry";
-        const label = document.createElement("span");
-        const time = new Date(entry.at).toLocaleTimeString("de-DE", { hour: "2 digit", minute: "2 digit" });
-        label.textContent = (index === 0 ? "Letzter Chat" : "Früherer Chat") + " · " + time;
-        row.append(label, action(entry.available ? "Anfragen" : "Nicht verfügbar",
-            () => inviteRecentPartner(entry), !entry.available || !!reconnectState));
+        row.disabled = !entry.available || !!reconnectState;
+        const person = document.createElement("span");
+        person.className = "roulette-history-person";
+        const label = document.createElement("strong");
+        label.textContent = "Chatpartner " + (index + 1);
+        const time = document.createElement("small");
+        time.textContent = new Date(entry.at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + (index === 0 ? " Uhr · Letzter Chat" : " Uhr");
+        person.append(label, time);
+        const state = document.createElement("span");
+        state.className = "roulette-history-action";
+        state.textContent = entry.available ? "Erneut verbinden ›" : "Nicht verfügbar";
+        row.append(person, state);
+        row.addEventListener("click", () => inviteRecentPartner(entry));
         historyList.append(row);
     }
 }
@@ -119,8 +126,7 @@ function replyToReconnect(accept) {
 }
 
 if (historyDialog) {
-    historyButton.addEventListener("click", openVideoHistory);
-    backButton.addEventListener("click", () => inviteRecentPartner(videoHistory[0]));
+    historyButtons.forEach(button => button.addEventListener("click", openVideoHistory));
     document.getElementById("rouletteHistoryClose").addEventListener("click", () => {
         if (reconnectState?.incoming) replyToReconnect(false);
         historyDialog.close();
