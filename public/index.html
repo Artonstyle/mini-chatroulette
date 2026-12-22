@@ -98,6 +98,27 @@
       body.chat-open .mobile-topbar .mobile-side-actions { top:72px; bottom:auto; }
       body.chat-open #rouletteHistoryMobile { display:none !important; }
     }
+    /* Mobile videochat messages: an explicit close action and immediate tap handling. */
+    .video-chat-header { display:none; }
+    @media(max-width:800px) {
+      #chatToggle, #videoChatClose { touch-action:manipulation; }
+      body.chat-open #chatBox { max-height:calc(100dvh - 120px); transition:none; }
+      body.chat-open #chatBox .video-chat-header {
+        display:flex; align-items:center; justify-content:space-between;
+        flex:0 0 auto; padding:2px 6px 2px 14px;
+        border-bottom:1px solid var(--mobile-line, #2a384c);
+        color:var(--text-main, #f0f5fc); font-size:14px; font-weight:600;
+      }
+      #videoChatClose {
+        display:inline-flex; align-items:center; justify-content:center;
+        width:44px; height:44px; flex:0 0 44px; padding:0;
+        border:0; border-radius:10px; background:transparent;
+        color:inherit; cursor:pointer;
+      }
+      #videoChatClose svg { width:22px; height:22px; pointer-events:none; }
+      body.chat-open #chatBox .chat-messages { min-height:0; flex:1 1 220px; overflow-y:auto; }
+      body.chat-open #chatBox .chat-input { flex:0 0 auto; }
+    }
     /* In the split mobile videochat, show the remote partner above the local preview. */
     @media(max-width:800px) {
       body.mobile-split-view .video-container > .remote-wrap { order:-1; }
@@ -161,7 +182,7 @@
         </svg>
       </button>
       <div class="mobile-side-actions">
-        <button id="chatToggle" class="mobile-icon-btn" type="button" aria-label="Chat öffnen">
+        <button id="chatToggle" class="mobile-icon-btn" type="button" aria-label="Chat öffnen" aria-controls="chatBox" aria-expanded="false">
           <svg aria-hidden="true" class="mobile-chat-icon"
   xmlns="http://www.w3.org/2000/svg"
   width="24"
@@ -361,6 +382,12 @@
   </section>
 
   <section class="chat-box" id="chatBox">
+    <div class="video-chat-header">
+      <span>Nachrichten</span>
+      <button id="videoChatClose" type="button" aria-label="Nachrichten schließen" title="Schließen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
     <div class="chat-messages"></div>
     <div class="chat-input">
       <input id="msgInput" type="text" placeholder="Nachricht schreiben..." disabled>
@@ -1137,6 +1164,8 @@
     (function () {
       const body = document.body;
       const chatToggle = document.getElementById("chatToggle");
+      const videoChatClose = document.getElementById("videoChatClose");
+      const videoChatBox = document.getElementById("chatBox");
       const menuToggle = document.getElementById("menuToggle");
       const chatBadge = document.getElementById("chatBadge");
       const overlay = document.getElementById("mobileOverlay");
@@ -1152,8 +1181,24 @@
         return window.innerWidth <= 800;
       }
 
+      function setChatOpen(open) {
+        const wasOpen = body.classList.contains("chat-open");
+        body.classList.toggle("chat-open", open);
+        chatToggle?.setAttribute("aria-expanded", String(open));
+        chatToggle?.setAttribute("aria-label", open ? "Chat schließen" : "Chat öffnen");
+        if (!open && wasOpen && videoChatBox?.contains(document.activeElement)) {
+          document.activeElement.blur();
+        }
+        if (open) {
+          unread = 0;
+          updateBadge();
+          const messages = videoChatBox?.querySelector(".chat-messages");
+          if (messages) messages.scrollTop = messages.scrollHeight;
+        }
+      }
+
       function closePanels() {
-        body.classList.remove("chat-open");
+        setChatOpen(false);
         body.classList.remove("filter-open");
       }
 
@@ -1263,19 +1308,27 @@
       }
 
       if (chatToggle) {
-        chatToggle.addEventListener("click", () => {
+        // The global camera pointerdown handler hides controls. Keep the
+        // tapped chat icon visible until its native click has completed.
+        chatToggle.addEventListener("pointerdown", (event) => {
           if (!isMobile()) return;
-
-          const open = !body.classList.contains("chat-open");
-          closePanels();
-
-          if (open) {
-            body.classList.add("chat-open");
-            unread = 0;
-            updateBadge();
+          event.stopPropagation();
+          if (body.classList.contains("chatting") && typeof setMobileControlsVisible === "function") {
+            setMobileControlsVisible(true);
           }
         });
+        chatToggle.addEventListener("click", () => {
+          if (!isMobile()) return;
+          body.classList.remove("filter-open");
+          setChatOpen(!body.classList.contains("chat-open"));
+        });
       }
+      videoChatClose?.addEventListener("click", () => {
+        if (isMobile()) setChatOpen(false);
+      });
+      videoChatBox?.addEventListener("pointerdown", (event) => {
+        if (isMobile()) event.stopPropagation();
+      });
 
       bottomTabs.forEach((button) => {
         button.addEventListener("click", () => {
@@ -1291,14 +1344,7 @@
             return;
           }
 
-          if (tabName === "chat") {
-            body.classList.remove("chat-open");
-            body.classList.remove("filter-open");
-            return;
-          }
-
-          body.classList.remove("chat-open");
-          body.classList.remove("filter-open");
+          closePanels();
         });
       });
 
