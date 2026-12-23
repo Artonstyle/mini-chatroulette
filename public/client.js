@@ -37,9 +37,11 @@ let presenceDeadline = null;
 let presenceInterval = null;
 let cameraStartPending = false;
 
-function setOnlineCount(count = "–") {
+function setOnlineCount(count = null) {
     const element = document.getElementById("onlineCount");
-    if (element) element.textContent = count;
+    if (element) element.textContent = Number.isInteger(count) && count >= 50
+        ? "Aktuell " + count.toLocaleString("de-DE") + " Nutzer online"
+        : "Willkommen im Videochat";
 }
 
 function stopPresenceMonitor() {
