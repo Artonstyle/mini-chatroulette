@@ -354,7 +354,7 @@
 
   function renderHelpSettings() {
     if (!mobileHelpVersionText) return;
-    const version = "Mini Chatroulette · Web-App · Stand 2026-04-08";
+    const version = "Galaxy Chatroulette · Web-App · Stand 2026-04-08";
     mobileHelpVersionText.textContent = version;
   }
 
