@@ -31,3 +31,6 @@
 :root:is([data-chat-theme="pink"],[data-chat-theme="black"],[data-chat-theme="gold"]) .bubble.mine{background:color-mix(in srgb,var(--ice) 16%,var(--panel))}
 
 .presence-label{font-weight:750}.presence-label.online{color:#73dfa8}.presence-label.offline{color:#a1adbb}.presence-label.away{color:#ffd082}.presence-label.busy{color:#ff8997}.composer-hint{padding:5px 12px;text-align:center;color:var(--muted);background:var(--panel);font-size:11px;border-top:1px solid var(--line)}.thread-presence{font-size:10px!important;line-height:1.2}.thread-presence .presence-label{font-size:10px}
+
+/* Message actions, accessible on touch and desktop */
+.message-action-options{display:grid;gap:8px}.message-action-options button{width:100%;text-align:left;min-height:44px}.bubble.deleted .message-body{font-style:italic;color:var(--muted)}.message-menu-trigger{font-size:18px;line-height:1;min-width:32px;min-height:30px}.message-menu-trigger:focus-visible{outline:2px solid var(--ice)}#messageEditInput{width:100%;resize:vertical;min-height:90px;box-sizing:border-box;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px}#messageEditForm .primary{width:100%}
