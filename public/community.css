@@ -97,3 +97,24 @@
 .messages .bubble .reaction-chip{padding:0 2px;background:transparent;border:0;border-radius:0;font-size:14px;line-height:1.2}
 .messages .bubble .reply-quote{margin:2px 0 5px;padding:4px 7px;border-radius:6px}
 .messages .bubble .reply-text{line-height:1.3}
+
+/* Local-only chat wallpaper; presets use lightweight CSS gradients. */
+[data-wallpaper="ice"]{background:radial-gradient(ellipse at 50% 5%,#173348,transparent 65%),#0c1825}
+[data-wallpaper="black"]{background:#08090d}
+[data-wallpaper="midnight"]{background:linear-gradient(155deg,#1d355b 0%,#111f3d 46%,#0a1427 100%)}
+[data-wallpaper="galaxy"]{background:radial-gradient(1px 1px at 12% 18%,#d1e8ff 85%,transparent),radial-gradient(1px 1px at 70% 22%,#bbd7ff 85%,transparent),radial-gradient(1px 1px at 35% 64%,#bddbff 85%,transparent),radial-gradient(1px 1px at 82% 72%,#eed6ff 85%,transparent),radial-gradient(1px 1px at 57% 87%,#d6eeff 85%,transparent),radial-gradient(ellipse at 18% 20%,#2b416b,transparent 55%),radial-gradient(ellipse at 90% 75%,#3b2354,transparent 60%),#0b1429}
+[data-wallpaper="photo"]{background-image:linear-gradient(#07132299,#071322b5),var(--wallpaper-image);background-size:cover;background-position:center;background-repeat:no-repeat;background-color:#0c1825}
+.wallpaper-preview{display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:132px;padding:12px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.wallpaper-demo{align-self:flex-start;border-radius:12px;background:#24394c;border:1px solid var(--pink);padding:5px 9px;color:#eaf5ff!important;font-size:12px}
+.wallpaper-demo.male{align-self:flex-end;background:#19435d;border-color:var(--blue)}
+.wallpaper-demo small{display:inline;margin:0 0 0 3px;color:#a5c3d6;font-size:9px}
+.wallpaper-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.wallpaper-choice{display:grid;gap:6px;padding:6px 6px 9px;text-align:center;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:12px;color:var(--text);min-width:0}
+.wallpaper-choice[aria-pressed="true"],#wallpaperUsePhoto[aria-pressed="true"]{border-color:var(--ice);box-shadow:0 0 0 1px var(--ice);color:var(--ice)}
+.wallpaper-swatch{display:block;width:100%;height:50px;border-radius:7px;border:1px solid #ffffff20}
+#wallpaperDialog .wallpaper-file-label{margin:12px 0 6px}
+#wallpaperDialog .primary{margin-top:12px}
+#wallpaperDialog .photo-file-fallback{min-height:30px}
+.messages[data-wallpaper] .event{color:#d0dfeb;text-shadow:0 1px 3px #000}
+.wallpaper-preview:not([data-wallpaper]){background:radial-gradient(ellipse at 50% 5%,#173348,transparent 65%),#0c1825}
+:root:is([data-chat-theme="pink"],[data-chat-theme="black"],[data-chat-theme="gold"]) .wallpaper-preview:not([data-wallpaper]){background:radial-gradient(ellipse at 50% 6%,color-mix(in srgb,var(--ice) 12%,transparent),transparent 60%),var(--bg)}
