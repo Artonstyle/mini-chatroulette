@@ -100,6 +100,8 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
         const u=ws.communityUser;
         if (!u || users.get(u.id)!==u) return;
         finishCall(calls.get(u.id),"Verbindung getrennt.");
+        for(const a of u.messageActions?.values()||[])clearTimeout(a.timer);
+        u.messageActions?.clear();
         users.delete(u.id);
         if (names.get(key(u.name))===u.id) names.delete(key(u.name));
         broadcastVisible("leave",u);
@@ -118,6 +120,31 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
         if(typeof id!=="string"||id===self.id) return null;
         const target=users.get(id);
         return target && !blocked(self,target) ? target : null;
+    }
+    // Only transient acknowledgement metadata, never chat history.
+    function handleMessageAction(self,d){
+        const valid=v=>typeof v==="string"&&/^[a-zA-Z0-9-]{16,64}$/.test(v);
+        if(!valid(d.id)||!valid(d.opId))return;
+        if(d.type==="message-action-ack"){
+            const sender=targetFor(self,d.to),a=sender?.messageActions?.get(d.opId);
+            if(!a||a.target!==self||a.id!==d.id)return;
+            clearTimeout(a.timer);sender.messageActions.delete(d.opId);
+            send(sender.ws,{type:"message-action-result",id:a.id,opId:d.opId,ok:d.ok===true});return;
+        }
+        const result=(ok)=>send(self.ws,{type:"message-action-result",id:d.id,opId:d.opId,ok});
+        const target=targetFor(self,d.to),kind=d.kind;
+        const text=typeof d.text==="string"?d.text.trim().slice(0,2000):"";
+        if(!target||!["edit","delete"].includes(kind)||(kind==="edit"&&!text)){result(false);return}
+        if(!self.messageActions)self.messageActions=new Map();
+        const actions=self.messageActions;
+        if(actions.has(d.opId))return;
+        if(actions.size>=8){result(false);return}
+        const a={id:d.id,target,timer:null};
+        actions.set(d.opId,a);
+        a.timer=setTimeout(()=>{actions.delete(d.opId);result(false)},8000);a.timer.unref?.();
+        if(!send(target.ws,{type:"message-action",id:d.id,opId:d.opId,kind,from:self.id,...(kind==="edit"?{text}:{})})){
+            clearTimeout(a.timer);actions.delete(d.opId);result(false);
+        }
     }
     function allowed(ws, type) {
         const now=Date.now();
@@ -158,6 +185,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
             }
             const self=ws.communityUser;
             if(!self||users.get(self.id)!==self)return;
+            if(d.type==="message-action"||d.type==="message-action-ack"){handleMessageAction(self,d);return;}
             if(["call-request","call-response","call-signal","call-end"].includes(d.type)){handleCall(self,d);return;}
             if(d.type==="profile"){
                 if(!["m","f"].includes(d.gender)){send(ws,{type:"error",message:"Bitte wähle Mann oder Frau."});return;}
