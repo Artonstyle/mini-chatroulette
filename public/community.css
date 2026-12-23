@@ -122,26 +122,26 @@
 /* Cyber City: compressed static wallpaper, opt-in. No animation or remote assets. */
 .wallpaper-cyber-choice{grid-column:1/-1}
 .wallpaper-cyber-swatch{background:linear-gradient(180deg,#07152466,#101d39aa),linear-gradient(110deg,#0b2744 8%,#2d6e8f 12%,#172b4c 30%,#602b58 48%,#122840 52%,#3e8fb3 72%,#142e4b 75%,#10192d);height:44px}
-.messages[data-wallpaper="cyber"],.wallpaper-preview[data-wallpaper="cyber"]{background:linear-gradient(#07152340,#0715235c),url("/cyber-city-2077.webp") center 68%/cover no-repeat,#0c192a}
-:root[data-chat-wallpaper="cyber"] .workspace:not([hidden]) :is(.chat-head,.composer,.mobile-nav,.reply-draft,.emoji-panel){background:#102336d9;border-color:#84bde44d}
-:root[data-chat-wallpaper="cyber"] .workspace:not([hidden]) .conversation{background:#0d1d2c}
-:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .bubble{background:#1b324cbd;border-color:#a6cad569;box-shadow:inset 0 0 12px #a5e5ff0b,0 2px 8px #0003}
-:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .bubble.sender-male{background:#174560b8;border-color:#77caff;box-shadow:inset 0 0 12px #77caff20,0 0 8px #69caff21}
-:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .bubble.sender-female{background:#3e294cc9;border-color:#ffa0d6;box-shadow:inset 0 0 12px #ffa0d620,0 0 8px #ffa0d621}
-:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .reply-quote{background:#081a2b91}
-:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .bubble .time{color:#c6d9e7}
-:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .bubble.read .time{color:#94e7ff}
-:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .bubble.failed .time{color:#ff9da7}
-.wallpaper-preview[data-wallpaper="cyber"] .wallpaper-demo.female{background:#3e294cc9;box-shadow:0 0 7px #ffa0d630}
-.wallpaper-preview[data-wallpaper="cyber"] .wallpaper-demo.male{background:#174560b8;box-shadow:0 0 7px #77caff30}
+.messages:is([data-wallpaper="cyber"],[data-wallpaper="neon-street"],[data-wallpaper="aurora"],[data-wallpaper="orbit"]),.wallpaper-preview:is([data-wallpaper="cyber"],[data-wallpaper="neon-street"],[data-wallpaper="aurora"],[data-wallpaper="orbit"]){background:linear-gradient(#07152340,#0715235c),var(--scene-wallpaper) center 68%/cover no-repeat,#0c192a}
+:root:is([data-chat-wallpaper="cyber"],[data-chat-wallpaper="neon-street"],[data-chat-wallpaper="aurora"],[data-chat-wallpaper="orbit"]) .workspace:not([hidden]) :is(.chat-head,.composer,.mobile-nav,.reply-draft,.emoji-panel){background:#102336d9;border-color:#84bde44d}
+:root:is([data-chat-wallpaper="cyber"],[data-chat-wallpaper="neon-street"],[data-chat-wallpaper="aurora"],[data-chat-wallpaper="orbit"]) .workspace:not([hidden]) .conversation{background:#0d1d2c}
+:root:is([data-chat-wallpaper="cyber"],[data-chat-wallpaper="neon-street"],[data-chat-wallpaper="aurora"],[data-chat-wallpaper="orbit"]) .messages:is([data-wallpaper="cyber"],[data-wallpaper="neon-street"],[data-wallpaper="aurora"],[data-wallpaper="orbit"]) .bubble{background:#1b324cbd;border-color:#a6cad569;box-shadow:inset 0 0 12px #a5e5ff0b,0 2px 8px #0003}
+:root:is([data-chat-wallpaper="cyber"],[data-chat-wallpaper="neon-street"],[data-chat-wallpaper="aurora"],[data-chat-wallpaper="orbit"]) .messages:is([data-wallpaper="cyber"],[data-wallpaper="neon-street"],[data-wallpaper="aurora"],[data-wallpaper="orbit"]) .bubble.sender-male{background:#174560b8;border-color:#77caff;box-shadow:inset 0 0 12px #77caff20,0 0 8px #69caff21}
+:root:is([data-chat-wallpaper="cyber"],[data-chat-wallpaper="neon-street"],[data-chat-wallpaper="aurora"],[data-chat-wallpaper="orbit"]) .messages:is([data-wallpaper="cyber"],[data-wallpaper="neon-street"],[data-wallpaper="aurora"],[data-wallpaper="orbit"]) .bubble.sender-female{background:#3e294cc9;border-color:#ffa0d6;box-shadow:inset 0 0 12px #ffa0d620,0 0 8px #ffa0d621}
+:root:is([data-chat-wallpaper="cyber"],[data-chat-wallpaper="neon-street"],[data-chat-wallpaper="aurora"],[data-chat-wallpaper="orbit"]) .messages:is([data-wallpaper="cyber"],[data-wallpaper="neon-street"],[data-wallpaper="aurora"],[data-wallpaper="orbit"]) .reply-quote{background:#081a2b91}
+:root:is([data-chat-wallpaper="cyber"],[data-chat-wallpaper="neon-street"],[data-chat-wallpaper="aurora"],[data-chat-wallpaper="orbit"]) .messages:is([data-wallpaper="cyber"],[data-wallpaper="neon-street"],[data-wallpaper="aurora"],[data-wallpaper="orbit"]) .bubble .time{color:#c6d9e7}
+:root:is([data-chat-wallpaper="cyber"],[data-chat-wallpaper="neon-street"],[data-chat-wallpaper="aurora"],[data-chat-wallpaper="orbit"]) .messages:is([data-wallpaper="cyber"],[data-wallpaper="neon-street"],[data-wallpaper="aurora"],[data-wallpaper="orbit"]) .bubble.read .time{color:#94e7ff}
+:root:is([data-chat-wallpaper="cyber"],[data-chat-wallpaper="neon-street"],[data-chat-wallpaper="aurora"],[data-chat-wallpaper="orbit"]) .messages:is([data-wallpaper="cyber"],[data-wallpaper="neon-street"],[data-wallpaper="aurora"],[data-wallpaper="orbit"]) .bubble.failed .time{color:#ff9da7}
+.wallpaper-preview:is([data-wallpaper="cyber"],[data-wallpaper="neon-street"],[data-wallpaper="aurora"],[data-wallpaper="orbit"]) .wallpaper-demo.female{background:#3e294cc9;box-shadow:0 0 7px #ffa0d630}
+.wallpaper-preview:is([data-wallpaper="cyber"],[data-wallpaper="neon-street"],[data-wallpaper="aurora"],[data-wallpaper="orbit"]) .wallpaper-demo.male{background:#174560b8;box-shadow:0 0 7px #77caff30}
 @supports selector(body:has(#workspace)){
-  :root[data-chat-wallpaper="cyber"] body:has(#workspace:not([hidden])){background:linear-gradient(#07152338,#07152359),url("/cyber-city-2077.webp") center 68%/cover no-repeat,#0c192a}
-  :root[data-chat-wallpaper="cyber"] body:has(#workspace:not([hidden])) .top{background:#102336d9;border-color:#84bde44d}
-  :root[data-chat-wallpaper="cyber"] .workspace:not([hidden]) .conversation,:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"]{background:transparent}
+  :root:is([data-chat-wallpaper="cyber"],[data-chat-wallpaper="neon-street"],[data-chat-wallpaper="aurora"],[data-chat-wallpaper="orbit"]) body:has(#workspace:not([hidden])){background:linear-gradient(#07152338,#07152359),var(--scene-wallpaper) center 68%/cover no-repeat,#0c192a}
+  :root:is([data-chat-wallpaper="cyber"],[data-chat-wallpaper="neon-street"],[data-chat-wallpaper="aurora"],[data-chat-wallpaper="orbit"]) body:has(#workspace:not([hidden])) .top{background:#102336d9;border-color:#84bde44d}
+  :root:is([data-chat-wallpaper="cyber"],[data-chat-wallpaper="neon-street"],[data-chat-wallpaper="aurora"],[data-chat-wallpaper="orbit"]) .workspace:not([hidden]) .conversation,:root:is([data-chat-wallpaper="cyber"],[data-chat-wallpaper="neon-street"],[data-chat-wallpaper="aurora"],[data-chat-wallpaper="orbit"]) .messages:is([data-wallpaper="cyber"],[data-wallpaper="neon-street"],[data-wallpaper="aurora"],[data-wallpaper="orbit"]){background:transparent}
 }
 @supports ((backdrop-filter:blur(5px)) or (-webkit-backdrop-filter:blur(5px))){
-  :root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .bubble,.wallpaper-preview[data-wallpaper="cyber"] .wallpaper-demo{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
-  :root[data-chat-wallpaper="cyber"] .workspace:not([hidden]) :is(.chat-head,.composer,.mobile-nav){-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
+  :root:is([data-chat-wallpaper="cyber"],[data-chat-wallpaper="neon-street"],[data-chat-wallpaper="aurora"],[data-chat-wallpaper="orbit"]) .messages:is([data-wallpaper="cyber"],[data-wallpaper="neon-street"],[data-wallpaper="aurora"],[data-wallpaper="orbit"]) .bubble,.wallpaper-preview:is([data-wallpaper="cyber"],[data-wallpaper="neon-street"],[data-wallpaper="aurora"],[data-wallpaper="orbit"]) .wallpaper-demo{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+  :root:is([data-chat-wallpaper="cyber"],[data-chat-wallpaper="neon-street"],[data-chat-wallpaper="aurora"],[data-chat-wallpaper="orbit"]) .workspace:not([hidden]) :is(.chat-head,.composer,.mobile-nav){-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
 }
 
 
@@ -149,3 +149,26 @@
 .wallpaper-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;align-items:stretch}
 .wallpaper-grid .wallpaper-choice{grid-column:auto;grid-template-rows:auto 1fr;align-items:start;gap:6px;padding:5px 5px 8px;line-height:1.25;overflow-wrap:anywhere}
 .wallpaper-grid .wallpaper-swatch{height:auto;aspect-ratio:9/16;width:100%;border-radius:8px}
+
+/* Static images and separate lightweight selection thumbnails. */
+:root[data-chat-wallpaper="cyber"]{--scene-wallpaper:url("/cyber-city-2077.webp")}
+:root[data-chat-wallpaper="neon-street"]{--scene-wallpaper:url("/neon-street.webp")}
+:root[data-chat-wallpaper="aurora"]{--scene-wallpaper:url("/aurora.webp")}
+:root[data-chat-wallpaper="orbit"]{--scene-wallpaper:url("/orbit.webp")}
+.wallpaper-swatch[data-wallpaper-thumb="cyber"]{background:#14273d url("/cyber-city-2077-thumb.webp") center/cover no-repeat}
+.wallpaper-swatch[data-wallpaper-thumb="neon-street"]{background:#14273d url("/neon-street-thumb.webp") center/cover no-repeat}
+.wallpaper-swatch[data-wallpaper-thumb="aurora"]{background:#14273d url("/aurora-thumb.webp") center/cover no-repeat}
+.wallpaper-swatch[data-wallpaper-thumb="orbit"]{background:#14273d url("/orbit-thumb.webp") center/cover no-repeat}
+
+/* Fullscreen wallpaper settings; only the choices scroll. */
+#wallpaperDialog[open]{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;width:100%;max-width:none;height:100dvh;max-height:none;min-height:0;margin:0;border:0;border-radius:0;padding:0;overflow:hidden;background:var(--panel);box-shadow:none}
+#wallpaperDialog .wallpaper-fixed{width:100%;max-width:740px;flex:none;padding:calc(12px + env(safe-area-inset-top)) 16px 10px}
+#wallpaperDialog .wallpaper-fixed .dialog-head{margin-bottom:10px}
+#wallpaperDialog .wallpaper-fixed .wallpaper-preview{min-height:clamp(100px,19dvh,152px);width:100%;justify-content:center}
+#wallpaperDialog .wallpaper-scroll{width:100%;max-width:740px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 16px 16px;-webkit-overflow-scrolling:touch}
+#wallpaperDialog .wallpaper-grid{margin:4px 0 16px;gap:8px}
+#wallpaperDialog .wallpaper-footer{width:100%;max-width:740px;flex:none;display:flex;align-items:center;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel)}
+#wallpaperDialog .wallpaper-footer .primary{width:auto;min-width:90px;margin:0;flex:none}
+#wallpaperDialog #wallpaperHint{flex:1;min-width:0;margin:0;text-align:left;overflow-wrap:anywhere}
+@media(min-width:650px){#wallpaperDialog .wallpaper-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-height:500px){#wallpaperDialog .wallpaper-fixed{padding-top:6px;padding-bottom:6px}#wallpaperDialog .wallpaper-fixed .wallpaper-preview{min-height:72px;padding:5px;gap:4px}#wallpaperDialog .wallpaper-footer{padding-top:5px;padding-bottom:5px}}
