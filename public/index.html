@@ -667,6 +667,111 @@
       #communityLanding .cl-trail { display:none; }
       #communityLanding .cl-mode { transition:none; }
     }
+    /* Cyber City edition: one cached WebP, with independent lightweight CSS motion. */
+    #communityLanding {
+      --cyber-art:url("/galaxy-cyber-city.webp");
+      background:radial-gradient(ellipse at 40% 40%,#142e49,#050d1c 75%);
+      padding:18px 22px max(18px,env(safe-area-inset-bottom));
+      place-items:end center;
+      grid-template-columns:1fr;
+    }
+    #communityLanding::before {
+      inset:0; opacity:1; transform:none; animation:none;
+      background-image:linear-gradient(180deg,transparent 0%,#030f1b18 26%,#040e1d35 43%,#050d1eaf 59%,#060c1c81 100%),var(--cyber-art);
+      background-size:cover; background-position:center top;
+      background-repeat:no-repeat; 
+    }
+    #communityLanding .cl-card { position:relative; width:min(100%,420px); padding:0; margin-top:clamp(155px,35dvh,350px); margin-bottom:clamp(4px,2.4dvh,25px); }
+    #communityLanding .cl-planet { width:68px; height:58px; margin:0 auto 10px; }
+    #communityLanding .cl-planet::before { width:43px; height:43px; background:radial-gradient(circle at 27% 22%,#79d9ff 0%,#204c8b 29%,#0b2548 56%,#06142d 79%); border:2px solid #95f1ff; box-shadow:0 0 15px #56d8ffbb,inset 0 0 10px #45deff57; }
+    #communityLanding .cl-planet::after { width:67px; height:25px; border:2px solid #b1f3ff; border-top-color:#a1edff8c; box-shadow:0 0 10px #61d9ff8c; }
+    #communityLanding .cl-planet i { width:3px; height:3px; top:5px; right:6px; }
+    #communityLanding .cl-welcome { font-size:14px; color:#e7f5ff; margin-bottom:5px; text-shadow:0 2px 6px #000; }
+    #communityLanding h1 {
+      font-family:"Trebuchet MS",system-ui,sans-serif; font-size:clamp(27px,8.2vw,40px); font-weight:800;
+      line-height:1.06; letter-spacing:-.02em; margin:0 0 12px; color:#c8f3ff;
+      text-shadow:0 0 7px #40caff,0 0 23px #39c7ff77,0 2px 5px #050c21;
+    }
+    #communityLanding h1 strong { font-size:1.14em; color:#d5faff; background:none; -webkit-text-fill-color:currentColor; filter:none; letter-spacing:.03em; }
+    #communityLanding .cl-slogan { margin:0 0 15px; color:#f0f7ff; font-size:15px; text-shadow:0 2px 7px #000; }
+    #communityLanding .cl-online { background:#06251eda; border-color:#4bea9a9c; color:#a0f4be; font-size:12px; padding:6px 12px; box-shadow:0 0 14px #2ce49620; }
+    #communityLanding .cl-modes { grid-template-columns:1fr; gap:12px; margin-top:19px; }
+    #communityLanding .cl-mode {
+      --cl-accent:#abf2ff; display:grid; grid-template-columns:36px 1fr 18px; gap:12px;
+      min-height:57px; padding:12px 19px; position:relative; isolation:isolate; text-align:center;
+      clip-path:polygon(4% 0,96% 0,100% 20%,100% 80%,96% 100%,4% 100%,0 80%,0 20%);
+      border:0; border-radius:0; background:linear-gradient(110deg,#83f7ff,#2894dc 30%,#bbf9ff 62%,#39d8ff);
+      box-shadow:none; filter:drop-shadow(0 0 8px #2fdfff80); color:#f0faff;
+    }
+    #communityLanding .cl-mode::before {
+      content:""; position:absolute; inset:2px; z-index:-1;
+      clip-path:polygon(3.8% 0,96.2% 0,100% 19%,100% 81%,96.2% 100%,3.8% 100%,0 81%,0 19%);
+      background:linear-gradient(180deg,#1c5073f6 0%,#0b2643f9 52%,#143955f7 100%);
+      box-shadow:inset 0 0 15px #43cbff72;
+    }
+    #communityLanding .cl-mode:hover,#communityLanding .cl-mode:focus-visible { background:#d0f9ff; filter:drop-shadow(0 0 13px #72eeff); outline:none; }
+    #communityLanding .cl-mode:focus-visible::before { background:#275776; }
+    #communityLanding .cl-mode:active { transform:scale(.985); }
+    #communityLanding .cl-icon,#communityLanding .cl-text .cl-icon { background:none; border:0; border-radius:0; width:36px; height:32px; color:#d6f6ff; }
+    #communityLanding .cl-icon svg { width:30px; height:30px; }
+    #communityLanding .cl-mode strong { margin:0; font-size:20px; font-weight:700; letter-spacing:.01em; text-shadow:0 0 8px #74bfff65; }
+    #communityLanding .cl-mode small { display:none; }
+    #communityLanding .cl-arrow { color:#b9f1ff; font-size:21px; }
+    #communityLanding .cl-account { color:#e2f0ff; margin-top:15px; padding:9px 12px; font-size:12px; text-shadow:0 1px 5px #000; text-decoration:underline; text-underline-offset:4px; background:transparent; }
+    #communityLanding .cl-space { z-index:-1; }
+    #communityLanding .cl-nebula {
+      inset:-15% -3%; background-image:repeating-linear-gradient(100deg,transparent 0 39px,#c3eaff12 40px,transparent 41px 74px);
+      background-size:105px 180px; opacity:.72; transform:none;
+      animation:cl-cyber-rain .95s linear infinite;
+      mask-image:linear-gradient(180deg,#000 0%,#000b 45%,#0004 80%,transparent);
+    }
+    #communityLanding .cl-starfield {
+      inset:0; background:radial-gradient(ellipse at 50% 23%,#6fe8ff20,transparent 10%),radial-gradient(ellipse at 75% 23%,#e37dfa17,transparent 18%);
+      opacity:.5; animation:cl-cyber-pulse 4s ease-in-out infinite alternate;
+    }
+    #communityLanding .cl-trail { width:95px; height:3px; top:8%; left:6%; background:linear-gradient(90deg,transparent,#8ff3ff9c 72%,#d1f6ff); transform:rotate(-8deg); animation:cl-cyber-flight 10s linear infinite; }
+    #communityLanding .cl-trail::after { content:""; position:absolute; right:0; top:-3px; width:23px; height:8px; background:linear-gradient(180deg,#e5faff,#78dfff 36%,#294d70 43%,#091d36 75%); clip-path:polygon(0 58%,30% 20%,76% 10%,100% 43%,83% 75%,9% 100%); }
+    #communityLanding .cl-trail:last-child { top:15%; left:48%; width:65px; animation-delay:-5s; }
+    @keyframes cl-cyber-rain { from { background-position:0 0; } to { background-position:-105px 180px; } }
+    @keyframes cl-cyber-pulse { from { opacity:.3; } to { opacity:.92; } }
+    @keyframes cl-cyber-flight {
+      0% { transform:translate3d(-160px,14px,0) rotate(-8deg); opacity:0; }
+      10% { opacity:.88; }
+      40% { transform:translate3d(65vw,-22px,0) rotate(-8deg); opacity:0; }
+      100% { transform:translate3d(65vw,-22px,0) rotate(-8deg); opacity:0; }
+    }
+    @media(min-width:761px) {
+      #communityLanding { grid-template-columns:minmax(350px,44%) 1fr; place-items:center; padding:36px; }
+      #communityLanding::before { inset:0 0 0 38%; background-image:linear-gradient(180deg,transparent 15%,#07142733 72%,#060d1d99),var(--cyber-art); mask-image:linear-gradient(90deg,transparent,#000 22%); }
+      #communityLanding .cl-card { grid-column:1; margin:0; width:min(100%,480px); }
+      #communityLanding .cl-planet { width:100px; height:88px; margin-bottom:17px; }
+      #communityLanding .cl-planet::before { width:65px; height:65px; }
+      #communityLanding .cl-planet::after { width:98px; height:34px; }
+      #communityLanding h1 { font-size:clamp(36px,4.6vw,67px); }
+      #communityLanding .cl-slogan { font-size:17px; margin-bottom:22px; }
+      #communityLanding .cl-modes { gap:16px; margin-top:26px; }
+      #communityLanding .cl-mode { min-height:70px; padding:16px 21px; }
+      #communityLanding .cl-mode strong { font-size:22px; }
+      #communityLanding .cl-account { font-size:13px; margin-top:24px; }
+      #communityLanding .cl-starfield { background:radial-gradient(ellipse at 69% 25%,#6fe8ff29,transparent 12%),radial-gradient(ellipse at 91% 29%,#e37dfa19,transparent 18%); }
+      #communityLanding .cl-trail { left:49%; }
+      #communityLanding .cl-trail:last-child { left:65%; }
+    }
+    @media(max-width:350px) { #communityLanding { padding-inline:15px; } #communityLanding .cl-mode { min-height:51px; padding:9px 14px; } #communityLanding .cl-mode strong { font-size:18px; } }
+    @media(max-width:760px) and (max-height:650px) {
+      #communityLanding .cl-card { margin-top:clamp(136px,31dvh,205px); margin-bottom:0; }
+      #communityLanding .cl-planet { transform:scale(.88); height:49px; margin-bottom:4px; }
+      #communityLanding .cl-welcome { font-size:12px; }
+      #communityLanding h1 { margin-bottom:8px; }
+      #communityLanding .cl-slogan { margin-bottom:10px; font-size:13px; }
+      #communityLanding .cl-modes { margin-top:13px; gap:9px; }
+      #communityLanding .cl-account { margin-top:9px; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      #communityLanding .cl-nebula,#communityLanding .cl-starfield,#communityLanding .cl-planet { animation:none; }
+      #communityLanding .cl-trail { display:none; }
+    }
+
   </style>
 </head>
 <body>
