@@ -490,34 +490,36 @@
     html.community-landing:not(.mini-native-app) #communityLanding { display:grid; }
     #communityLanding {
       position:fixed; inset:0; z-index:9999; overflow:auto; place-items:center;
-      padding:24px 14px; box-sizing:border-box; background:radial-gradient(ellipse at 50% 20%,#193b54 0%,transparent 60%),#0a1420;
+      padding:clamp(24px,6vw,48px) 20px; box-sizing:border-box; background:radial-gradient(ellipse at 50% 24%,rgba(38,99,131,.30),transparent 58%),radial-gradient(ellipse at 85% 85%,rgba(23,85,104,.14),transparent 45%),#0a1420;
       color:#edf7ff; font:15px/1.5 system-ui,sans-serif;
     }
-    #communityLanding .cl-card { box-sizing:border-box; width:min(100%,520px); padding:28px; border-radius:25px; border:1px solid #34556d; background:linear-gradient(145deg,#142c40,#101d2c 65%); box-shadow:0 16px 70px #0005; text-align:center; }
-    #communityLanding .cl-brand { font-size:14px; font-weight:750; color:#bcd3e6; margin-bottom:18px; }
-    #communityLanding .cl-online { display:inline-flex; align-items:center; gap:6px; border:1px solid #366b64; background:#193a37; color:#8ce5b5; border-radius:30px; padding:6px 12px; font-size:12px; }
+    #communityLanding .cl-card { box-sizing:border-box; width:min(100%,500px); padding:8px 0; border:0; background:transparent; box-shadow:none; text-align:center; }
+    #communityLanding .cl-online { display:inline-flex; align-items:center; gap:6px; border:0; background:rgba(38,101,77,.26); color:#a0e9c2; border-radius:30px; padding:7px 13px; font-size:12px; }
     #communityLanding .cl-online::before { content:""; width:7px; height:7px; border-radius:50%; background:#67e7ab; box-shadow:0 0 8px #67e7ab80; }
-    #communityLanding h1 { font-size:clamp(28px,5vw,39px); line-height:1.13; font-weight:800; letter-spacing:-1.3px; margin:17px 0 8px; color:#edf7ff; }
+    #communityLanding h1 { font-size:clamp(27px,6.3vw,39px); line-height:1.13; font-weight:800; letter-spacing:-1.05px; margin:22px 0 10px; color:#edf7ff; }
     #communityLanding h1 strong { display:block; color:#9be9ff; text-shadow:0 0 25px #67caff55; }
-    #communityLanding p { color:#b9d1e4; margin:0 0 24px; font-size:14px; }
-    #communityLanding .cl-mode { display:flex; text-decoration:none; align-items:center; gap:14px; width:100%; padding:16px; box-sizing:border-box; margin-top:12px; border:1px solid #3c667f; background:linear-gradient(120deg,#1d3c51,#132737); border-radius:17px; color:#e7f7ff; text-align:left; }
-    #communityLanding .cl-mode:hover { border-color:#9be8ff; background:#23485d; }
-    #communityLanding .cl-icon { display:grid; flex:none; place-items:center; width:50px; height:50px; border-radius:15px; border:1px solid #5486a0; background:#244e65; color:#a6eaff; }
-    #communityLanding .cl-text .cl-icon { background:#1b4548; border-color:#487b7d; color:#88e8d8; }
+    #communityLanding p { color:#b9d1e4; margin:0 0 34px; font-size:15px; }
+    #communityLanding .cl-mode { display:flex; text-decoration:none; align-items:center; gap:14px; width:100%; padding:18px; min-height:91px; box-sizing:border-box; margin-top:12px; border:1px solid transparent; background:linear-gradient(125deg,#18394c,#142737); border-radius:22px; box-shadow:0 9px 25px #0002; transition:background .18s,border-color .18s,transform .18s; color:#e7f7ff; text-align:left; }
+    #communityLanding .cl-mode:hover { border-color:#75cde760; background:#204055; }
+    #communityLanding .cl-mode:focus-visible,#communityLanding .cl-account:focus-visible { outline:2px solid #9be9ff; outline-offset:4px; }
+    #communityLanding .cl-mode:active { transform:scale(.99); }
+    #communityLanding .cl-icon { display:grid; flex:none; place-items:center; width:52px; height:52px; border-radius:16px; border:0; background:#244f66; color:#a6eaff; }
+    #communityLanding .cl-text .cl-icon { background:#1c4547; color:#91e7d8; }
     #communityLanding .cl-icon svg { width:26px; height:26px; }
     #communityLanding .cl-mode strong { display:block; font-size:18px; }
     #communityLanding .cl-mode small { display:block; color:#abc2d2; font-size:12px; line-height:1.5; }
     #communityLanding .cl-arrow { color:#95cee5; font-size:24px; margin-left:auto; }
-    #communityLanding .cl-account { display:inline-block; font-size:12px; color:#a7d8ed; margin-top:20px; }
+    #communityLanding .cl-account { display:inline-block; font-size:12px; color:#a7d8ed; margin-top:25px; padding:8px; text-decoration:none; }
+    #communityLanding .cl-account:hover { text-decoration:underline; }
     .community-switch-link { display:block; color:#91e7ff; font-size:13px; font-weight:650; text-align:center; text-decoration:none; }
     body.chatting .community-switch-link { display:none !important; }
-    @media(max-width:550px) { #communityLanding .cl-card { padding:21px 17px; } #communityLanding .cl-mode { padding:13px; gap:11px; } #communityLanding .cl-icon { width:44px; height:44px; } }
+    @media(max-width:550px) { #communityLanding .cl-card { padding:0; } #communityLanding .cl-mode { padding:15px; gap:12px; min-height:84px; } #communityLanding .cl-icon { width:48px; height:48px; } }
+    @media(max-width:350px) { #communityLanding { padding-inline:15px; } #communityLanding .cl-mode { padding:12px; gap:10px; } #communityLanding .cl-icon { width:42px; height:42px; } }
   </style>
 </head>
 <body>
   <section id="communityLanding" aria-labelledby="clHeading">
     <div class="cl-card">
-      <div class="cl-brand">Mini Chatroulette</div>
       <span class="cl-online"><span id="clCount">Textchat online: –</span></span>
       <h1 id="clHeading">Willkommen bei der neuen<strong>Mini Chatroulette</strong></h1>
       <p>Viel Spaß beim Chatten!</p>
