@@ -1657,8 +1657,31 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // --- Buttons ---
+let videoAgePending=null;
+function requireVideoAge(){
+    if(window.MiniAgeConsent.has())return Promise.resolve(true);
+    if(videoAgePending)return Promise.resolve(false);
+    const dialog=document.getElementById("videoAgeDialog");
+    const checkbox=document.getElementById("videoAgeConfirm");
+    const form=document.getElementById("videoAgeForm");
+    checkbox.checked=false;
+    videoAgePending=new Promise(resolve=>{
+        form.onsubmit=e=>{
+            e.preventDefault();
+            if(!checkbox.checked)return;
+            window.MiniAgeConsent.confirm();
+            dialog.close("confirmed");
+        };
+        document.getElementById("videoAgeCancel").onclick=()=>dialog.close("cancel");
+        dialog.addEventListener("close",()=>{const ok=dialog.returnValue==="confirmed"&&window.MiniAgeConsent.has();videoAgePending=null;resolve(ok);},{once:true});
+        dialog.returnValue="";
+        dialog.showModal();
+    });
+    return videoAgePending;
+}
 startBtn.onclick = async () => {
     if (cameraStartPending || signalingBanned) return;
+    if (!await requireVideoAge() || cameraStartPending || signalingBanned) return;
     if (quotaExhausted()) switchToRandomSearch();
     manualStopRequested = false;
     manualNextRequested = false;
@@ -1717,6 +1740,7 @@ startBtn.onclick = async () => {
 };
 
 nextBtn.onclick = async () => {
+    if (!localStream && !await requireVideoAge()) return;
     if (quotaExhausted()) switchToRandomSearch();
     manualStopRequested = false;
     manualNextRequested = true;
