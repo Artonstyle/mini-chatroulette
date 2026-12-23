@@ -230,7 +230,28 @@ const blockedAddresses = new Map();
 const adminSessions = new Map();
 const geoCache = new Map();
 const locationCache = new Map();
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "miniadmin123";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
+const ADMIN_LOGIN_WINDOW_MS = 5 * 60 * 1000;
+const ADMIN_LOGIN_MAX_FAILURES = 8;
+const ADMIN_LOGIN_GLOBAL_MAX = 80;
+const adminLoginAttempts = new Map();
+let adminGlobalAttempts = { count: 0, resetAt: 0 };
+function adminLoginBucket(req, now) {
+    // Use the nearest forwarded address rather than trusting a client-supplied first entry.
+    const forwarded = req.headers["x-forwarded-for"];
+    const address = normalizeIp(typeof forwarded === "string" && forwarded.trim()
+        ? forwarded.split(",").pop().trim() : req.socket.remoteAddress);
+    for (const [key, bucket] of adminLoginAttempts) {
+        if (bucket.resetAt <= now) adminLoginAttempts.delete(key);
+    }
+    if (adminGlobalAttempts.resetAt <= now) adminGlobalAttempts = { count: 0, resetAt: now + ADMIN_LOGIN_WINDOW_MS };
+    let bucket = adminLoginAttempts.get(address);
+    if (!bucket) {
+        bucket = { count: 0, resetAt: now + ADMIN_LOGIN_WINDOW_MS };
+        if (adminLoginAttempts.size < 512) adminLoginAttempts.set(address, bucket);
+    }
+    return bucket;
+}
 const ADMIN_SESSION_TTL_MS = 1000 * 60 * 60 * 12;
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://zwiasfpcqfvrzaoqpaky.supabase.co";
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "sb_publishable_wmBkxyoqQk8ySg6K2tQ7pw_3tkYS7Pw";
@@ -1007,11 +1028,30 @@ function banClientByAddress(address) {
 }
 
 app.post("/admin/login", (req, res) => {
+    res.set("Cache-Control", "no-store");
+    if (!ADMIN_PASSWORD) {
+        return res.status(503).json({ ok: false, error: "Admin-Login ist nicht eingerichtet." });
+    }
+    const now = Date.now();
+    const bucket = adminLoginBucket(req, now);
+    if (bucket.count >= ADMIN_LOGIN_MAX_FAILURES || adminGlobalAttempts.count >= ADMIN_LOGIN_GLOBAL_MAX) {
+        const resetAt = Math.max(bucket.count >= ADMIN_LOGIN_MAX_FAILURES ? bucket.resetAt : now,
+            adminGlobalAttempts.count >= ADMIN_LOGIN_GLOBAL_MAX ? adminGlobalAttempts.resetAt : now);
+        res.set("Retry-After", String(Math.max(1, Math.ceil((resetAt - now) / 1000))));
+        return res.status(429).json({ ok: false, error: "Zu viele Anmeldeversuche. Bitte warte einige Minuten." });
+    }
     const password = req.body?.password;
-
-    if (password !== ADMIN_PASSWORD) {
+    const valid = typeof password === "string" && password.length <= 1024 &&
+        crypto.timingSafeEqual(
+            crypto.createHash("sha256").update(password).digest(),
+            crypto.createHash("sha256").update(ADMIN_PASSWORD).digest()
+        );
+    if (!valid) {
+        bucket.count++;
+        adminGlobalAttempts.count++;
         return res.status(401).json({ ok: false, error: "Falsches Passwort" });
     }
+    bucket.count = 0;
 
     const token = createAdminToken();
     adminSessions.set(token, Date.now());
