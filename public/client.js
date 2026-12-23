@@ -611,7 +611,9 @@ function syncBackgroundVideo() {
     else backgroundVideo.play().catch(() => {});
 }
 document.addEventListener('visibilitychange', syncBackgroundVideo);
-window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', syncBackgroundVideo);
+const reducedMotionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
+if(reducedMotionQuery.addEventListener)reducedMotionQuery.addEventListener('change',syncBackgroundVideo);
+else reducedMotionQuery.addListener?.(syncBackgroundVideo);
 
 function applyBackground(backgroundName) {
     const safeBackground = availableBackgrounds().includes(backgroundName) ? backgroundName : "bg-1";
@@ -675,13 +677,14 @@ async function ensureLocalVideoPreview() {
     localVideo.autoplay = true;
     localVideo.playsInline = true;
 
-    try {
-        await localVideo.play();
-    } catch (_) {}
-
+    localVideo.setAttribute("playsinline","");
+    localVideo.setAttribute("webkit-playsinline","");
     if (localVideoWrap) {
         localVideoWrap.classList.add("has-live-video", "has-media");
     }
+    // A hidden video can leave play() pending on mobile Safari/Chrome.
+    // Do not block starting the actual chat on playback of the local preview.
+    try { localVideo.play()?.catch(()=>{}); } catch (_) {}
 }
 
 function updatePartnerMeta(partner) {
@@ -1089,17 +1092,37 @@ function applyVideoStateToStream(stream) {
 }
 
 async function getMediaStreamForFacingMode(facingMode) {
+    if(!navigator.mediaDevices?.getUserMedia){
+        throw new DOMException("Kamerazugriff nicht verfügbar","NotSupportedError");
+    }
     try {
         return await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { exact: facingMode } },
+            video: { facingMode: { ideal: facingMode } },
             audio: true
         });
-    } catch {
-        return await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: facingMode },
-            audio: true
-        });
+    } catch (err) {
+        // Only relax unsupported camera constraints, never repeat denied permission requests.
+        if(!["OverconstrainedError","ConstraintNotSatisfiedError","TypeError"].includes(err?.name))throw err;
+        return await navigator.mediaDevices.getUserMedia({video:true,audio:true});
     }
+}
+function cameraErrorText(err){
+    switch(err?.name){
+        case "NotAllowedError": case "PermissionDeniedError": case "SecurityError":
+            return "Kamera oder Mikrofon nicht freigegeben. Erlaube beides in den Browser- und Geräteeinstellungen und tippe erneut auf Start.";
+        case "NotFoundError": case "DevicesNotFoundError":
+            return "Keine Kamera oder kein Mikrofon gefunden. Prüfe, ob beide Geräte verfügbar sind.";
+        case "NotReadableError": case "TrackStartError": case "AbortError":
+            return "Kamera oder Mikrofon konnte nicht gestartet werden. Schließe andere Kamera-Apps und versuche es erneut.";
+        case "NotSupportedError":
+            return "Dieser Browser unterstützt den Kamerazugriff hier nicht. Öffne den Link direkt in Safari oder Chrome.";
+        default:
+            return "Kamera oder Mikrofon konnte nicht gestartet werden. Prüfe die Freigaben und versuche es erneut.";
+    }
+}
+function showCameraNotice(message=""){
+    const notice=document.getElementById("cameraStartNotice");
+    if(notice){notice.textContent=message;notice.hidden=!message;}
 }
 
 async function getVideoStreamForFacingMode(facingMode) {
@@ -1186,6 +1209,9 @@ async function setLocalStream(newStream, stopOld = true) {
     const videoTrack = newStream.getVideoTracks()[0];
 
     localStream = newStream;
+    localVideo.muted = true;
+    localVideo.playsInline = true;
+    localVideo.autoplay = true;
     localVideo.srcObject = newStream;
     await ensureLocalVideoPreview();
     applyMuteToStream(newStream);
@@ -1245,14 +1271,19 @@ async function startCamera(forceRestart = false) {
         return true;
     }
 
+    showCameraNotice();
+    let newStream;
     try {
-        const newStream = await getMediaStreamForFacingMode(currentFacingMode);
+        newStream = await getMediaStreamForFacingMode(currentFacingMode);
         await setLocalStream(newStream, true);
         enableVideoControls();
         return true;
     } catch (err) {
-        addMessage("System", "Fehler beim Zugriff auf Kamera/Mikrofon. Bitte erlauben Sie den Zugriff.", true);
-        setRemoteStatus("Kamera oder Mikrofon nicht verfügbar", "Bitte erlaube den Zugriff und versuche es erneut.", true, false);
+        if(newStream){newStream.getTracks().forEach(track=>track.stop());if(localStream===newStream){localStream=null;clearVideoElement(localVideo);}}
+        const message=cameraErrorText(err);
+        showCameraNotice(message);
+        addMessage("System", message, true);
+        setRemoteStatus("Kamera oder Mikrofon nicht verfügbar", message, true, false);
         return false;
     }
 }
@@ -1657,31 +1688,35 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // --- Buttons ---
-let videoAgePending=null;
-function requireVideoAge(){
-    if(window.MiniAgeConsent.has())return Promise.resolve(true);
-    if(videoAgePending)return Promise.resolve(false);
+// Start capture within the actual Start/Confirm gesture, not a later dialog close event.
+function requireVideoAge(onConfirmed){
+    if(window.MiniAgeConsent.has())return true;
     const dialog=document.getElementById("videoAgeDialog");
     const checkbox=document.getElementById("videoAgeConfirm");
     const form=document.getElementById("videoAgeForm");
+    if(!dialog?.showModal){
+        if(!window.confirm("Ich bin mindestens 18 Jahre alt."))return false;
+        window.MiniAgeConsent.confirm();
+        return true;
+    }
+    if(dialog.open)return false;
     checkbox.checked=false;
-    videoAgePending=new Promise(resolve=>{
-        form.onsubmit=e=>{
-            e.preventDefault();
-            if(!checkbox.checked)return;
-            window.MiniAgeConsent.confirm();
-            dialog.close("confirmed");
-        };
-        document.getElementById("videoAgeCancel").onclick=()=>dialog.close("cancel");
-        dialog.addEventListener("close",()=>{const ok=dialog.returnValue==="confirmed"&&window.MiniAgeConsent.has();videoAgePending=null;resolve(ok);},{once:true});
-        dialog.returnValue="";
-        dialog.showModal();
-    });
-    return videoAgePending;
+    form.onsubmit=e=>{
+        e.preventDefault();
+        if(!checkbox.checked)return;
+        window.MiniAgeConsent.confirm();
+        dialog.close("confirmed");
+        // Preserve the click's user activation on iOS.
+        onConfirmed();
+    };
+    document.getElementById("videoAgeCancel").onclick=()=>dialog.close("cancel");
+    dialog.returnValue="";
+    dialog.showModal();
+    return false;
 }
 startBtn.onclick = async () => {
     if (cameraStartPending || signalingBanned) return;
-    if (!await requireVideoAge() || cameraStartPending || signalingBanned) return;
+    if (!requireVideoAge(()=>startBtn.onclick())) return;
     if (quotaExhausted()) switchToRandomSearch();
     manualStopRequested = false;
     manualNextRequested = false;
@@ -1717,6 +1752,7 @@ startBtn.onclick = async () => {
 
     document.body.classList.add("chatting");
     document.body.classList.remove("filter-open");
+    void ensureLocalVideoPreview();
     setRemoteButtonsVisible(false, false);
     setMatchMeta("");
 
@@ -1740,7 +1776,7 @@ startBtn.onclick = async () => {
 };
 
 nextBtn.onclick = async () => {
-    if (!localStream && !await requireVideoAge()) return;
+    if (!localStream && !requireVideoAge(()=>nextBtn.onclick())) return;
     if (quotaExhausted()) switchToRandomSearch();
     manualStopRequested = false;
     manualNextRequested = true;
@@ -2173,6 +2209,9 @@ if (localVideo) {
 }
 
 
-window.matchMedia('(max-width: 800px)').addEventListener('change', event => {
+const mobileBackgroundQuery=window.matchMedia('(max-width: 800px)');
+const onMobileBackgroundChange=event=>{
     if (event.matches && BACKGROUNDS.slice(5).some(name => document.body.classList.contains(name))) applyBackground('bg-1');
-});
+};
+if(mobileBackgroundQuery.addEventListener)mobileBackgroundQuery.addEventListener('change',onMobileBackgroundChange);
+else mobileBackgroundQuery.addListener?.(onMobileBackgroundChange);
