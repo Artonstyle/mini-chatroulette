@@ -232,3 +232,20 @@
 
 /* On phones the bottom navigation already contains Profile. */
 @media(max-width:730px){.inbox .self{display:none}}
+
+/* Keep the chat list high up; optional search and favorites live in a small right menu. */
+.inbox .side-head{position:relative;z-index:2;padding:10px 13px 6px}
+.inbox-menu{position:relative;flex:none}
+.inbox-menu>summary{list-style:none;position:relative;cursor:pointer;width:35px;height:35px;border-radius:10px;background:transparent;border:0;color:var(--ice);font-size:25px;line-height:1}
+.inbox-menu>summary::-webkit-details-marker{display:none}
+.inbox-menu>summary:hover,.inbox-menu[open]>summary{background:#ffffff0b}
+.inbox-menu>summary:focus-visible{outline:2px solid var(--ice);outline-offset:1px}
+.inbox-menu>summary.filtered::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--ice)}
+.inbox-menu-panel{position:absolute;top:calc(100% + 5px);right:0;width:min(224px,calc(100vw - 28px));padding:8px;border:1px solid var(--line);border-radius:13px;background:var(--panel);box-shadow:0 10px 24px #0005}
+.inbox .inbox-menu-panel .inbox-search{margin:0 0 6px}
+.inbox .inbox-menu-panel .tabs{padding:0}
+.inbox .inbox-menu-panel .inbox-reset{display:block;width:100%;margin:5px 0 0;padding:7px;border:0;border-radius:8px;background:transparent;color:var(--ice);font-size:12px;min-height:34px;text-align:left}
+.inbox .inbox-menu-panel .inbox-reset:hover{background:#ffffff0b}
+.inbox #threads{padding-top:0}
+@media(min-width:731px) and (max-width:980px){.inbox-menu-panel{width:190px}}
+@media(max-width:730px){.inbox .side-head{padding:9px 14px 5px}}

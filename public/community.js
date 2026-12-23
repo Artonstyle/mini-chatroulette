@@ -224,7 +224,7 @@ function deleteThread(id){if(db&&self){try{db.transaction("threads","readwrite")
 function getThread(u){let t=threads.get(u.id);if(!t){t={user:u,messages:[],unread:0};threads.set(u.id,t)}else t.user=u;return t}
 function send(d){if(ws?.readyState!==WebSocket.OPEN)return false;try{ws.send(JSON.stringify(d));return true}catch{return false}}
 function setConnection(s,online=false){$("connection").textContent=s;$("connection").classList.toggle("online",online)}
-function mobile(screen){$("workspace").dataset.mobile=screen;schedulePhotos();document.querySelectorAll("[data-screen]").forEach(b=>b.classList.toggle("active",b.dataset.screen===screen))}
+function mobile(screen){$("inboxMenu").open=false;$("workspace").dataset.mobile=screen;schedulePhotos();document.querySelectorAll("[data-screen]").forEach(b=>b.classList.toggle("active",b.dataset.screen===screen))}
 function activeConversation(id){return selected===id&&!document.hidden&&(!matchMedia("(max-width:730px)").matches||$("workspace").dataset.mobile==="chat")}
 function readThread(t){if(!activeConversation(t.user.id))return;t.unread=0;for(const m of t.messages.filter(m=>!m.mine&&!m.read).slice(-30))if(send({type:"read",to:t.user.id,id:m.id}))m.read=true;persist(t)}
 function inboxStamp(at,now=new Date()){
@@ -264,6 +264,7 @@ function renderLists(){
 }
 function renderInbox(){
     const query=$("inboxSearch").value.trim().toLocaleLowerCase("de");
+    const filtered=!!query||inboxFilter!=="all";$("inboxMenuToggle").classList.toggle("filtered",filtered);$("inboxMenuToggle").setAttribute("aria-label",filtered?"Chatübersicht filtern – Filter aktiv":"Chatübersicht filtern");$("inboxResetFilter").hidden=!filtered;
     const all=[...threads.values()].filter(t=>{
         if(prefs.blocks.includes(t.user.id)||(inboxFilter==="favorites"&&!prefs.favorites.includes(t.user.id)))return false;
         const u=users.get(t.user.id)||t.user;
@@ -383,9 +384,17 @@ $("joinForm").onsubmit=async e=>{e.preventDefault();unlockSound();if(!ageCheckbo
 $("messageForm").onsubmit=e=>{e.preventDefault();const text=$("messageInput").value.trim(),t=threads.get(selected);if(!text||!t)return;if(!canSend(selected)){notify("Nutzer ist offline. Dein Entwurf bleibt erhalten.");return;}const id=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");const replyTo=replyDrafts.get(selected),original=replySource(t,replyTo),reference=original&&!original.deleted?{replyTo}:{};const m={id,text,at:Date.now(),mine:true,state:"pending",senderName:self?.name||prefs.name||"Ich",senderGender:self?.gender||prefs.gender,...reference};t.messages.push(m);if(!send({type:"message",to:selected,text,id,...reference})){m.state="failed";notify("Keine Verbindung.");}else {replyDrafts.delete(selected);$("messageInput").value="";saveDraft()}persist(t);renderMessages();renderLists()};
 $("messageInput").oninput=()=>{saveDraft();if(Date.now()-lastTyping>1200&&canSend(selected)){lastTyping=Date.now();send({type:"typing",to:selected})}};
 document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderLists()});
-document.querySelectorAll("[data-inbox]").forEach(b=>b.onclick=()=>{inboxFilter=b.dataset.inbox;document.querySelectorAll("[data-inbox]").forEach(x=>x.classList.toggle("active",x===b));renderInbox()});
+function setInboxFilter(value){
+    inboxFilter=value;
+    document.querySelectorAll("[data-inbox]").forEach(b=>{const active=b.dataset.inbox===value;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active))});
+    renderInbox();
+}
+document.querySelectorAll("[data-inbox]").forEach(b=>b.onclick=()=>{setInboxFilter(b.dataset.inbox);$("inboxMenu").open=false});
+$("inboxResetFilter").onclick=()=>{$("inboxSearch").value="";setInboxFilter("all");$("inboxMenu").open=false};
+document.addEventListener("pointerdown",e=>{const menu=$("inboxMenu");if(menu.open&&!menu.contains(e.target))menu.open=false});
+$("inboxMenu").addEventListener("keydown",e=>{if(e.key==="Escape"&&$("inboxMenu").open){e.preventDefault();$("inboxMenu").open=false;$("inboxMenuToggle").focus()}});
 document.querySelectorAll("[data-screen]").forEach(b=>b.onclick=()=>mobile(b.dataset.screen));
-$("inboxSearch").oninput=renderInbox;$("peopleSearch").oninput=renderLists;$("showPeople").onclick=$("inboxPeople").onclick=()=>mobile("people");$("chatBack").onclick=()=>mobile("inbox");
+$("inboxSearch").oninput=renderInbox;$("peopleSearch").oninput=renderLists;$("showPeople").onclick=()=>mobile("people");$("chatBack").onclick=()=>mobile("inbox");
 let contactId=null;
 function showContact(u,details=false){avatar($("contactAvatar"),u);$("contactName").textContent=title(u);$("contactName").className=color(u);const available=users.has(u.id)&&!prefs.blocks.includes(u.id)&&ws?.readyState===WebSocket.OPEN;$("contactInfo").textContent=[available?statusText[u.status]||"Online":"Offline",u.age?u.age+" Jahre (Eigenangabe)":"",u.city].filter(Boolean).join(" · ");$("contactInterestsBox").hidden=!details||!u.interests;$("contactInterests").textContent=details?u.interests||"":"";$("contactBioBox").hidden=!details||!u.bio;$("contactBio").textContent=details?u.bio||"":"";$("contactNotice").textContent=!available?"Nutzer ist gerade nicht erreichbar.":!details?"Profil wird geladen …":!u.age&&!u.interests&&!u.bio?"Keine weiteren Profilangaben.":"";$("contactHeart").disabled=$("contactWink").disabled=!available}
 function openContact(){const u=users.get(selected)||threads.get(selected)?.user;if(!u||prefs.blocks.includes(u.id))return;contactId=u.id;showContact(u);$("contactDialog").showModal();schedulePhotos();if(users.has(u.id)&&!send({type:"profile-get",to:u.id}))$("contactNotice").textContent="Keine Verbindung."}
