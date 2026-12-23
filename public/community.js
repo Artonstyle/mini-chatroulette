@@ -201,15 +201,32 @@ function renderReplyDraft(){
     $("replyDraftName").textContent=q.name;$("replyDraftText").textContent=q.text;
     $("replyDraft").dataset.gender=q.gender;$("replyDraft").hidden=false;
 }
-function renderMessages(){const t=threads.get(selected);if(!t)return;renderReplyDraft();const container=$("messages");const items=[node("div","event","Privater Chat · Verlauf auf diesem Gerät")];for(const m of t.messages.slice(-500)){const sender=m.mine?self||{name:prefs.name,gender:prefs.gender}:t.user;
+function renderMessages(){
+    const t=threads.get(selected);if(!t)return;
+    renderReplyDraft();const container=$("messages"),items=[node("div","event","Privater Chat · Verlauf auf diesem Gerät")];
+    let previous=null;
+    for(const m of t.messages.slice(-500)){
+        const sender=m.mine?self||{name:prefs.name,gender:prefs.gender}:t.user;
         const senderName=typeof m.senderName==="string"&&m.senderName?m.senderName:sender?.name||(m.mine?"Ich":"Partner");
         const senderGender=["m","f"].includes(m.senderGender)?m.senderGender:sender?.gender;
         const senderClass=senderGender==="m"?" sender-male":senderGender==="f"?" sender-female":"";
-        let b=node("div","bubble"+(m.mine?" mine":"")+senderClass+(m.deleted?" deleted":"")+(m.flirt&&!m.deleted?" flirt":"")+(m.state==="read"?" read":m.state==="failed"?" failed":""));
+        const at=new Date(m.at);
+        const grouped=previous&&previous.mine===m.mine&&previous.name===senderName&&previous.gender===senderGender&&!previous.deleted&&!m.deleted&&at-previous.at>=0&&at-previous.at<=300000&&at.toDateString()===previous.at.toDateString();
+        const b=node("div","bubble"+(m.mine?" mine":"")+senderClass+(m.deleted?" deleted":"")+(m.flirt&&!m.deleted?" flirt":"")+(m.state==="read"?" read":m.state==="failed"?" failed":"")+(grouped?" grouped":""));
         b.dataset.messageId=m.id;
-        b.append(node("div","bubble-name",(senderGender==="m"?"♂ ":senderGender==="f"?"♀ ":"")+senderName));
+        if(!grouped)b.append(node("div","bubble-name",(senderGender==="m"?"♂ ":senderGender==="f"?"♀ ":"")+senderName));
         if(!m.deleted&&validReplyId(m.replyTo)&&m.replyTo!==m.id)b.append(makeReplyQuote(t,m.replyTo));
-        b.append(node("div","message-body",m.deleted?"Diese Nachricht wurde gelöscht.":m.text));b.append(node("div","time",time(m.at)+(m.edited&&!m.deleted?" · bearbeitet":"")+(m.mine?({pending:" · …",sent:" · ✓",read:" · ✓✓",failed:" · Nicht gesendet"}[m.state]||""):"")));addReactionUI(b,m,t.user.id);items.push(b)}if(!t.messages.length)items.push(node("p","event","Schreib eine erste Nachricht."));container.replaceChildren(...items);container.scrollTop=container.scrollHeight}
+        const line=node("div","message-line");
+        const stamp=time(m.at)+(m.edited&&!m.deleted?" · bearbeitet":"")+(m.mine?({pending:" · …",sent:" · ✓",read:" · ✓✓",failed:" · Nicht gesendet"}[m.state]||""):"");
+        const options=node("button","time",stamp);
+        options.type="button";options.title="Nachrichtenoptionen";options.setAttribute("aria-label","Nachrichtenoptionen für "+senderName+", "+stamp);options.onclick=()=>openMessageActions(m.id,t.user.id);
+        line.append(node("span","message-body",m.deleted?"Diese Nachricht wurde gelöscht.":m.text),document.createTextNode(" "),options);
+        b.append(line);addReactionUI(b,m,t.user.id);items.push(b);
+        previous={mine:m.mine,name:senderName,gender:senderGender,at,deleted:m.deleted};
+    }
+    if(!t.messages.length)items.push(node("p","event","Schreib eine erste Nachricht."));
+    container.replaceChildren(...items);container.scrollTop=container.scrollHeight;
+}
 function openChat(u){if(prefs.blocks.includes(u.id))return;saveDraft();const t=getThread(u);selected=u.id;$("messageInput").value=drafts.get(u.id)||"";$("empty").hidden=true;$("chat").hidden=false;$("typing").textContent="";$("emojiPanel").hidden=true;mobile("chat");renderHeader();renderMessages();readThread(t);renderLists()}
 function hideChat(){saveDraft();selected=null;renderReplyDraft();$("messageInput").value="";$("chat").hidden=true;$("empty").hidden=false;mobile("people");renderLists()}
 function refresh(){renderLists();if(selected)renderHeader()}
@@ -415,17 +432,14 @@ function addReactionUI(b,m,peer){
     const row=node("div","reaction-row");
     if(!m.deleted&&m.myReaction&&reactionValues.includes(m.myReaction))row.append(node("span","reaction-chip own",m.myReaction));
     if(!m.deleted&&m.peerReaction&&reactionValues.includes(m.peerReaction))row.append(node("span","reaction-chip",m.peerReaction));
-    if(!m.deleted&&canSend(peer)&&!(m.mine&&["pending","failed"].includes(m.state))){
-        const a=node("button","reaction-trigger","☺");a.type="button";a.title="Auf Nachricht reagieren";a.setAttribute("aria-label","Auf Nachricht reagieren");a.onclick=()=>openReaction(m.id,peer);row.append(a);
-    }
-    const menu=node("button","reaction-trigger message-menu-trigger","⋯");menu.type="button";menu.title="Nachrichtenoptionen";menu.setAttribute("aria-label","Nachrichtenoptionen");menu.onclick=()=>openMessageActions(m.id,peer);row.append(menu);
-    let timer=0,x=0,y=0;const clear=()=>clearTimeout(timer);
-    b.addEventListener("pointerdown",e=>{if(e.button!==0||e.target.closest("button"))return;x=e.clientX;y=e.clientY;timer=setTimeout(()=>openMessageActions(m.id,peer),500)});
+    if(row.childElementCount)b.append(row);
+    let timer=0,x=0,y=0;const clear=()=>{clearTimeout(timer);timer=0};
+    b.addEventListener("pointerdown",e=>{clear();if(e.button!==0||e.target.closest("button"))return;x=e.clientX;y=e.clientY;timer=setTimeout(()=>{clear();openMessageActions(m.id,peer)},500)});
     b.addEventListener("pointermove",e=>{if(Math.abs(e.clientX-x)>8||Math.abs(e.clientY-y)>8)clear()});
     for(const n of ["pointerup","pointercancel","pointerleave"])b.addEventListener(n,clear);
     b.addEventListener("contextmenu",e=>{if(e.target.closest("button"))return;e.preventDefault();clear();openMessageActions(m.id,peer)});
-    b.append(row);
 }
+
 /* Private calls: mutual approval required; only WebRTC signaling goes through Render. */
 let callState=null;
 let privateCallLayout="overlay";
