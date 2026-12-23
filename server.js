@@ -36,6 +36,17 @@ app.use((req, res, next) => {
     }
     next();
 });
+// Keep administrative and backup pages out of search indexes; sensitive admin responses must not be cached.
+app.use((req, res, next) => {
+    const path = req.path.toLowerCase();
+    if (/^\/admin(?:\.html|\/|$)/.test(path)) {
+        res.setHeader("X-Robots-Tag", "noindex, nofollow");
+        res.setHeader("Cache-Control", "no-store");
+    } else if (/^\/index[23]\.html$/.test(path)) {
+        res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    }
+    next();
+});
 app.use(express.static("public"));
 
 function quotaFor(ws) {
