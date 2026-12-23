@@ -789,6 +789,31 @@
     @media(orientation:landscape) and (min-width:761px) and (max-aspect-ratio:3/2) {
       #communityLanding::before { background-size:100% 100%; }
     }
+    /* Center the welcome content below the illustrated city panels. */
+    @media(orientation:portrait) {
+      #communityLanding::before {
+        background-image:linear-gradient(180deg,#06112a0a 0%,transparent 34%,#06112722 40%,#06112799 57%,#050e20da 72%,#050d1e 91%),var(--world-art);
+        background-size:100% 100%,100% 85%;
+        background-position:center center,center top;
+        background-color:#050d1e;
+      }
+      #communityLanding .cl-card { padding-top:clamp(155px,40dvh,520px); }
+      #communityLanding .cl-planet { width:68px; height:48px; margin-bottom:5px; }
+      #communityLanding h1 { font-size:clamp(30px,8.5vw,43px); margin-bottom:8px; text-shadow:0 0 10px #40caff,0 2px 8px #030a19,0 0 26px #020815; }
+      #communityLanding .cl-slogan { margin-bottom:10px; }
+      #communityLanding .cl-modes { padding-top:clamp(12px,2.4dvh,26px); }
+    }
+    @media(orientation:portrait) and (max-height:700px) {
+      #communityLanding .cl-card { padding-top:clamp(120px,37dvh,260px); }
+      #communityLanding .cl-planet { height:36px; margin-bottom:2px; }
+      #communityLanding h1 { font-size:clamp(24px,7.3vw,34px); margin-bottom:5px; }
+      #communityLanding .cl-slogan { margin-bottom:5px; }
+      #communityLanding .cl-modes { padding-top:12px; }
+    }
+    @media(min-width:761px) and (orientation:landscape) and (min-height:651px) {
+      #communityLanding .cl-card { padding-top:clamp(16px,9dvh,110px); }
+      #communityLanding .cl-modes { padding-top:clamp(110px,22dvh,250px); }
+    }
     /* Animated city glow is CSS only, no additional media requests. */
     #communityLanding .cl-nebula { background:
       radial-gradient(ellipse at 18% 38%,#42dfff45,transparent 25%),
