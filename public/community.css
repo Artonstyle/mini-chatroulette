@@ -229,3 +229,6 @@
 .inbox .self .icon{border-radius:50%}
 @media(min-width:731px) and (max-width:980px){.inbox .thread-row{gap:6px;padding:8px 5px}.inbox .thread-avatar-wrap{width:34px;height:34px}.inbox .thread-details strong{font-size:12px}.inbox .thread-details .thread-preview{font-size:11px}.inbox .thread-extra{max-width:52px}}
 @media(max-width:730px){.inbox .side-head{padding:14px 14px 10px}.inbox .side-head h2{font-size:20px}.inbox .inbox-search{margin-inline:14px}.inbox .tabs{padding-inline:14px}.inbox #threads{padding:3px 10px}.inbox .thread-row{gap:11px;padding:10px;min-height:76px}.inbox .thread-avatar-wrap{width:47px;height:47px}.inbox .thread-details strong{font-size:15px}.inbox .thread-details .thread-preview{font-size:13px}.inbox .thread-time{font-size:11px}.inbox .self{padding:10px 14px}}
+
+/* On phones the bottom navigation already contains Profile. */
+@media(max-width:730px){.inbox .self{display:none}}
