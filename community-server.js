@@ -5,7 +5,8 @@ const { WebSocketServer, WebSocket } = require("ws");
 // Community messages are relayed directly; no server-side conversation storage.
 module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
     const wss = new WebSocketServer({ noServer: true, maxPayload: 16384, perMessageDeflate: false });
-    const users = new Map(), names = new Map();
+    const users = new Map(), names = new Map(), calls=new Map();
+    const reactions=new Set(["❤️","😂","👍","😮","😢","🔥",""]);
     const MAX_USERS = 500;
     const MAX_QUEUE = 128 * 1024;
     const safeText = (v, max) => typeof v === "string" ? Array.from(v.normalize("NFC").replace(/[\p{Cc}\p{Cf}<>]/gu, "").replace(/\s+/gu, " ").trim()).slice(0, max).join("") : "";
@@ -55,9 +56,50 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
             else send(other.ws,{type:"count",count});
         }
     }
+    function finishCall(call,reason="Anruf beendet."){
+        if(!call||calls.get(call.a.id)!==call)return;
+        clearTimeout(call.timer);calls.delete(call.a.id);calls.delete(call.b.id);
+        for(const u of [call.a,call.b])send(u.ws,{type:"call-ended",id:call.id,message:reason});
+    }
+    function callError(self,id,message){send(self.ws,{type:"call-ended",id,message})}
+    function handleCall(self,d){
+        const id=typeof d.id==="string"&&/^[a-zA-Z0-9-]{16,64}$/.test(d.id)?d.id:null;
+        if(!id)return;
+        let call=calls.get(self.id);
+        if(d.type==="call-request"){
+            const target=targetFor(self,d.to),now=Date.now();
+            if(call||!target||calls.has(target.id)||target.status==="busy"){callError(self,id,"Nutzer ist gerade nicht erreichbar oder beschäftigt.");return}
+            if(now-(self.ws.lastCallAt||0)<10000){callError(self,id,"Bitte warte 10 Sekunden vor dem nächsten Anruf.");return}
+            self.ws.lastCallAt=now;call={id,a:self,b:target,active:false,timer:null};
+            calls.set(self.id,call);calls.set(target.id,call);
+            call.timer=setTimeout(()=>finishCall(call,"Keine Antwort auf den Anruf."),25000);call.timer.unref?.();
+            if(!send(target.ws,{type:"call-incoming",id,from:publicUser(self)})){finishCall(call,"Nutzer nicht erreichbar.");return}
+            send(self.ws,{type:"call-ringing",id});return;
+        }
+        if(!call||call.id!==id)return;
+        const other=call.a===self?call.b:call.a;
+        if(d.type==="call-end"){finishCall(call);return}
+        if(blocked(self,other)||users.get(other.id)!==other){finishCall(call,"Nutzer nicht erreichbar.");return}
+        if(d.type==="call-response"&&call.b===self&&!call.active){
+            if(d.accept!==true){finishCall(call,"Anruf abgelehnt.");return}
+            call.active=true;clearTimeout(call.timer);
+            send(call.a.ws,{type:"call-connected",id,caller:true,peer:publicUser(call.b)});
+            send(call.b.ws,{type:"call-connected",id,caller:false,peer:publicUser(call.a)});return;
+        }
+        if(d.type==="call-signal"&&call.active){
+            if((d.kind==="offer"&&call.a===self||d.kind==="answer"&&call.b===self)&&typeof d.sdp==="string"&&d.sdp.length<=12000){
+                send(other.ws,{type:"call-signal",id,kind:d.kind,sdp:d.sdp});return;
+            }
+            if(d.kind==="ice"&&d.candidate&&typeof d.candidate.candidate==="string"&&d.candidate.candidate.length<=2000){
+                const c=d.candidate;
+                send(other.ws,{type:"call-signal",id,kind:"ice",candidate:{candidate:c.candidate,sdpMid:typeof c.sdpMid==="string"?c.sdpMid.slice(0,100):null,sdpMLineIndex:Number.isInteger(c.sdpMLineIndex)?c.sdpMLineIndex:null,usernameFragment:typeof c.usernameFragment==="string"?c.usernameFragment.slice(0,100):null}});
+            }
+        }
+    }
     function unlink(ws) {
         const u=ws.communityUser;
         if (!u || users.get(u.id)!==u) return;
+        finishCall(calls.get(u.id),"Verbindung getrennt.");
         users.delete(u.id);
         if (names.get(key(u.name))===u.id) names.delete(key(u.name));
         broadcastVisible("leave",u);
@@ -106,7 +148,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
                 const old=users.get(id);
                 if(users.size>=MAX_USERS&&!old){send(ws,{type:"error",message:"Textchat ist gerade voll. Bitte später erneut versuchen."});ws.close(1013);return;}
                 if(old){send(old.ws,{type:"replaced"});old.ws.close(1000,"Neue Sitzung");unlink(old.ws);}
-                const u={id,ws,name:chooseName(d.name,id),gender:d.gender,city:safeText(d.city,40),status:"online",blocks:new Set(Array.isArray(d.blocks)?d.blocks.filter(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x)).slice(0,200):[])};
+                const u={id,ws,name:chooseName(d.name,id),gender:d.gender,city:safeText(d.city,40),status:["online","away","busy"].includes(d.status)?d.status:"online",blocks:new Set(Array.isArray(d.blocks)?d.blocks.filter(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x)).slice(0,200):[])};
                 updateDetails(u,d);
                 ws.communityUser=u;users.set(id,u);names.set(key(u.name),id);
                 clearTimeout(timeout);
@@ -116,6 +158,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
             }
             const self=ws.communityUser;
             if(!self||users.get(self.id)!==self)return;
+            if(["call-request","call-response","call-signal","call-end"].includes(d.type)){handleCall(self,d);return;}
             if(d.type==="profile"){
                 if(!["m","f"].includes(d.gender)){send(ws,{type:"error",message:"Bitte wähle Mann oder Frau."});return;}
                 names.delete(key(self.name));
@@ -136,16 +179,22 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
             if(d.type==="block"&&typeof d.to==="string"&&/^[a-f0-9]{40}$/.test(d.to)&&d.to!==self.id){
                 if(self.blocks.size>=200){send(ws,{type:"error",message:"Blockierliste voll."});return;}
                 self.blocks.add(d.to);
+                const call=calls.get(self.id);if(call&&(call.a.id===d.to||call.b.id===d.to))finishCall(call,"Anruf beendet.");
                 send(ws,{type:"leave",id:d.to});const other=users.get(d.to);
                 if(other)send(other.ws,{type:"leave",id:self.id});
                 send(ws,{type:"blocked",id:d.to});return;
             }
             const target=targetFor(self,d.to);
-            if(!target){if(d.type==="message")send(ws,{type:"failed",id:d.id,message:"Nutzer ist offline oder nicht erreichbar."});if(["profile-get","flirt"].includes(d.type))send(ws,{type:"error",message:"Nutzer ist offline oder nicht erreichbar."});return;}
+            if(!target){if(d.type==="message")send(ws,{type:"failed",id:d.id,message:"Nutzer ist offline oder nicht erreichbar."});if(["profile-get","flirt","reaction"].includes(d.type))send(ws,{type:"error",message:"Nutzer ist offline oder nicht erreichbar."});return;}
             if(d.type==="photo-get"){
                 if(target.photo&&d.version===target.photoVersion)send(ws,{type:"photo",id:target.id,version:target.photoVersion,photo:target.photo});
             } else if(d.type==="profile-get"){
                 send(ws,{type:"profile-detail",user:detailUser(target)});
+                const now=Date.now();if(!self.visitTimes)self.visitTimes=new Map();
+                if(now-(self.visitTimes.get(target.id)||0)>=30000){self.visitTimes.delete(target.id);self.visitTimes.set(target.id,now);if(self.visitTimes.size>100)self.visitTimes.delete(self.visitTimes.keys().next().value);send(target.ws,{type:"profile-visit",from:publicUser(self),at:now});}
+            } else if(d.type==="reaction"){
+                if(!reactions.has(d.reaction)||typeof d.id!=="string"||!/^[a-zA-Z0-9-]{16,64}$/.test(d.id))return;
+                if(send(target.ws,{type:"reaction",id:d.id,from:self.id,reaction:d.reaction}))send(ws,{type:"reaction-sent",id:d.id,to:target.id,reaction:d.reaction});
             } else if(d.type==="flirt"){
                 if(!["heart","wink"].includes(d.kind))return;
                 const now=Date.now();
