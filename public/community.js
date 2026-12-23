@@ -389,7 +389,26 @@ function addReactionUI(b,m,peer){
 }
 /* Private calls: mutual approval required; only WebRTC signaling goes through Render. */
 let callState=null;
+let privateCallLayout="overlay";
+try{if(localStorage.getItem("mini-private-call-layout")==="split")privateCallLayout="split"}catch{}
+function syncPrivateCallLayout(){
+    $("privateCallDialog").dataset.layout=privateCallLayout;
+    $("callLayout").setAttribute("aria-pressed",String(privateCallLayout==="split"));
+    $("callLayout").setAttribute("aria-label",privateCallLayout==="split"?"Vollbild mit kleiner Vorschau":"Geteilte Ansicht");
+}
+function syncPrivateMediaButtons(){
+    const audio=callState?.stream?.getAudioTracks()[0],video=callState?.stream?.getVideoTracks()[0];
+    for(const [id,track,onLabel,offLabel,kind] of [["callMute",audio,"Mikro aus","Mikro an","Mikrofon"],["callCamera",video,"Kamera aus","Kamera an","Kamera"]]){
+        const b=$(id),off=!!track&&!track.enabled;
+        b.disabled=!track;b.querySelector("span").textContent=off?offLabel:onLabel;
+        b.setAttribute("aria-pressed",String(off));
+        b.setAttribute("aria-label",kind+(off?" einschalten":" ausschalten"));
+    }
+}
 function callDialog(status){
+    $("privateCallDialog").dataset.phase=callState?.phase||"";
+    syncPrivateCallLayout();
+    syncPrivateMediaButtons();
     $("callTitle").textContent=callState?.peer?.name?"Videoanruf · "+callState.peer.name:"Privater Videoanruf";
     $("callStatus").textContent=status;
     $("callIncomingActions").hidden=callState?.phase!=="incoming";
@@ -405,7 +424,7 @@ function endCall(tell=true,message=""){
     if(state.pc){state.pc.onconnectionstatechange=null;state.pc.oniceconnectionstatechange=null;state.pc.ontrack=null;state.pc.onicecandidate=null;state.pc.close()}
     state.stream?.getTracks().forEach(t=>t.stop());
     $("callLocal").srcObject=null;$("callRemote").srcObject=null;$("callPlay").hidden=true;
-    if($("privateCallDialog").open)$("privateCallDialog").close();
+    if($("privateCallDialog").open)$("privateCallDialog").close();$("privateCallDialog").dataset.phase="";
     if(selected)renderHeader();if(message)notify(message);
 }
 function requestCall(){
@@ -459,7 +478,7 @@ async function startPrivateMedia(st,caller){
         st.stream=stream;$("callLocal").srcObject=stream;
         const pc=st.pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});
         pc.onicecandidate=e=>{if(e.candidate&&callState===st)send({type:"call-signal",id:st.id,kind:"ice",candidate:e.candidate.toJSON()})};
-        pc.ontrack=e=>{if(callState!==st)return;const remote=$("callRemote");if(e.streams[0])remote.srcObject=e.streams[0];else{if(!remote.srcObject)remote.srcObject=new MediaStream();remote.srcObject.addTrack(e.track)}remote.play().catch(()=>$("callPlay").hidden=false)};
+        pc.ontrack=e=>{if(callState!==st)return;const remote=$("callRemote");if(e.streams[0])remote.srcObject=e.streams[0];else{if(!remote.srcObject)remote.srcObject=new MediaStream();remote.srcObject.addTrack(e.track)}remote.play().then(()=>{if(callState===st)$("callPlay").hidden=true}).catch(()=>{if(callState===st)$("callPlay").hidden=false})};
         const checkConnection=()=>{if(callState!==st)return;
             if(pc.connectionState==="connected"||["connected","completed"].includes(pc.iceConnectionState)){clearTimeout(st.timer);clearTimeout(st.disconnectTimer);$("callStatus").textContent="Verbunden · Datensparmodus"}
             else if(pc.connectionState==="failed"||pc.iceConnectionState==="failed")endCall(true,"Direkte Verbindung nicht möglich.");
@@ -470,7 +489,7 @@ async function startPrivateMedia(st,caller){
             const sender=pc.addTrack(track,stream);try{const p=sender.getParameters();if(p.encodings?.length){p.encodings[0].maxBitrate=track.kind==="video"?250000:24000;await sender.setParameters(p)}}catch{}
         }
         if(callState!==st)return;
-        st.phase="active";$("callMute").textContent="Mikro aus";$("callCamera").textContent="Kamera aus";callDialog("Direkte Videoverbindung wird aufgebaut …");$("callLocal").play().catch(()=>{});
+        st.phase="active";callDialog("Direkte Videoverbindung wird aufgebaut …");$("callLocal").play().catch(()=>{});
         if(caller){await pc.setLocalDescription(await pc.createOffer());if(callState!==st)return;send({type:"call-signal",id:st.id,kind:"offer",sdp:pc.localDescription.sdp})}
         st.ready=true;for(const d of st.signals.splice(0))queueCallSignal(st,d);
     }catch{if(callState===st)endCall(true,"Kamera, Mikrofon oder Videoverbindung nicht verfügbar.")}
@@ -481,8 +500,9 @@ $("callDecline").onclick=()=>{if(callState?.phase==="incoming")send({type:"call-
 $("callClose").onclick=$("callEnd").onclick=()=>endCall(true);
 $("privateCallDialog").addEventListener("cancel",e=>{e.preventDefault();endCall(true)});
 $("callPlay").onclick=()=>{$("callRemote").play().then(()=>$("callPlay").hidden=true).catch(()=>{})};
-$("callMute").onclick=()=>{const t=callState?.stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;$("callMute").textContent=t.enabled?"Mikro aus":"Mikro an"}};
-$("callCamera").onclick=()=>{const t=callState?.stream?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;$("callCamera").textContent=t.enabled?"Kamera aus":"Kamera an"}};
+$("callMute").onclick=()=>{const t=callState?.stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;syncPrivateMediaButtons()}};
+$("callLayout").onclick=()=>{if(callState?.phase!=="active")return;privateCallLayout=privateCallLayout==="split"?"overlay":"split";try{localStorage.setItem("mini-private-call-layout",privateCallLayout)}catch{}syncPrivateCallLayout()};
+$("callCamera").onclick=()=>{const t=callState?.stream?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;syncPrivateMediaButtons()}};
 window.addEventListener("pagehide",()=>endCall(true));
 
 })();
