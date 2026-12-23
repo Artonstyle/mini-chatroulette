@@ -887,6 +887,9 @@
     #communityLanding .cl-footer-links { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:0 6px; }
     #communityLanding .cl-footer-links .cl-account { padding-inline:8px; }
     .rules-link { display:block; text-align:center; font-size:12px; color:#a5c8dc; text-decoration:underline; text-underline-offset:3px; margin:9px auto 0; }
+  
+    .legal-inline { display:flex; align-items:center; justify-content:center; gap:16px; }
+    .legal-inline .rules-link { margin:9px 0 0; }
   </style>
 <link rel="canonical" href="https://galaxy-chatroulette.de/">
 </head>
@@ -902,7 +905,7 @@
       <a class="cl-mode" data-world="video" href="/?mode=video"><span class="cl-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3"/></svg></span><span class="cl-mode-copy"><strong>Videochat</strong><small>Zufällige Personen per Kamera kennenlernen.</small></span><span class="cl-arrow">›</span></a>
       <a class="cl-mode cl-text" data-world="text" href="/community.html"><span class="cl-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.6 8.6 0 0 1-9 8.5 9.7 9.7 0 0 1-3.8-.8L3 21l1.8-4.9A8 8 0 0 1 3 11.5 8.6 8.6 0 0 1 12 3a8.6 8.6 0 0 1 9 8.5Z"/><path d="M8 12h.01M12 12h.01M16 12h.01" stroke-width="2.6"/></svg></span><span class="cl-mode-copy"><strong>Textchat</strong><small>Online-Nutzer auswählen und privat schreiben.</small></span><span class="cl-arrow">›</span></a>
       </div>
-      <div class="cl-footer-links"><a class="cl-account" href="/?mode=video">Konto &amp; Einstellungen</a><a class="cl-account" href="/regeln.html" target="_blank" rel="noopener">Chatregeln</a></div>
+      <div class="cl-footer-links"><a class="cl-account" href="/?mode=video">Konto &amp; Einstellungen</a><a class="cl-account" href="/regeln.html" target="_blank" rel="noopener">Chatregeln</a><a class="cl-account" href="/impressum.html" target="_blank" rel="noopener">Impressum</a></div>
     </div>
   </section>
   <script>
@@ -1129,7 +1132,7 @@
               <button class="btn-start" disabled>Start</button>
               <p id="cameraStartNotice" role="alert" hidden style="margin:3px 0;color:#ffb5ad;font:500 13px/1.35 system-ui,sans-serif;overflow-wrap:anywhere"></p>
               <a class="community-switch-link" href="/community.html">Lieber schreiben? Zum Textchat →</a>
-              <a href="/regeln.html" target="_blank" rel="noopener" class="rules-link">Chatregeln</a>
+              <div class="legal-inline"><a href="/regeln.html" target="_blank" rel="noopener" class="rules-link">Chatregeln</a><a href="/impressum.html" target="_blank" rel="noopener" class="rules-link">Impressum</a></div>
             </div>
 
             
