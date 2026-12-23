@@ -225,7 +225,7 @@ function deleteThread(id){if(db&&self){try{db.transaction("threads","readwrite")
 function getThread(u){let t=threads.get(u.id);if(!t){t={user:u,messages:[],unread:0};threads.set(u.id,t)}else t.user=u;return t}
 function send(d){if(ws?.readyState!==WebSocket.OPEN)return false;try{ws.send(JSON.stringify(d));return true}catch{return false}}
 function setConnection(s,online=false){$("connection").textContent=s;$("connection").classList.toggle("online",online)}
-function mobile(screen){$("inboxMenu").open=false;$("workspace").dataset.mobile=screen;schedulePhotos();document.querySelectorAll("[data-screen]").forEach(b=>b.classList.toggle("active",b.dataset.screen===screen))}
+function mobile(screen){$("inboxMenu").open=false;if(screen!=="people"&&!$("peopleSearchWrap").hidden)setPeopleSearch(false);$("workspace").dataset.mobile=screen;schedulePhotos();document.querySelectorAll("[data-screen]").forEach(b=>b.classList.toggle("active",b.dataset.screen===screen))}
 function activeConversation(id){return selected===id&&!document.hidden&&(!matchMedia("(max-width:730px)").matches||$("workspace").dataset.mobile==="chat")}
 function readThread(t){if(!activeConversation(t.user.id))return;t.unread=0;for(const m of t.messages.filter(m=>!m.mine&&!m.read).slice(-30))if(send({type:"read",to:t.user.id,id:m.id}))m.read=true;persist(t)}
 function inboxStamp(at,now=new Date()){
@@ -426,7 +426,15 @@ $("inboxResetFilter").onclick=()=>{$("inboxSearch").value="";setInboxFilter("all
 document.addEventListener("pointerdown",e=>{const menu=$("inboxMenu");if(menu.open&&!menu.contains(e.target))menu.open=false});
 $("inboxMenu").addEventListener("keydown",e=>{if(e.key==="Escape"&&$("inboxMenu").open){e.preventDefault();$("inboxMenu").open=false;$("inboxMenuToggle").focus()}});
 document.querySelectorAll("[data-screen]").forEach(b=>b.onclick=()=>mobile(b.dataset.screen));
-$("inboxSearch").oninput=renderInbox;$("peopleSearch").oninput=renderLists;$("showPeople").onclick=()=>mobile("people");$("chatBack").onclick=()=>mobile("inbox");
+$("inboxSearch").oninput=renderInbox;$("peopleSearch").oninput=renderLists;
+function setPeopleSearch(open){
+    $("peopleSearchWrap").hidden=!open;$("peopleSearchToggle").setAttribute("aria-expanded",String(open));$("peopleSearchToggle").setAttribute("aria-label",open?"Teilnehmersuche schließen":"Teilnehmer suchen");
+    if(open)$("peopleSearch").focus();
+    else if($("peopleSearch").value){$("peopleSearch").value="";renderLists()}
+}
+$("peopleSearchToggle").onclick=()=>setPeopleSearch($("peopleSearchWrap").hidden);
+$("peopleSearch").addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();setPeopleSearch(false);$("peopleSearchToggle").focus()}});
+$("showPeople").onclick=()=>mobile("people");$("chatBack").onclick=()=>mobile("inbox");
 let contactId=null;
 function showContact(u,details=false){avatar($("contactAvatar"),u);$("contactName").textContent=title(u);$("contactName").className=color(u);const available=users.has(u.id)&&!prefs.blocks.includes(u.id)&&ws?.readyState===WebSocket.OPEN;$("contactInfo").textContent=[available?statusText[u.status]||"Online":"Offline",u.age?u.age+" Jahre (Eigenangabe)":"",u.city].filter(Boolean).join(" · ");$("contactInterestsBox").hidden=!details||!u.interests;$("contactInterests").textContent=details?u.interests||"":"";$("contactBioBox").hidden=!details||!u.bio;$("contactBio").textContent=details?u.bio||"":"";$("contactNotice").textContent=!available?"Nutzer ist gerade nicht erreichbar.":!details?"Profil wird geladen …":!u.age&&!u.interests&&!u.bio?"Keine weiteren Profilangaben.":"";$("contactHeart").disabled=$("contactWink").disabled=!available}
 function openContact(){const u=users.get(selected)||threads.get(selected)?.user;if(!u||prefs.blocks.includes(u.id))return;contactId=u.id;showContact(u);$("contactDialog").showModal();schedulePhotos();if(users.has(u.id)&&!send({type:"profile-get",to:u.id}))$("contactNotice").textContent="Keine Verbindung."}

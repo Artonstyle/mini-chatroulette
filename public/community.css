@@ -249,3 +249,9 @@
 .inbox #threads{padding-top:0}
 @media(min-width:731px) and (max-width:980px){.inbox-menu-panel{width:190px}}
 @media(max-width:730px){.inbox .side-head{padding:9px 14px 5px}}
+
+/* Roster search is optional so the participant list starts higher. */
+.people #peopleSearchToggle{width:35px;height:35px;border:0;border-radius:10px;background:transparent;color:var(--ice);font-size:26px;line-height:1}
+.people #peopleSearchToggle:hover,.people #peopleSearchToggle[aria-expanded="true"]{background:#ffffff0b}
+.people .side-head{padding-bottom:6px}
+@media(max-width:730px){.people .side-head{padding:9px 14px 5px}}
