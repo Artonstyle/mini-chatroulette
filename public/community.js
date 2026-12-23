@@ -111,7 +111,7 @@ function photoBitmap(source){
         createImageBitmap(source).then(bitmap=>{clearTimeout(timer);if(timedOut)bitmap.close();else resolve(bitmap)},e=>{clearTimeout(timer);reject(e)});
     });
 }
-async function compressPhoto(file){
+async function compressPhoto(file,wallpaper=false){
     if(!file||!file.size)throw Error("Das Bild ist leer. Bitte lade es zuerst auf dein Handy.");
     if(file.size>50*1024*1024)throw Error("Das Bild ist größer als 50 MB. Bitte vor dem Auswählen verkleinern.");
     // Read the original while the Android file picker still owns its URI; work only with a local copy.
@@ -127,6 +127,18 @@ async function compressPhoto(file){
         if(!w||!h)throw Error(mime==="image/heic"||mime==="image/heif"?"Dieses HEIC-Foto wird von deinem Browser nicht unterstützt. Bitte als JPG speichern und erneut wählen.":"Dieses Bild kann dein Browser nicht öffnen. Bitte als JPG oder PNG speichern und erneut wählen.");
         const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{alpha:false});
         if(!ctx)throw Error("Foto konnte nicht verarbeitet werden.");
+        if(wallpaper){
+            for(const maxSide of [1280,960,720,540]){
+                const scale=Math.min(1,maxSide/Math.max(w,h));
+                canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+                ctx.fillStyle="#142737";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+                for(const quality of [.82,.68,.52,.36]){
+                    const data=canvas.toDataURL("image/jpeg",quality);
+                    if(validWallpaperPhoto(data))return data;
+                }
+            }
+            throw Error("Hintergrundfoto konnte nicht ausreichend komprimiert werden.");
+        }
         const side=Math.min(w,h),x=(w-side)/2,y=(h-side)/2;
         for(const size of [256,224,192,160,128,96]){
             canvas.width=canvas.height=size;ctx.fillStyle="#142737";ctx.fillRect(0,0,size,size);ctx.drawImage(img,x,y,side,side,0,0,size,size);
@@ -135,6 +147,60 @@ async function compressPhoto(file){
         throw Error("Foto konnte nicht ausreichend komprimiert werden.");
     }finally{bitmap?.close();URL.revokeObjectURL(url)}
 }
+// Independent, local-only wallpaper settings. The photo is never part of prefs or a socket message.
+const WALLPAPER_KEY="mini-community-wallpaper-v1";
+const wallpaperPresets=["ice","black","midnight","galaxy"];
+const validWallpaperPhoto=v=>typeof v==="string"&&v.length<=250000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
+function normalizeWallpaper(value){
+    const photo=validWallpaperPhoto(value?.photo)?value.photo:"";
+    const kind=wallpaperPresets.includes(value?.kind)?value.kind:value?.kind==="photo"&&photo?"photo":"";
+    return {kind,photo};
+}
+let wallpaper={kind:"",photo:""},wallpaperJob=0;
+try{wallpaper=normalizeWallpaper(JSON.parse(localStorage.getItem(WALLPAPER_KEY)||"null"))}catch{}
+function paintWallpaper(){
+    for(const el of [$("messages"),$("wallpaperPreview")]){
+        if(wallpaper.kind)el.dataset.wallpaper=wallpaper.kind;else delete el.dataset.wallpaper;
+        if(wallpaper.kind==="photo"&&validWallpaperPhoto(wallpaper.photo))el.style.setProperty("--wallpaper-image",'url("'+wallpaper.photo+'")');
+        else el.style.removeProperty("--wallpaper-image");
+    }
+    document.querySelectorAll("[data-wallpaper-choice]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.wallpaperChoice===wallpaper.kind)));
+    $("wallpaperUsePhoto").hidden=!wallpaper.photo;$("wallpaperUsePhoto").setAttribute("aria-pressed",String(wallpaper.kind==="photo"));
+    $("wallpaperRemovePhoto").hidden=!wallpaper.photo;
+}
+function applyWallpaper(next){
+    wallpaper=normalizeWallpaper(next);paintWallpaper();
+    try{
+        if(!wallpaper.kind&&!wallpaper.photo)localStorage.removeItem(WALLPAPER_KEY);
+        else localStorage.setItem(WALLPAPER_KEY,JSON.stringify(wallpaper));
+        $("wallpaperHint").textContent="Übernommen · nur auf diesem Gerät gespeichert.";
+    }catch{$("wallpaperHint").textContent="Übernommen · dein Browser konnte die Einstellung nicht dauerhaft speichern."}
+}
+function selectWallpaper(kind){++wallpaperJob;applyWallpaper({...wallpaper,kind})}
+function openWallpaper(){
+    paintWallpaper();$("wallpaperHint").textContent="Nur auf diesem Gerät sichtbar. Die Auswahl wird sofort übernommen.";
+    if(!$("wallpaperDialog").open)$("wallpaperDialog").showModal();
+}
+$("profileWallpaper").onclick=openWallpaper;
+$("chatWallpaper").onclick=()=>{$("optionsDialog").close();openWallpaper()};
+document.querySelectorAll("[data-wallpaper-choice]").forEach(b=>b.onclick=()=>selectWallpaper(b.dataset.wallpaperChoice));
+$("wallpaperUsePhoto").onclick=()=>selectWallpaper("photo");
+$("wallpaperReset").onclick=()=>selectWallpaper("");
+$("wallpaperRemovePhoto").onclick=()=>{++wallpaperJob;applyWallpaper({kind:wallpaper.kind==="photo"?"":wallpaper.kind,photo:""})};
+$("wallpaperAnyButton").onclick=()=>$("wallpaperPhotoAny").click();
+$("wallpaperPhoto").onchange=$("wallpaperPhotoAny").onchange=async e=>{
+    const input=e.target,file=input.files?.[0];if(!file)return;
+    const job=++wallpaperJob;$("wallpaperHint").textContent="Foto wird auf deinem Gerät verkleinert …";
+    try{
+        const photo=await compressPhoto(file,true);
+        if(job===wallpaperJob)applyWallpaper({kind:"photo",photo});
+    }catch(err){
+        if(job===wallpaperJob)$("wallpaperHint").textContent=err.message||"Foto konnte nicht geöffnet werden.";
+    }finally{if(input.files?.[0]===file)input.value=""}
+};
+$("wallpaperDialog").addEventListener("close",()=>{++wallpaperJob});
+paintWallpaper();
+
 document.addEventListener("scroll",schedulePhotos,true);
 window.addEventListener("resize",schedulePhotos);
 function time(t){return new Date(t).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}
