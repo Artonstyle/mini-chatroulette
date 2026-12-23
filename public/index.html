@@ -841,6 +841,22 @@
       #communityLanding .cl-planet::before { width:58px; height:58px; }
       #communityLanding .cl-planet::after { width:90px; height:34px; }
     }
+    /* Show video presence alongside the top navigation, not in the settings form. */
+    .video-online-badge {
+      display:inline-flex; align-items:center; justify-content:center; gap:5px;
+      padding:5px 9px; border-radius:999px; background:#123b32b8; color:#a0e9c2;
+      font:600 12px/1.2 system-ui,sans-serif; text-shadow:none; letter-spacing:0; box-sizing:border-box;
+    }
+    .video-online-badge::before { content:""; width:7px; height:7px; flex:0 0 7px; border-radius:50%; background:#4ade80; box-shadow:0 0 8px #4ade8088; }
+    body.chatting .video-online-badge { display:none !important; }
+    @media(min-width:801px) {
+      body:not(.chatting) header .video-online-badge { vertical-align:middle; margin-left:12px; }
+    }
+    @media(max-width:800px) {
+      body:not(.chatting) .mobile-topbar { gap:6px; padding-inline:12px; }
+      body:not(.chatting) .mobile-topbar .mobile-logo { flex:0 0 auto; padding:6px 4px; font-size:clamp(11px,3.35vw,14px); }
+      .mobile-topbar .video-online-badge { flex:0 1 auto; min-width:0; padding:5px 7px; font-size:clamp(9px,2.7vw,11px); text-align:center; }
+    }
     /* Animated city glow is CSS only, no additional media requests. */
     #communityLanding .cl-nebula { background:
       radial-gradient(ellipse at 18% 38%,#42dfff45,transparent 25%),
@@ -897,6 +913,7 @@
 
   <div class="mobile-topbar">
     <div class="mobile-logo">Galaxy Chatroulette</div>
+    <span class="video-online-badge" id="onlineCountMobile">Willkommen im Videochat</span>
 
     <div class="mobile-top-actions">
       <div class="mobile-side-actions">
@@ -1016,7 +1033,7 @@
     </button>
   </nav>
 
-  <header>Galaxy Chatroulette</header>
+  <header>Galaxy Chatroulette <span class="video-online-badge" id="onlineCount">Willkommen im Videochat</span></header>
   <button id="rouletteDesignDesktop" type="button" class="roulette-design-switch">Design wechseln</button>
   <button id="authToggleDesktop" class="auth-launch-btn" type="button">Anmelden</button>
   <button id="desktopLayoutToggle" class="layout-switch-btn" type="button" aria-label="Desktop-Layout wechseln" title="Desktop-Layout wechseln"></button>
@@ -1100,9 +1117,7 @@
               <a class="community-switch-link" href="/community.html">Lieber schreiben? Zum Textchat →</a>
             </div>
 
-            <div class="online-right">
-              <span id="onlineCount">Willkommen im Videochat</span>
-            </div>
+            
             <div id="idleConnectionNotice" role="status" hidden></div>
           </section>
         </div>
@@ -1932,7 +1947,7 @@
     </form>
   </dialog>
   <script src="age-consent.js?v=1"></script>
-  <script src="client.js?v=20261223-online50"></script>
+  <script src="client.js?v=20261223-topcount"></script>
   <script src="meeting-layout.js?v=20261001-09"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=20260408-01"></script>

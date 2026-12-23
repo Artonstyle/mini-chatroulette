@@ -38,10 +38,13 @@ let presenceInterval = null;
 let cameraStartPending = false;
 
 function setOnlineCount(count = null) {
-    const element = document.getElementById("onlineCount");
-    if (element) element.textContent = Number.isInteger(count) && count >= 50
+    const value = Number.isInteger(count) && count >= 50
         ? "Aktuell " + count.toLocaleString("de-DE") + " Nutzer online"
         : "Willkommen im Videochat";
+    for (const id of ["onlineCount", "onlineCountMobile"]) {
+        const element = document.getElementById(id);
+        if (element) element.textContent = value;
+    }
 }
 
 function stopPresenceMonitor() {
