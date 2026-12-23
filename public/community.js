@@ -149,7 +149,7 @@ async function compressPhoto(file,wallpaper=false){
 }
 // Independent, local-only wallpaper settings. The photo is never part of prefs or a socket message.
 const WALLPAPER_KEY="mini-community-wallpaper-v1";
-const wallpaperPresets=["ice","black","midnight","galaxy"];
+const wallpaperPresets=["ice","black","midnight","galaxy","cyber"];
 const validWallpaperPhoto=v=>typeof v==="string"&&v.length<=250000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
 function normalizeWallpaper(value){
     const photo=validWallpaperPhoto(value?.photo)?value.photo:"";
@@ -159,6 +159,7 @@ function normalizeWallpaper(value){
 let wallpaper={kind:"",photo:""},wallpaperJob=0;
 try{wallpaper=normalizeWallpaper(JSON.parse(localStorage.getItem(WALLPAPER_KEY)||"null"))}catch{}
 function paintWallpaper(){
+    if(wallpaper.kind==="cyber")document.documentElement.dataset.chatWallpaper="cyber";else delete document.documentElement.dataset.chatWallpaper;
     for(const el of [$("messages"),$("wallpaperPreview")]){
         if(wallpaper.kind)el.dataset.wallpaper=wallpaper.kind;else delete el.dataset.wallpaper;
         if(wallpaper.kind==="photo"&&validWallpaperPhoto(wallpaper.photo))el.style.setProperty("--wallpaper-image",'url("'+wallpaper.photo+'")');

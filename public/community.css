@@ -118,3 +118,28 @@
 .messages[data-wallpaper] .event{color:#d0dfeb;text-shadow:0 1px 3px #000}
 .wallpaper-preview:not([data-wallpaper]){background:radial-gradient(ellipse at 50% 5%,#173348,transparent 65%),#0c1825}
 :root:is([data-chat-theme="pink"],[data-chat-theme="black"],[data-chat-theme="gold"]) .wallpaper-preview:not([data-wallpaper]){background:radial-gradient(ellipse at 50% 6%,color-mix(in srgb,var(--ice) 12%,transparent),transparent 60%),var(--bg)}
+
+/* Cyber City: compressed static wallpaper, opt-in. No animation or remote assets. */
+.wallpaper-cyber-choice{grid-column:1/-1}
+.wallpaper-cyber-swatch{background:linear-gradient(180deg,#07152466,#101d39aa),linear-gradient(110deg,#0b2744 8%,#2d6e8f 12%,#172b4c 30%,#602b58 48%,#122840 52%,#3e8fb3 72%,#142e4b 75%,#10192d);height:44px}
+.messages[data-wallpaper="cyber"],.wallpaper-preview[data-wallpaper="cyber"]{background:linear-gradient(#07152340,#0715235c),url("/cyber-city-2077.webp") center 68%/cover no-repeat,#0c192a}
+:root[data-chat-wallpaper="cyber"] .workspace:not([hidden]) :is(.chat-head,.composer,.mobile-nav,.reply-draft,.emoji-panel){background:#102336d9;border-color:#84bde44d}
+:root[data-chat-wallpaper="cyber"] .workspace:not([hidden]) .conversation{background:#0d1d2c}
+:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .bubble{background:#1b324cbd;border-color:#a6cad569;box-shadow:inset 0 0 12px #a5e5ff0b,0 2px 8px #0003}
+:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .bubble.sender-male{background:#174560b8;border-color:#77caff;box-shadow:inset 0 0 12px #77caff20,0 0 8px #69caff21}
+:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .bubble.sender-female{background:#3e294cc9;border-color:#ffa0d6;box-shadow:inset 0 0 12px #ffa0d620,0 0 8px #ffa0d621}
+:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .reply-quote{background:#081a2b91}
+:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .bubble .time{color:#c6d9e7}
+:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .bubble.read .time{color:#94e7ff}
+:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .bubble.failed .time{color:#ff9da7}
+.wallpaper-preview[data-wallpaper="cyber"] .wallpaper-demo.female{background:#3e294cc9;box-shadow:0 0 7px #ffa0d630}
+.wallpaper-preview[data-wallpaper="cyber"] .wallpaper-demo.male{background:#174560b8;box-shadow:0 0 7px #77caff30}
+@supports selector(body:has(#workspace)){
+  :root[data-chat-wallpaper="cyber"] body:has(#workspace:not([hidden])){background:linear-gradient(#07152338,#07152359),url("/cyber-city-2077.webp") center 68%/cover no-repeat,#0c192a}
+  :root[data-chat-wallpaper="cyber"] body:has(#workspace:not([hidden])) .top{background:#102336d9;border-color:#84bde44d}
+  :root[data-chat-wallpaper="cyber"] .workspace:not([hidden]) .conversation,:root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"]{background:transparent}
+}
+@supports ((backdrop-filter:blur(5px)) or (-webkit-backdrop-filter:blur(5px))){
+  :root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .bubble,.wallpaper-preview[data-wallpaper="cyber"] .wallpaper-demo{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+  :root[data-chat-wallpaper="cyber"] .workspace:not([hidden]) :is(.chat-head,.composer,.mobile-nav){-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
+}
