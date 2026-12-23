@@ -59,3 +59,12 @@
 
 #privateCallDialog[data-phase="active"][data-layout="split"] #callRemote,#privateCallDialog[data-phase="active"][data-layout="split"] #callLocal{min-width:0;min-height:0;max-width:100%;max-height:100%}
 #privateCallDialog[data-phase="active"] #callEnd span{line-height:1.05}
+
+/* Seamless textchat entry; no changes to conversations, profiles or private calls. */
+#joinView .join-card{background:transparent!important;border:0!important;border-radius:0;box-shadow:none!important;padding:12px 10px;width:min(100%,460px)}
+#joinView .join-symbol{border:0;background:#244f66;background:color-mix(in srgb,var(--panel) 74%,var(--ice) 26%);border-radius:16px}
+#joinView .join-card :is(input:not([type="checkbox"]),select){background:#142c3e;background:color-mix(in srgb,var(--panel) 89%,var(--ice) 11%);border:1px solid transparent;border-radius:13px;box-shadow:none;color:var(--text);min-height:44px}
+#joinView .join-card :is(input,select,button):focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+#joinView .join-card .primary{border-radius:14px;min-height:48px}
+@media(max-width:730px){#joinView{padding:24px 20px;align-items:center}#joinView .join-card{padding:0}}
+@media(max-width:350px){#joinView{padding-inline:15px}}
