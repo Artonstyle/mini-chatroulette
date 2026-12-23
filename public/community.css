@@ -29,3 +29,5 @@
 :root:is([data-chat-theme="pink"],[data-chat-theme="black"],[data-chat-theme="gold"]) .tabs button.active{border-color:var(--ice);color:var(--ice)}
 :root:is([data-chat-theme="pink"],[data-chat-theme="black"],[data-chat-theme="gold"]) .bubble{background:color-mix(in srgb,var(--ice) 9%,var(--panel))}
 :root:is([data-chat-theme="pink"],[data-chat-theme="black"],[data-chat-theme="gold"]) .bubble.mine{background:color-mix(in srgb,var(--ice) 16%,var(--panel))}
+
+.presence-label{font-weight:750}.presence-label.online{color:#73dfa8}.presence-label.offline{color:#a1adbb}.presence-label.away{color:#ffd082}.presence-label.busy{color:#ff8997}.composer-hint{padding:5px 12px;text-align:center;color:var(--muted);background:var(--panel);font-size:11px;border-top:1px solid var(--line)}.thread-presence{font-size:10px!important;line-height:1.2}.thread-presence .presence-label{font-size:10px}
