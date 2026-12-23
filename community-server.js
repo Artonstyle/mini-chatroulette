@@ -236,6 +236,8 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
                 const text=typeof d.text==="string"?d.text.trim().slice(0,2000):"";
                 if(!text||typeof d.id!=="string"||!/^[a-zA-Z0-9-]{16,64}$/.test(d.id)){send(ws,{type:"failed",id:d.id,message:"Ungültige Nachricht."});return;}
                 const message={type:"message",id:d.id,from:publicUser(self),text,at:Date.now()};
+                // Relay only a validated opaque reply reference, never a copy of the quoted message.
+                if(typeof d.replyTo==="string"&&/^[a-zA-Z0-9-]{16,64}$/.test(d.replyTo)&&d.replyTo!==d.id)message.replyTo=d.replyTo;
                 if(send(target.ws,message))send(ws,{type:"sent",id:d.id,to:target.id,at:message.at});
                 else send(ws,{type:"failed",id:d.id,message:"Nutzer ist nicht erreichbar."});
             } else if(d.type==="typing"){
