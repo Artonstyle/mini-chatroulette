@@ -371,7 +371,27 @@ $("profileButton").onclick=$("mobileProfile").onclick=profile;
 $("profileForm").onsubmit=e=>{e.preventDefault();if(photoLoading)return;if(pendingPhoto!==null){notify("Bitte warte, bis das Profilfoto gespeichert ist.");return;}if(!["m","f"].includes($("profileGender").value)){notify("Bitte wähle Mann oder Frau.");return;}if(send({type:"profile",name:$("profileName").value,gender:$("profileGender").value,city:$("profileCity").value,status:$("profileStatus").value,age:$("profileAge").value,interests:$("profileInterests").value,bio:$("profileBio").value})){prefs.theme=themes.includes($("themeSelect").value)?$("themeSelect").value:"ice";prefs.sound=$("soundSetting").checked?"on":"off";document.documentElement.dataset.chatTheme=prefs.theme;savePrefs();if(prefs.sound==="on")unlockSound();if(photoDraft!==prefs.photo){if(!submitPhoto(photoDraft)){notify("Foto konnte nicht gesendet werden.");return}}$("profileDialog").close()}else notify("Keine Verbindung.")};
 $("logout").onclick=()=>{endCall(true);desired=false;clearTimeout(retryTimer);ws?.close();location.href="/"};
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
-$("moreButton").onclick=()=>$("optionsDialog").showModal();
+function positionChatOptions(){
+    const menu=$("optionsDialog"),anchor=$("moreButton").getBoundingClientRect();
+    const viewportWidth=document.documentElement.clientWidth||window.innerWidth;
+    const viewportHeight=window.visualViewport?.height||window.innerHeight;
+    const width=Math.min(224,viewportWidth-16);
+    const left=Math.max(8,Math.min(anchor.right-width,viewportWidth-width-8));
+    const top=Math.max(8,Math.min(anchor.bottom+6,viewportHeight-160));
+    menu.style.left=left+"px";menu.style.top=top+"px";menu.style.maxHeight=Math.max(0,viewportHeight-top-8)+"px";
+}
+$("moreButton").onclick=()=>{
+    const menu=$("optionsDialog");if(menu.open){menu.close();return}
+    $("reportDetails").open=false;positionChatOptions();menu.showModal();$("moreButton").setAttribute("aria-expanded","true");
+};
+$("optionsDialog").addEventListener("close",()=>{$("moreButton").setAttribute("aria-expanded","false");$("reportDetails").open=false});
+$("optionsDialog").addEventListener("click",e=>{
+    const menu=$("optionsDialog");if(e.target!==menu)return;
+    const r=menu.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)menu.close();
+});
+window.addEventListener("resize",()=>{if($("optionsDialog").open)positionChatOptions()});
+window.visualViewport?.addEventListener("resize",()=>{if($("optionsDialog").open)positionChatOptions()});
 function togglePref(key,id){const a=prefs[key];prefs[key]=a.includes(id)?a.filter(x=>x!==id):[...a,id].slice(-200);savePrefs();refresh()}
 $("starButton").onclick=()=>{if(selected)togglePref("favorites",selected)};
 $("pinButton").onclick=()=>{if(selected)togglePref("pins",selected);$("optionsDialog").close()};
