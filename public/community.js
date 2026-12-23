@@ -2,6 +2,7 @@
 (() => {
 const $=id=>document.getElementById(id);
 const PREF="mini-community-profile-v1", SECRET="mini-community-secret-v1";
+const RESUME_KEY="mini-community-join-v1",RESUME_TTL=24*60*60*1000;
 const statusText={online:"Online",away:"Abwesend",busy:"Beschäftigt",offline:"Offline"};
 function presenceFor(id){const u=users.get(id);return u&&ws?.readyState===WebSocket.OPEN?(["online","away","busy"].includes(u.status)?u.status:"online"):"offline"}
 function presenceLabel(id){const state=presenceFor(id);return node("span","presence-label "+state,statusText[state])}
@@ -333,13 +334,41 @@ function hideChat(){saveDraft();selected=null;renderReplyDraft();$("messageInput
 function refresh(){renderLists();if(selected)renderHeader()}
 function profileSelf(){if(!self)return;$("selfName").textContent=self.name;avatar($("selfAvatar"),self);prefs.name=self.name;prefs.gender=self.gender;prefs.city=self.city;prefs.status=self.status;for(const k of ["age","interests","bio"])if(typeof self[k]==="string")prefs[k]=self[k];savePrefs()}
 let pendingLoad=Promise.resolve();
+let joinTimer=0,joinGeneration=0,manualJoinPending=false,joinInProgress=false,dbReady=null;
+function validResumeTime(value,now=Date.now()){return Number.isSafeInteger(value)&&value>0&&value<=now&&now-value<RESUME_TTL}
+function canResumeJoin(){
+    try{return validResumeTime(Number(localStorage.getItem(RESUME_KEY)))&&["m","f"].includes(prefs.gender)&&window.MiniAgeConsent.has()}catch{return false}
+}
+function rememberJoin(){try{localStorage.setItem(RESUME_KEY,String(Date.now()))}catch{}}
+function forgetJoin(){try{localStorage.removeItem(RESUME_KEY)}catch{}}
+function finishJoinUI(){
+    clearTimeout(joinTimer);joinTimer=0;joinInProgress=false;$("joinSubmit").disabled=false;$("joinResume").hidden=true;$("joinForm").hidden=false;
+}
+function stopJoinAttempt(message="",forget=false){
+    ++joinGeneration;desired=false;manualJoinPending=false;clearTimeout(retryTimer);finishJoinUI();
+    const socket=ws;ws=null;try{socket?.close()}catch{}
+    if(forget)forgetJoin();
+    $("workspace").hidden=true;$("joinView").hidden=false;$("joinError").textContent=message;
+    setConnection("Nicht verbunden");
+}
+async function startJoin(manual){
+    if(joinInProgress||desired||ws?.readyState===WebSocket.CONNECTING||ws?.readyState===WebSocket.OPEN)return;
+    const generation=++joinGeneration;joinInProgress=true;manualJoinPending=manual;desired=true;retry=0;
+    $("joinError").textContent="";$("joinSubmit").disabled=true;
+    if(!manual){$("workspace").hidden=true;$("joinView").hidden=false;$("joinForm").hidden=true;$("joinResume").hidden=false;setConnection("Verbinde …")}
+    joinTimer=setTimeout(()=>{if(joinGeneration===generation&&joinInProgress)stopJoinAttempt("Verbindung nicht möglich. Bitte erneut versuchen.")},15000);
+    try{dbReady??=openDb();await dbReady;if(joinGeneration===generation&&desired)connect()}
+    catch{if(joinGeneration===generation)stopJoinAttempt("Textchat konnte nicht geöffnet werden. Bitte erneut versuchen.")}
+}
+function resumeTextChat(){if(canResumeJoin())startJoin(false)}
+
 function handle(d){
     // The total includes this session; the list intentionally excludes it and blocked contacts.
     if(Number.isInteger(d.count)&&d.count>=0) onlineCount=d.count;
     if(d.type==="count"){renderLists();return;}
     if(typeof d.type==="string"&&d.type.startsWith("call-")){handleCallEvent(d);return;}
     if(d.type==="welcome"){
-        const previous=self?.id,requested=prefs.name;self=d.self;users.clear();visitors.clear();renderVisitors();photoCache.clear();photoRequested.clear();for(const u of d.users)users.set(u.id,u);profileSelf();if(prefs.photo)submitPhoto(prefs.photo);if(requested&&requested!==self.name)notify("Dein Nutzername: "+self.name);retry=0;setConnection("Textchat online",true);$("joinView").hidden=true;$("workspace").hidden=false;
+        const previous=self?.id,requested=prefs.name;self=d.self;users.clear();visitors.clear();renderVisitors();photoCache.clear();photoRequested.clear();for(const u of d.users)users.set(u.id,u);profileSelf();if(manualJoinPending){rememberJoin();manualJoinPending=false}finishJoinUI();if(prefs.photo)submitPhoto(prefs.photo);if(requested&&requested!==self.name)notify("Dein Nutzername: "+self.name);retry=0;setConnection("Textchat online",true);$("joinView").hidden=true;$("workspace").hidden=false;
         if(previous!==self.id){threads.clear();replyDrafts.clear();renderReplyDraft();pendingLoad=readLocal(self.id).then(()=>{refresh();if(selected)renderMessages()})}
         refresh();
     }else if(d.type==="profile"){self=d.self;profileSelf();refresh()}
@@ -360,27 +389,30 @@ function handle(d){
     else if(d.type==="blocked"){notify("Nutzer blockiert.")}
     else if(d.type==="reported"){notify("Meldung an den Admin gesendet.")}
     else if(d.type==="replaced"){desired=false;notify("Textchat wurde auf einem anderen Tab geöffnet.")}
-    else if(d.type==="gender-required"){desired=false;clearTimeout(retryTimer);self=null;selected=null;$("workspace").hidden=true;$("joinView").hidden=false;$("joinGender").value="";$("joinError").textContent=d.message;notify(d.message)}
-    else if(d.type==="error"){if($("contactDialog").open)$("contactNotice").textContent=d.message;notify(d.message);$("joinError").textContent=d.message;if(!self)desired=false}
+    else if(d.type==="gender-required"){self=null;selected=null;stopJoinAttempt(d.message,true);$("joinGender").value="";notify(d.message)}
+    else if(d.type==="error"){if($("contactDialog").open)$("contactNotice").textContent=d.message;notify(d.message);$("joinError").textContent=d.message;if(joinInProgress||!self)stopJoinAttempt(d.message)}
 }
 function connect(){
     if(!desired)return;
+    if(joinInProgress&&!window.MiniAgeConsent.has()){stopJoinAttempt("Bitte bestätige, dass du mindestens 18 Jahre alt bist.",true);syncAgeConfirmation();return}
     const socket=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/community-ws");
     ws=socket;setConnection("Verbinde …");
     socket.onopen=()=>{if(ws===socket)send({type:"join",secret,name:prefs.name,gender:prefs.gender,city:prefs.city,status:prefs.status,age:prefs.age,interests:prefs.interests,bio:prefs.bio,blocks:prefs.blocks})};
     socket.onmessage=e=>{if(ws!==socket)return;try{handle(JSON.parse(e.data))}catch{notify("Eine Nachricht konnte nicht verarbeitet werden.")}};
     socket.onerror=()=>{};
-    socket.onclose=e=>{if(ws!==socket)return;clearMessageActions();endCall(false,"Verbindung getrennt.");visitors.clear();renderVisitors();if(pendingPhoto!==null){pendingPhoto=null;clearTimeout(photoAckTimer);notify("Foto konnte nicht bestätigt werden. Bitte erneut versuchen.")}if($("contactDialog").open){$("contactNotice").textContent="Verbindung unterbrochen.";$("contactHeart").disabled=$("contactWink").disabled=true;$("contactInterestsBox").hidden=$("contactBioBox").hidden=true}users.clear();photoCache.clear();photoRequested.clear();paintAvatar($("contactAvatar"),"",$("contactAvatar").dataset.photoInitial||"?");onlineCount=0;setConnection("Offline");for(const t of threads.values()){let changed=false;for(const m of t.messages)if(m.mine&&m.state==="pending"){m.state="failed";changed=true}if(changed)persist(t)}refresh();if(selected)renderMessages();if(e.code===1008)desired=false;if(desired){clearTimeout(retryTimer);retryTimer=setTimeout(connect,Math.min(15000,1000*2**Math.min(retry++,4)))}else if(!self)$("joinError").textContent=$("joinError").textContent||"Verbindung nicht möglich. Bitte erneut versuchen."};
+    socket.onclose=e=>{if(ws!==socket)return;clearMessageActions();endCall(false,"Verbindung getrennt.");visitors.clear();renderVisitors();if(pendingPhoto!==null){pendingPhoto=null;clearTimeout(photoAckTimer);notify("Foto konnte nicht bestätigt werden. Bitte erneut versuchen.")}if($("contactDialog").open){$("contactNotice").textContent="Verbindung unterbrochen.";$("contactHeart").disabled=$("contactWink").disabled=true;$("contactInterestsBox").hidden=$("contactBioBox").hidden=true}users.clear();photoCache.clear();photoRequested.clear();paintAvatar($("contactAvatar"),"",$("contactAvatar").dataset.photoInitial||"?");onlineCount=0;setConnection("Offline");for(const t of threads.values()){let changed=false;for(const m of t.messages)if(m.mine&&m.state==="pending"){m.state="failed";changed=true}if(changed)persist(t)}refresh();if(selected)renderMessages();if(e.code===1008)desired=false;if(desired){clearTimeout(retryTimer);retryTimer=setTimeout(connect,Math.min(15000,1000*2**Math.min(retry++,4)))}else if(joinInProgress||!self)stopJoinAttempt($("joinError").textContent||"Verbindung nicht möglich. Bitte erneut versuchen.")};
 }
 $("joinName").value=prefs.name;$("joinGender").value=prefs.gender;$("joinCity").value=prefs.city;
 const ageCheckbox=$("ageConfirm");
 function syncAgeConfirmation(){ageCheckbox.checked=window.MiniAgeConsent.has();}
 syncAgeConfirmation();
-ageCheckbox.addEventListener("change",()=>{if(ageCheckbox.checked)window.MiniAgeConsent.confirm();else window.MiniAgeConsent.clear();});
+ageCheckbox.addEventListener("change",()=>{if(ageCheckbox.checked)window.MiniAgeConsent.confirm();else{window.MiniAgeConsent.clear();forgetJoin()}});
 window.addEventListener("pageshow",syncAgeConfirmation);
 window.addEventListener("storage",e=>{if(e.key==="mini-age-confirmed-v1"||e.key===null)syncAgeConfirmation();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncAgeConfirmation();});
-$("joinForm").onsubmit=async e=>{e.preventDefault();unlockSound();if(!ageCheckbox.checked||!window.MiniAgeConsent.has()){syncAgeConfirmation();$("joinError").textContent="Bitte bestätige, dass du mindestens 18 Jahre alt bist.";ageCheckbox.focus();return;}if(!["m","f"].includes($("joinGender").value)){$("joinError").textContent="Bitte wähle Mann oder Frau.";$("joinGender").focus();return;}if(ws?.readyState===WebSocket.CONNECTING||ws?.readyState===WebSocket.OPEN)return;prefs.name=$("joinName").value.trim();prefs.gender=$("joinGender").value;prefs.city=$("joinCity").value.trim();savePrefs();$("joinError").textContent="";desired=true;await openDb();connect()};
+$("joinForm").onsubmit=e=>{e.preventDefault();unlockSound();if(!ageCheckbox.checked||!window.MiniAgeConsent.has()){syncAgeConfirmation();$("joinError").textContent="Bitte bestätige, dass du mindestens 18 Jahre alt bist.";ageCheckbox.focus();return;}if(!["m","f"].includes($("joinGender").value)){$("joinError").textContent="Bitte wähle Mann oder Frau.";$("joinGender").focus();return;}if(joinInProgress||desired)return;prefs.name=$("joinName").value.trim();prefs.gender=$("joinGender").value;prefs.city=$("joinCity").value.trim();savePrefs();startJoin(true)};
+$("cancelResume").onclick=()=>stopJoinAttempt("",true);
+document.addEventListener("pointerdown",unlockSound,{once:true});
 $("messageForm").onsubmit=e=>{e.preventDefault();const text=$("messageInput").value.trim(),t=threads.get(selected);if(!text||!t)return;if(!canSend(selected)){notify("Nutzer ist offline. Dein Entwurf bleibt erhalten.");return;}const id=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");const replyTo=replyDrafts.get(selected),original=replySource(t,replyTo),reference=original&&!original.deleted?{replyTo}:{};const m={id,text,at:Date.now(),mine:true,state:"pending",senderName:self?.name||prefs.name||"Ich",senderGender:self?.gender||prefs.gender,...reference};t.messages.push(m);if(!send({type:"message",to:selected,text,id,...reference})){m.state="failed";notify("Keine Verbindung.");}else {replyDrafts.delete(selected);$("messageInput").value="";saveDraft()}persist(t);renderMessages();renderLists()};
 $("messageInput").oninput=()=>{saveDraft();if(Date.now()-lastTyping>1200&&canSend(selected)){lastTyping=Date.now();send({type:"typing",to:selected})}};
 document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderLists()});
@@ -410,7 +442,7 @@ $("profileDialog").addEventListener("close",()=>{++photoJob;photoLoading=false;$
 function profile(){if(!self)return;$("themeSelect").value=prefs.theme;$("soundSetting").checked=prefs.sound==="on";renderVisitors();setDraftPhoto(prefs.photo);$("photoPreview").className="avatar "+color(self);$("photoHint").textContent="Freiwillig · nur während deiner Online-Sitzung sichtbar.";$("profileName").value=self.name;$("profileGender").value=self.gender;$("profileCity").value=self.city;$("profileStatus").value=self.status;$("profileAge").value=self.age??prefs.age;$("profileInterests").value=self.interests??prefs.interests;$("profileBio").value=self.bio??prefs.bio;$("profileDialog").showModal()}
 $("profileButton").onclick=$("mobileProfile").onclick=profile;
 $("profileForm").onsubmit=e=>{e.preventDefault();if(photoLoading)return;if(pendingPhoto!==null){notify("Bitte warte, bis das Profilfoto gespeichert ist.");return;}if(!["m","f"].includes($("profileGender").value)){notify("Bitte wähle Mann oder Frau.");return;}if(send({type:"profile",name:$("profileName").value,gender:$("profileGender").value,city:$("profileCity").value,status:$("profileStatus").value,age:$("profileAge").value,interests:$("profileInterests").value,bio:$("profileBio").value})){prefs.theme=themes.includes($("themeSelect").value)?$("themeSelect").value:"ice";prefs.sound=$("soundSetting").checked?"on":"off";document.documentElement.dataset.chatTheme=prefs.theme;savePrefs();if(prefs.sound==="on")unlockSound();if(photoDraft!==prefs.photo){if(!submitPhoto(photoDraft)){notify("Foto konnte nicht gesendet werden.");return}}$("profileDialog").close()}else notify("Keine Verbindung.")};
-$("logout").onclick=()=>{endCall(true);desired=false;clearTimeout(retryTimer);ws?.close();location.href="/"};
+$("logout").onclick=()=>{forgetJoin();endCall(true);stopJoinAttempt();location.href="/"};
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
 function positionChatOptions(){
     const menu=$("optionsDialog"),anchor=$("moreButton").getBoundingClientRect();
@@ -685,6 +717,8 @@ $("callPlay").onclick=()=>{$("callRemote").play().then(()=>$("callPlay").hidden=
 $("callMute").onclick=()=>{const t=callState?.stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;syncPrivateMediaButtons()}};
 $("callLayout").onclick=()=>{if(callState?.phase!=="active")return;privateCallLayout=privateCallLayout==="split"?"overlay":"split";try{localStorage.setItem("mini-private-call-layout",privateCallLayout)}catch{}syncPrivateCallLayout()};
 $("callCamera").onclick=()=>{const t=callState?.stream?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;syncPrivateMediaButtons()}};
-window.addEventListener("pagehide",()=>endCall(true));
+window.addEventListener("pagehide",()=>{endCall(true);++joinGeneration;desired=false;manualJoinPending=false;clearTimeout(retryTimer);finishJoinUI();const socket=ws;ws=null;try{socket?.close()}catch{}});
+window.addEventListener("pageshow",e=>{if(e.persisted&&!desired){syncAgeConfirmation();if(canResumeJoin())resumeTextChat();else stopJoinAttempt()}});
+resumeTextChat();
 
 })();
