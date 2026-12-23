@@ -143,3 +143,9 @@
   :root[data-chat-wallpaper="cyber"] .messages[data-wallpaper="cyber"] .bubble,.wallpaper-preview[data-wallpaper="cyber"] .wallpaper-demo{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
   :root[data-chat-wallpaper="cyber"] .workspace:not([hidden]) :is(.chat-head,.composer,.mobile-nav){-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
 }
+
+/* Match the upright phone screen in the wallpaper selection dialog. */
+#wallpaperPreview{width:min(100%,176px);aspect-ratio:9/16;min-height:0;margin-inline:auto;padding:9px;justify-content:center}
+#wallpaperPreview .wallpaper-demo{max-width:100%;font-size:11px;padding:5px 7px;overflow-wrap:anywhere}
+#wallpaperPreview .wallpaper-demo small{white-space:nowrap}
+#wallpaperPreview[data-wallpaper="cyber"],#wallpaperPreview[data-wallpaper="photo"]{background-position:center}
