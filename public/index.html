@@ -814,6 +814,33 @@
       #communityLanding .cl-card { padding-top:clamp(16px,9dvh,110px); }
       #communityLanding .cl-modes { padding-top:clamp(110px,22dvh,250px); }
     }
+    /* Keep the larger orbit logo in the sky and reserve its original title spacing. */
+    #communityLanding .cl-card::before { content:""; flex:none; height:74px; }
+    #communityLanding .cl-planet {
+      position:absolute; top:3px; left:50%; transform:translateX(-50%);
+      width:110px; height:88px; margin:0;
+    }
+    #communityLanding .cl-planet::before { width:68px; height:68px; }
+    #communityLanding .cl-planet::after { width:105px; height:39px; }
+    #communityLanding .cl-planet i { top:8px; right:10px; }
+    @media(orientation:portrait) {
+      #communityLanding .cl-card::before { height:53px; }
+    }
+    @media(orientation:portrait) and (max-height:700px) {
+      #communityLanding .cl-card::before { height:38px; }
+    }
+    @media(min-width:761px) and (orientation:landscape) {
+      #communityLanding .cl-card::before { height:89px; }
+      #communityLanding .cl-planet { width:126px; height:100px; }
+      #communityLanding .cl-planet::before { width:79px; height:79px; }
+      #communityLanding .cl-planet::after { width:122px; height:44px; }
+    }
+    @media(orientation:landscape) and (max-height:650px) {
+      #communityLanding .cl-card::before { height:78px; }
+      #communityLanding .cl-planet { height:78px; }
+      #communityLanding .cl-planet::before { width:58px; height:58px; }
+      #communityLanding .cl-planet::after { width:90px; height:34px; }
+    }
     /* Animated city glow is CSS only, no additional media requests. */
     #communityLanding .cl-nebula { background:
       radial-gradient(ellipse at 18% 38%,#42dfff45,transparent 25%),
