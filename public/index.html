@@ -591,11 +591,87 @@
     }
     @media(max-width:350px) { #communityLanding { padding-inline:15px; } #communityLanding .cl-mode { padding:12px; gap:10px; } #communityLanding .cl-icon { width:42px; height:42px; } }
     @media(max-height:620px) { #communityLanding .cl-planet { transform:scale(.78); transform-origin:center; margin-bottom:0; height:90px; } #communityLanding .cl-modes { margin-top:18px; } #communityLanding .cl-account { margin-top:14px; } }
-    @media(prefers-reduced-motion:reduce) { #communityLanding .cl-mode { transition:none; } }
+    /* Cinematic ambient motion; CSS-only, all layers behind the interactive content. */
+    #communityLanding::before { animation:cl-star-drift 32s ease-in-out infinite alternate; }
+    #communityLanding .cl-space { position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
+    #communityLanding .cl-nebula {
+      position:absolute; inset:-24%; opacity:.8;
+      background:
+        radial-gradient(ellipse at 38% 30%,#327dc633,transparent 34%),
+        radial-gradient(ellipse at 61% 45%,#6342af27,transparent 36%),
+        radial-gradient(ellipse at 25% 80%,#1585b526,transparent 33%),
+        radial-gradient(ellipse at 69% 12%,#7bc6ee21,transparent 23%);
+      transform:translate3d(-4%,1%,0) rotate(-8deg);
+      animation:cl-nebula-drift 20s ease-in-out infinite alternate;
+    }
+    #communityLanding .cl-starfield {
+      position:absolute; inset:-12%; opacity:.75;
+      background:
+        radial-gradient(circle at 16% 12%,#c7ebff 0 1px,transparent 2.4px),
+        radial-gradient(circle at 82% 24%,#c1dfff 0 1.5px,transparent 3px),
+        radial-gradient(circle at 28% 42%,#c7e4ff 0 1px,transparent 2px),
+        radial-gradient(circle at 71% 75%,#9ee3ff 0 1.5px,transparent 4px),
+        radial-gradient(circle at 48% 15%,#d1e8ff 0 .7px,transparent 2px),
+        radial-gradient(circle at 34% 81%,#9ac7ff 0 1px,transparent 2.3px),
+        radial-gradient(circle at 55% 93%,#d9d4ff 0 .7px,transparent 2px),
+        radial-gradient(circle at 92% 48%,#99d6ff 0 1px,transparent 3px),
+        radial-gradient(circle at 7% 55%,#c3dfff 0 .8px,transparent 2px),
+        radial-gradient(circle at 71% 5%,#b5cfff 0 1px,transparent 2px),
+        radial-gradient(circle at 8% 93%,#e0f4ff 0 1px,transparent 2px);
+      animation:cl-camera-flight 24s ease-in-out infinite alternate;
+    }
+    #communityLanding .cl-trail {
+      position:absolute; top:13%; left:12%; width:110px; height:2px; opacity:0;
+      background:linear-gradient(90deg,transparent 0%,#6acbff45 55%,#c5f3ff 100%);
+      border-radius:999px; transform:rotate(32deg);
+      box-shadow:0 0 9px #67bfff77; animation:cl-shooting-star 11s linear infinite;
+    }
+    #communityLanding .cl-trail:last-child { top:53%; left:55%; width:76px; animation-delay:-5.5s; }
+    #communityLanding .cl-planet { animation:cl-float 5.5s ease-in-out infinite; }
+    #communityLanding .cl-planet::before { animation:cl-planet-spin 28s linear infinite; }
+    #communityLanding .cl-planet::after { animation:cl-orbit 8s ease-in-out infinite alternate; }
+    #communityLanding .cl-planet i { animation:cl-beacon 3s ease-in-out infinite alternate; }
+    #communityLanding h1 strong { animation:cl-title-glow 5s ease-in-out infinite alternate; }
+    @keyframes cl-star-drift {
+      from { transform:scale(1) translate3d(0,0,0); opacity:.6; }
+      to { transform:scale(1.14) translate3d(2%,-2%,0); opacity:.95; }
+    }
+    @keyframes cl-nebula-drift {
+      from { transform:translate3d(-4%,1%,0) rotate(-8deg) scale(1); opacity:.72; }
+      to { transform:translate3d(6%,-5%,0) rotate(9deg) scale(1.13); opacity:1; }
+    }
+    @keyframes cl-camera-flight {
+      from { transform:translate3d(-2%,2%,0) scale(.93); opacity:.5; }
+      to { transform:translate3d(3%,-2%,0) scale(1.2); opacity:.95; }
+    }
+    @keyframes cl-shooting-star {
+      0%,7% { transform:translate3d(-100px,-64px,0) rotate(32deg); opacity:0; }
+      10% { opacity:.9; }
+      22% { transform:translate3d(280px,176px,0) rotate(32deg); opacity:0; }
+      100% { transform:translate3d(280px,176px,0) rotate(32deg); opacity:0; }
+    }
+    @keyframes cl-float { 0%,100% { translate:0 0; } 50% { translate:0 -8px; } }
+    @keyframes cl-planet-spin { to { transform:rotate(360deg); } }
+    @keyframes cl-orbit { from { transform:rotate(-33deg) scaleY(1); } to { transform:rotate(-22deg) scaleY(.88); } }
+    @keyframes cl-beacon { from { opacity:.45; } to { opacity:1; } }
+    @keyframes cl-title-glow { from { opacity:.9; } to { opacity:1; } }
+    @media(max-width:680px) {
+      #communityLanding .cl-nebula { animation-duration:28s; }
+      #communityLanding .cl-starfield { animation-duration:32s; }
+      #communityLanding .cl-trail:last-child { display:none; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      #communityLanding::before,#communityLanding .cl-nebula,#communityLanding .cl-starfield,
+      #communityLanding .cl-planet,#communityLanding .cl-planet::before,#communityLanding .cl-planet::after,
+      #communityLanding .cl-planet i,#communityLanding h1 strong { animation:none; }
+      #communityLanding .cl-trail { display:none; }
+      #communityLanding .cl-mode { transition:none; }
+    }
   </style>
 </head>
 <body>
   <section id="communityLanding" aria-labelledby="clHeading">
+    <div class="cl-space" aria-hidden="true"><div class="cl-nebula"></div><div class="cl-starfield"></div><i class="cl-trail"></i><i class="cl-trail"></i></div>
     <div class="cl-card">
       <div class="cl-planet" aria-hidden="true"><i></i></div>
       <span class="cl-welcome">Willkommen bei</span>
