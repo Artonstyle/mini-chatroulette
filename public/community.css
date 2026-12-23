@@ -192,3 +192,40 @@
 #optionsDialog details select{padding:8px;min-height:40px;font-size:12px}
 #optionsDialog #reportButton{margin-top:3px}
 #optionsDialog summary:focus-visible{outline:2px solid var(--ice);outline-offset:1px}
+
+/* Refined private-chat list. Scoped to inbox; roster and conversation are unchanged. */
+.inbox.pane{background:radial-gradient(ellipse at 15% 0%,#18384d55,transparent 58%),var(--panel)}
+.inbox .side-head{padding:18px 13px 10px}
+.inbox .side-head h2{font-size:19px;letter-spacing:-.3px}
+.inbox #inboxPeople{border-radius:50%;width:35px;height:35px;background:#21455c;color:var(--ice);border-color:#426b83;font-size:23px}
+.inbox-search{position:relative;margin:0 12px 8px;display:flex;align-items:center}
+.inbox-search>span{position:absolute;left:11px;color:var(--muted);font-size:22px;line-height:1;pointer-events:none}
+.inbox-search input{font-size:13px;border-radius:12px;padding:9px 10px 9px 34px;background:#0d1d2b;border-color:#263e51}
+.inbox .tabs{gap:4px;padding:4px 12px 10px}
+.inbox .tabs button{border:0;border-radius:9px;background:transparent;font-weight:650;font-size:12px;padding:8px 4px}
+.inbox .tabs button.active{background:#23445a;color:var(--ice);box-shadow:inset 0 0 0 1px #77caff44}
+.inbox #threads{padding:2px 9px}
+.inbox .thread-row{gap:10px;padding:9px 8px;min-height:73px;margin:3px 0;border-radius:14px;background:#ffffff03;border:1px solid transparent;align-items:center;color:var(--text)!important}
+.inbox .thread-row:hover,.inbox .thread-row.active{background:#1b3549aa;border-color:#77caff30}
+.inbox .thread-row.unread{background:#193a50aa;border-color:#77caff44}
+.inbox .thread-avatar-wrap{position:relative;display:block;width:42px;height:42px;flex:none}
+.inbox .thread-avatar-wrap .avatar{width:100%;height:100%;border-radius:50%;border:1px solid #87a7be55;font-size:17px}
+.inbox .thread-avatar-wrap .avatar.female{border-color:#ffa0d666}
+.inbox .thread-avatar-wrap .avatar.male{border-color:#77caff66}
+.inbox .thread-avatar-wrap .status-dot{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border:2px solid var(--panel);box-sizing:content-box}
+.inbox .thread-details{display:flex;flex-direction:column;gap:2px;min-width:0}
+.inbox .thread-details strong{font-size:14px;line-height:1.2}
+.inbox .thread-details .thread-presence,.inbox .thread-details .thread-presence .presence-label{font-size:10px!important;line-height:1.15;font-weight:650}
+.inbox .thread-details .thread-preview{font-size:12px;line-height:1.3;color:#b1c6d6}
+.inbox .thread-row.unread .thread-preview{font-weight:650;color:var(--text)}
+.inbox .thread-extra{align-self:stretch;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:6px;max-width:70px;flex:none}
+.inbox .thread-time{font-size:10px;white-space:nowrap;line-height:1.2;color:var(--muted);font-variant-numeric:tabular-nums}
+.inbox .thread-row.unread .thread-time{color:var(--ice);font-weight:700}
+.inbox .thread-flags{display:flex;align-items:center;justify-content:flex-end;gap:4px;line-height:1}
+.inbox .thread-flags .badge{min-width:17px;text-align:center;padding:3px 5px}
+.inbox .thread-pin,.inbox .thread-favorite{font-size:12px;color:#ffd082}
+.inbox .self{gap:10px;padding:11px 13px;background:#0b182733}
+.inbox .self .avatar{border-radius:50%;border:1px solid #77caff55}
+.inbox .self .icon{border-radius:50%}
+@media(min-width:731px) and (max-width:980px){.inbox .thread-row{gap:6px;padding:8px 5px}.inbox .thread-avatar-wrap{width:34px;height:34px}.inbox .thread-details strong{font-size:12px}.inbox .thread-details .thread-preview{font-size:11px}.inbox .thread-extra{max-width:52px}}
+@media(max-width:730px){.inbox .side-head{padding:14px 14px 10px}.inbox .side-head h2{font-size:20px}.inbox .inbox-search{margin-inline:14px}.inbox .tabs{padding-inline:14px}.inbox #threads{padding:3px 10px}.inbox .thread-row{gap:11px;padding:10px;min-height:76px}.inbox .thread-avatar-wrap{width:47px;height:47px}.inbox .thread-details strong{font-size:15px}.inbox .thread-details .thread-preview{font-size:13px}.inbox .thread-time{font-size:11px}.inbox .self{padding:10px 14px}}
