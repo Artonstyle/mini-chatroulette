@@ -94,6 +94,6 @@
 .messages .bubble .time{display:inline-block;vertical-align:baseline;white-space:nowrap;line-height:1.2;padding:0;min-width:0;min-height:0;height:auto;margin:0 0 0 4px;border:0;border-radius:3px;background:transparent;font-size:10px;font-weight:400;text-align:right}
 .messages .bubble .time:hover{text-decoration:underline;text-underline-offset:2px}
 .messages .bubble .reaction-row{margin-top:3px;gap:3px}
-.messages .bubble .reaction-chip{padding:0 5px}
+.messages .bubble .reaction-chip{padding:0 2px;background:transparent;border:0;border-radius:0;font-size:14px;line-height:1.2}
 .messages .bubble .reply-quote{margin:2px 0 5px;padding:4px 7px;border-radius:6px}
 .messages .bubble .reply-text{line-height:1.3}
