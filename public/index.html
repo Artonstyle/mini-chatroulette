@@ -484,7 +484,28 @@
     @media(prefers-reduced-motion:reduce) {
       .ice-radar::before,.ice-radar::after { animation:none; opacity:.2; transform:scale(1.3); }
     }
-    /* Mode selection: separate from existing WebRTC controls and the installed app. */
+    /* Borderless setup, shared with the mode selection. Active video and classic style stay unchanged. */
+    html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form {
+      background:transparent !important; border:0 !important; border-radius:0 !important;
+      box-shadow:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+    }
+    html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .online-right {
+      border:0 !important; background:rgba(38,101,77,.26) !important; color:#a0e9c2 !important;
+    }
+    html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form :is(#rouletteNickname,#locationText,#country,.mobile-inline-select-btn) {
+      background:#142c3e !important; border:1px solid transparent !important; box-shadow:none !important;
+      border-radius:13px !important; color:#effaff !important;
+    }
+    html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .galaxy-choices button {
+      background:#142a3b; border-color:transparent; border-radius:13px; box-shadow:none;
+    }
+    html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form .galaxy-choices button[aria-pressed="true"] {
+      background:#23516b; border-color:#70cde955; color:#ecfcff; box-shadow:inset 0 0 0 1px #78dcf319;
+    }
+    html.roulette-galaxy body:not(.chatting) .local-video-wrap .profile-form :is(input,select,button):focus-visible {
+      outline:2px solid #9be9ff !important; outline-offset:2px !important;
+    }
+        /* Mode selection: separate from existing WebRTC controls and the installed app. */
     #communityLanding { display:none; }
     html.community-landing:not(.mini-native-app) body > :not(#communityLanding):not(script) { visibility:hidden !important; }
     html.community-landing:not(.mini-native-app) #communityLanding { display:grid; }
