@@ -668,7 +668,7 @@
   <section class="videos">
     <div class="video-container">
       <div class="local-video-wrap">
-        <video id="localVideo" autoplay muted playsinline></video>
+        <video id="localVideo" autoplay muted playsinline webkit-playsinline></video>
 
         <div class="local-video-controls">
           <button class="video-icon-btn" id="btnMute" disabled aria-label="Mikrofon stummschalten" title="Mikrofon stummschalten"></button>
@@ -729,6 +729,7 @@
               </label>
 
               <button class="btn-start" disabled>Start</button>
+              <p id="cameraStartNotice" role="alert" hidden style="margin:3px 0;color:#ffb5ad;font:500 13px/1.35 system-ui,sans-serif;overflow-wrap:anywhere"></p>
               <a class="community-switch-link" href="/community.html">Lieber schreiben? Zum Textchat →</a>
             </div>
 
@@ -741,7 +742,7 @@
       </div>
 
       <div class="remote-wrap">
-        <video id="remoteVideo" autoplay playsinline></video>
+        <video id="remoteVideo" autoplay playsinline webkit-playsinline></video>
 
         <div id="matchMetaBar" class="match-meta-bar"></div>
         <div class="ice-live-chip" aria-hidden="true">
@@ -1564,7 +1565,7 @@
     </form>
   </dialog>
   <script src="age-consent.js?v=1"></script>
-  <script src="client.js?v=20261223-age1"></script>
+  <script src="client.js?v=20261223-ioscam1"></script>
   <script src="meeting-layout.js?v=20261001-09"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=20260408-01"></script>
