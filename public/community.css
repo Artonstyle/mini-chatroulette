@@ -84,3 +84,16 @@
 .bubble.reply-highlight{animation:replyFlash 1.65s ease-out}
 @keyframes replyFlash{0%,30%{box-shadow:0 0 0 3px var(--ice)}100%{box-shadow:0 0 0 0 transparent}}
 @media(prefers-reduced-motion:reduce){.bubble.reply-highlight{animation:none;outline:2px solid var(--ice);outline-offset:2px}}
+
+/* Compact conversation bubbles. Message actions: long press, right click or time. */
+.messages{gap:7px}
+.messages .bubble{padding:7px 10px;border-radius:15px;line-height:1.35;max-width:83%}
+.messages .bubble.grouped{margin-top:-3px}
+.messages .bubble .bubble-name{margin-bottom:3px;line-height:1.2}
+.messages .message-line{white-space:pre-wrap;overflow-wrap:anywhere}
+.messages .bubble .time{display:inline-block;vertical-align:baseline;white-space:nowrap;line-height:1.2;padding:0;min-width:0;min-height:0;height:auto;margin:0 0 0 4px;border:0;border-radius:3px;background:transparent;font-size:10px;font-weight:400;text-align:right}
+.messages .bubble .time:hover{text-decoration:underline;text-underline-offset:2px}
+.messages .bubble .reaction-row{margin-top:3px;gap:3px}
+.messages .bubble .reaction-chip{padding:0 5px}
+.messages .bubble .reply-quote{margin:2px 0 5px;padding:4px 7px;border-radius:6px}
+.messages .bubble .reply-text{line-height:1.3}
