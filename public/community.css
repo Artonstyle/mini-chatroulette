@@ -68,3 +68,19 @@
 #joinView .join-card .primary{border-radius:14px;min-height:48px}
 @media(max-width:730px){#joinView{padding:24px 20px;align-items:center}#joinView .join-card{padding:0}}
 @media(max-width:350px){#joinView{padding-inline:15px}}
+
+/* Reply references are resolved from the local conversation, not copied. */
+.reply-quote{display:block;width:100%;max-width:100%;min-width:0;margin:3px 0 8px;padding:7px 10px;border:0;border-left:3px solid var(--ice);border-radius:8px;background:#07131f60;text-align:left;color:var(--text);font:inherit;white-space:normal;overflow:hidden}
+.reply-quote.quote-male{border-left-color:var(--blue)}.reply-quote.quote-female{border-left-color:var(--pink)}
+.reply-name{display:block;font-size:12px;line-height:1.35;color:var(--ice);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.quote-male .reply-name{color:var(--blue)}.quote-female .reply-name{color:var(--pink)}
+.reply-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;white-space:normal;font-size:12px;line-height:1.45;color:#c5d6e3}
+.reply-draft{display:flex;align-items:center;gap:12px;padding:9px 14px;background:var(--panel);border-top:1px solid var(--line);flex:none}
+.reply-draft-copy{flex:1;min-width:0;border-left:3px solid var(--ice);padding:3px 9px;border-radius:4px;background:#07131f40}
+.reply-draft-copy strong{display:block;color:var(--ice);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reply-draft[data-gender="m"] .reply-draft-copy{border-left-color:var(--blue)}.reply-draft[data-gender="m"] .reply-draft-copy strong{color:var(--blue)}
+.reply-draft[data-gender="f"] .reply-draft-copy{border-left-color:var(--pink)}.reply-draft[data-gender="f"] .reply-draft-copy strong{color:var(--pink)}
+.reply-draft #replyCancel{flex:none;width:36px;height:36px;font-size:23px}
+.bubble.reply-highlight{animation:replyFlash 1.65s ease-out}
+@keyframes replyFlash{0%,30%{box-shadow:0 0 0 3px var(--ice)}100%{box-shadow:0 0 0 0 transparent}}
+@media(prefers-reduced-motion:reduce){.bubble.reply-highlight{animation:none;outline:2px solid var(--ice);outline-offset:2px}}
