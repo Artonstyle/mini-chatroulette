@@ -7,7 +7,8 @@ function presenceFor(id){const u=users.get(id);return u&&ws?.readyState===WebSoc
 function presenceLabel(id){const state=presenceFor(id);return node("span","presence-label "+state,statusText[state])}
 function canSend(id){return !!id&&users.has(id)&&!prefs.blocks.includes(id)&&ws?.readyState===WebSocket.OPEN}
 function saveDraft(){if(!selected)return;const value=$("messageInput").value;if(value){drafts.delete(selected);drafts.set(selected,value);while(drafts.size>100)drafts.delete(drafts.keys().next().value)}else drafts.delete(selected)}
-const users=new Map(), threads=new Map(), drafts=new Map();
+const users=new Map(), threads=new Map(), drafts=new Map(), replyDrafts=new Map();
+const validReplyId=id=>typeof id==="string"&&/^[a-zA-Z0-9-]{16,64}$/.test(id);
 let onlineCount=0,self=null,selected=null,ws=null,desired=false,retry=0,retryTimer=0,filter="all",inboxFilter="all",db=null,storageWarned=false,typingTimer=0,lastTyping=0;
 let prefs={name:"",gender:"",city:"",status:"online",age:"",interests:"",bio:"",photo:"",theme:"ice",sound:"on",blocks:[],favorites:[],pins:[]};
 try{const p=JSON.parse(localStorage.getItem(PREF)||"null");if(p&&typeof p==="object"){for(const k of ["name","gender","city","status","age","interests","bio","photo","theme","sound"])if(typeof p[k]==="string")prefs[k]=p[k];for(const k of ["blocks","favorites","pins"])if(Array.isArray(p[k]))prefs[k]=p[k].filter(v=>typeof v==="string").slice(0,200)}}catch{}
@@ -173,15 +174,44 @@ function renderLists(){
     const unread=[...threads.values()].reduce((sum,t)=>sum+t.unread,0);$("totalUnread").textContent=unread||"";$("mobileUnread").textContent=unread?"("+unread+")":"";
 }
 function renderHeader(){const t=threads.get(selected);if(!t)return;const u=users.get(selected)||t.user;avatar($("partnerAvatar"),u);$("partnerName").textContent=title(u);$("partnerName").className=color(u);$("partnerStatus").replaceChildren(presenceLabel(u.id),document.createTextNode((u.city?" · "+u.city:"")+" · Gast"));$("starButton").textContent=prefs.favorites.includes(u.id)?"★":"☆";$("pinButton").textContent=prefs.pins.includes(u.id)?"Anheftung lösen":"Chat anheften";const available=canSend(u.id);$("messageInput").disabled=false;$("sendButton").disabled=!available;$("sendButton").title=available?"Senden":"Senden erst möglich, wenn der Nutzer online ist";$("privateCallButton").disabled=!available||!!callState||u.status==="busy";$("messageInput").placeholder="Nachricht schreiben...";$("composerHint").hidden=available;}
-function renderMessages(){const t=threads.get(selected);if(!t)return;const container=$("messages");const items=[node("div","event","Privater Chat · Verlauf auf diesem Gerät")];for(const m of t.messages.slice(-500)){const sender=m.mine?self||{name:prefs.name,gender:prefs.gender}:t.user;
+function replySource(t,id){return validReplyId(id)?t?.messages.find(m=>m.id===id):null;}
+function replyInfo(t,id){
+    const original=replySource(t,id);
+    if(!original)return {name:"Nachricht",text:"Original auf diesem Gerät nicht verfügbar.",gender:""};
+    if(original.deleted)return {name:"Nachricht",text:"Diese Nachricht wurde gelöscht.",gender:""};
+    const sender=original.mine?self||prefs:t.user;
+    const name=original.senderName||sender?.name||(original.mine?"Ich":"Partner");
+    const gender=original.senderGender||sender?.gender||"";
+    return {name,text:typeof original.text==="string"?original.text:"",gender};
+}
+function makeReplyQuote(t,id){
+    const q=replyInfo(t,id),b=node("button","reply-quote"+(q.gender==="m"?" quote-male":q.gender==="f"?" quote-female":""));
+    b.type="button";b.append(node("strong","reply-name",q.name),node("span","reply-text",q.text));
+    b.setAttribute("aria-label","Zitierte Nachricht: "+q.name);
+    b.onclick=()=>{const target=Array.from($("messages").querySelectorAll("[data-message-id]")).find(el=>el.dataset.messageId===id);
+        if(!target){notify("Die ursprüngliche Nachricht ist auf diesem Gerät nicht verfügbar.");return}
+        target.scrollIntoView({block:"center",behavior:"auto"});target.classList.remove("reply-highlight");void target.offsetWidth;target.classList.add("reply-highlight");
+    };
+    return b;
+}
+function renderReplyDraft(){
+    const t=threads.get(selected),id=replyDrafts.get(selected),original=replySource(t,id);
+    if(!original||original.deleted){if(selected)replyDrafts.delete(selected);$("replyDraft").hidden=true;return}
+    const q=replyInfo(t,id);
+    $("replyDraftName").textContent=q.name;$("replyDraftText").textContent=q.text;
+    $("replyDraft").dataset.gender=q.gender;$("replyDraft").hidden=false;
+}
+function renderMessages(){const t=threads.get(selected);if(!t)return;renderReplyDraft();const container=$("messages");const items=[node("div","event","Privater Chat · Verlauf auf diesem Gerät")];for(const m of t.messages.slice(-500)){const sender=m.mine?self||{name:prefs.name,gender:prefs.gender}:t.user;
         const senderName=typeof m.senderName==="string"&&m.senderName?m.senderName:sender?.name||(m.mine?"Ich":"Partner");
         const senderGender=["m","f"].includes(m.senderGender)?m.senderGender:sender?.gender;
         const senderClass=senderGender==="m"?" sender-male":senderGender==="f"?" sender-female":"";
         let b=node("div","bubble"+(m.mine?" mine":"")+senderClass+(m.deleted?" deleted":"")+(m.flirt&&!m.deleted?" flirt":"")+(m.state==="read"?" read":m.state==="failed"?" failed":""));
+        b.dataset.messageId=m.id;
         b.append(node("div","bubble-name",(senderGender==="m"?"♂ ":senderGender==="f"?"♀ ":"")+senderName));
+        if(!m.deleted&&validReplyId(m.replyTo)&&m.replyTo!==m.id)b.append(makeReplyQuote(t,m.replyTo));
         b.append(node("div","message-body",m.deleted?"Diese Nachricht wurde gelöscht.":m.text));b.append(node("div","time",time(m.at)+(m.edited&&!m.deleted?" · bearbeitet":"")+(m.mine?({pending:" · …",sent:" · ✓",read:" · ✓✓",failed:" · Nicht gesendet"}[m.state]||""):"")));addReactionUI(b,m,t.user.id);items.push(b)}if(!t.messages.length)items.push(node("p","event","Schreib eine erste Nachricht."));container.replaceChildren(...items);container.scrollTop=container.scrollHeight}
 function openChat(u){if(prefs.blocks.includes(u.id))return;saveDraft();const t=getThread(u);selected=u.id;$("messageInput").value=drafts.get(u.id)||"";$("empty").hidden=true;$("chat").hidden=false;$("typing").textContent="";$("emojiPanel").hidden=true;mobile("chat");renderHeader();renderMessages();readThread(t);renderLists()}
-function hideChat(){saveDraft();selected=null;$("messageInput").value="";$("chat").hidden=true;$("empty").hidden=false;mobile("people");renderLists()}
+function hideChat(){saveDraft();selected=null;renderReplyDraft();$("messageInput").value="";$("chat").hidden=true;$("empty").hidden=false;mobile("people");renderLists()}
 function refresh(){renderLists();if(selected)renderHeader()}
 function profileSelf(){if(!self)return;$("selfName").textContent=self.name;avatar($("selfAvatar"),self);prefs.name=self.name;prefs.gender=self.gender;prefs.city=self.city;prefs.status=self.status;for(const k of ["age","interests","bio"])if(typeof self[k]==="string")prefs[k]=self[k];savePrefs()}
 let pendingLoad=Promise.resolve();
@@ -192,7 +222,7 @@ function handle(d){
     if(typeof d.type==="string"&&d.type.startsWith("call-")){handleCallEvent(d);return;}
     if(d.type==="welcome"){
         const previous=self?.id,requested=prefs.name;self=d.self;users.clear();visitors.clear();renderVisitors();photoCache.clear();photoRequested.clear();for(const u of d.users)users.set(u.id,u);profileSelf();if(prefs.photo)submitPhoto(prefs.photo);if(requested&&requested!==self.name)notify("Dein Nutzername: "+self.name);retry=0;setConnection("Textchat online",true);$("joinView").hidden=true;$("workspace").hidden=false;
-        if(previous!==self.id){threads.clear();pendingLoad=readLocal(self.id).then(()=>{refresh();if(selected)renderMessages()})}
+        if(previous!==self.id){threads.clear();replyDrafts.clear();renderReplyDraft();pendingLoad=readLocal(self.id).then(()=>{refresh();if(selected)renderMessages()})}
         refresh();
     }else if(d.type==="profile"){self=d.self;profileSelf();refresh()}
     else if(d.type==="profile-visit"){if(!prefs.blocks.includes(d.from.id)){visitors.delete(d.from.id);visitors.set(d.from.id,{user:d.from,at:d.at});while(visitors.size>20)visitors.delete(visitors.keys().next().value);renderVisitors()}}
@@ -204,7 +234,7 @@ function handle(d){
     else if(d.type==="photo-error"){pendingPhoto=null;clearTimeout(photoAckTimer);notify(d.message)}
     else if(d.type==="upsert"){if(users.get(d.user.id)?.photoVersion!==d.user.photoVersion)clearPhoto(d.user.id);users.set(d.user.id,d.user);if(contactId===d.user.id&&$("contactDialog").open)avatar($("contactAvatar"),d.user);const t=threads.get(d.user.id);if(t){t.user=d.user;persist(t)}refresh()}
     else if(d.type==="leave"){users.delete(d.id);clearPhoto(d.id);if(contactId===d.id&&$("contactDialog").open)paintAvatar($("contactAvatar"),"",$("contactAvatar").dataset.photoInitial||"?");refresh();if(contactId===d.id&&$("contactDialog").open){$("contactNotice").textContent="Nutzer ist gerade nicht erreichbar.";$("contactHeart").disabled=$("contactWink").disabled=true;$("contactInterestsBox").hidden=$("contactBioBox").hidden=true}}
-    else if(d.type==="message"){const person=d.from;if(prefs.blocks.includes(person.id))return;pendingLoad.then(()=>{if(!self)return;users.set(person.id,person);const t=getThread(person);if(t.messages.some(m=>m.id===d.id))return;t.messages.push({id:d.id,text:d.text,at:d.at,mine:false,read:false,senderName:person.name,senderGender:person.gender});if(!activeConversation(person.id))t.unread++;else readThread(t);playNotice();persist(t);if(selected===person.id)renderMessages();refresh()})}
+    else if(d.type==="message"){const person=d.from;if(prefs.blocks.includes(person.id))return;pendingLoad.then(()=>{if(!self)return;users.set(person.id,person);const t=getThread(person);if(t.messages.some(m=>m.id===d.id))return;t.messages.push({id:d.id,text:d.text,at:d.at,mine:false,read:false,senderName:person.name,senderGender:person.gender,...(validReplyId(d.replyTo)&&d.replyTo!==d.id?{replyTo:d.replyTo}:{})});if(!activeConversation(person.id))t.unread++;else readThread(t);playNotice();persist(t);if(selected===person.id)renderMessages();refresh()})}
     else if(d.type==="profile-detail"){if($("contactDialog").open&&contactId===d.user.id&&users.has(d.user.id)&&!prefs.blocks.includes(d.user.id))showContact(d.user,true)}
     else if(d.type==="flirt"||d.type==="flirt-sent"){const mine=d.type==="flirt-sent",person=mine?users.get(d.to)||threads.get(d.to)?.user:d.from;if(!person||prefs.blocks.includes(person.id)||!["heart","wink"].includes(d.kind))return;pendingLoad.then(()=>{if(!self||prefs.blocks.includes(person.id))return;const t=getThread(users.get(person.id)||person);if(t.messages.some(m=>m.id===d.id))return;const heart=d.kind==="heart";const text=mine?(heart?"Ein Herz gesendet ❤️":"Ein Zwinkern gesendet 😉"):(heart?"Schickt dir ein Herz ❤️":"Zwinkert dir zu 😉");t.messages.push({id:d.id,text,at:d.at,mine,flirt:true,state:mine?"sent":undefined,read:false,senderName:mine?self.name:person.name,senderGender:mine?self.gender:person.gender});if(!mine){if(!activeConversation(person.id))t.unread++;else readThread(t);notify(person.name+(heart?" schickt dir ein Herz ❤️":" zwinkert dir zu 😉"))}else{if($("contactDialog").open&&contactId===person.id)$("contactNotice").textContent=heart?"Herz gesendet ❤️":"Zwinkern gesendet 😉";notify(heart?"Herz gesendet ❤️":"Zwinkern gesendet 😉")}persist(t);if(selected===person.id)renderMessages();refresh()})}
     else if(d.type==="sent"||d.type==="failed"||d.type==="read"){for(const t of threads.values()){const m=t.messages.find(m=>m.mine&&m.id===d.id&&(d.type!=="read"||t.user.id===d.from));if(!m)continue;m.state=d.type==="sent"?(m.state==="read"?"read":"sent"):d.type==="read"?"read":"failed";if(d.at)m.at=d.at;persist(t);if(selected===t.user.id)renderMessages();break}if(d.type==="failed")notify(d.message||"Nachricht konnte nicht gesendet werden.")}
@@ -233,7 +263,7 @@ window.addEventListener("pageshow",syncAgeConfirmation);
 window.addEventListener("storage",e=>{if(e.key==="mini-age-confirmed-v1"||e.key===null)syncAgeConfirmation();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncAgeConfirmation();});
 $("joinForm").onsubmit=async e=>{e.preventDefault();unlockSound();if(!ageCheckbox.checked||!window.MiniAgeConsent.has()){syncAgeConfirmation();$("joinError").textContent="Bitte bestätige, dass du mindestens 18 Jahre alt bist.";ageCheckbox.focus();return;}if(!["m","f"].includes($("joinGender").value)){$("joinError").textContent="Bitte wähle Mann oder Frau.";$("joinGender").focus();return;}if(ws?.readyState===WebSocket.CONNECTING||ws?.readyState===WebSocket.OPEN)return;prefs.name=$("joinName").value.trim();prefs.gender=$("joinGender").value;prefs.city=$("joinCity").value.trim();savePrefs();$("joinError").textContent="";desired=true;await openDb();connect()};
-$("messageForm").onsubmit=e=>{e.preventDefault();const text=$("messageInput").value.trim(),t=threads.get(selected);if(!text||!t)return;if(!canSend(selected)){notify("Nutzer ist offline. Dein Entwurf bleibt erhalten.");return;}const id=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");const m={id,text,at:Date.now(),mine:true,state:"pending",senderName:self?.name||prefs.name||"Ich",senderGender:self?.gender||prefs.gender};t.messages.push(m);if(!send({type:"message",to:selected,text,id})){m.state="failed";notify("Keine Verbindung.");}else {$("messageInput").value="";saveDraft()}persist(t);renderMessages();renderLists()};
+$("messageForm").onsubmit=e=>{e.preventDefault();const text=$("messageInput").value.trim(),t=threads.get(selected);if(!text||!t)return;if(!canSend(selected)){notify("Nutzer ist offline. Dein Entwurf bleibt erhalten.");return;}const id=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");const replyTo=replyDrafts.get(selected),original=replySource(t,replyTo),reference=original&&!original.deleted?{replyTo}:{};const m={id,text,at:Date.now(),mine:true,state:"pending",senderName:self?.name||prefs.name||"Ich",senderGender:self?.gender||prefs.gender,...reference};t.messages.push(m);if(!send({type:"message",to:selected,text,id,...reference})){m.state="failed";notify("Keine Verbindung.");}else {replyDrafts.delete(selected);$("messageInput").value="";saveDraft()}persist(t);renderMessages();renderLists()};
 $("messageInput").oninput=()=>{saveDraft();if(Date.now()-lastTyping>1200&&canSend(selected)){lastTyping=Date.now();send({type:"typing",to:selected})}};
 document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderLists()});
 document.querySelectorAll("[data-inbox]").forEach(b=>b.onclick=()=>{inboxFilter=b.dataset.inbox;document.querySelectorAll("[data-inbox]").forEach(x=>x.classList.toggle("active",x===b));renderLists()});
@@ -300,7 +330,7 @@ function updateMessageThread(t){persist(t);renderLists();if(selected===t.user.id
 function applyMessageAction(m,kind,text){
     if(!m||m.deleted)return false;
     if(kind==="edit"&&!m.flirt&&typeof text==="string"&&text.trim()&&text.length<=2000){m.text=text.trim();m.edited=true;return true}
-    if(kind==="delete"){m.text="";m.deleted=true;delete m.edited;delete m.myReaction;delete m.peerReaction;return true}
+    if(kind==="delete"){m.text="";m.deleted=true;delete m.replyTo;delete m.edited;delete m.myReaction;delete m.peerReaction;return true}
     return false;
 }
 function receiveMessageAction(d){
@@ -338,6 +368,7 @@ function requestMessageAction(t,kind,text){
 function openMessageActions(id,peer){
     const t={id,peer},m=actionMessage(t);if(!m)return;
     actionTarget=t;const eligible=remoteActionAllowed(t,m);
+    $("messageReply").hidden=!!m.deleted||m.mine&&["pending","failed"].includes(m.state);
     $("messageCopy").hidden=!!m.deleted;
     $("messageReact").hidden=!!m.deleted||!canSend(peer)||m.mine&&["pending","failed"].includes(m.state);
     $("messageEdit").hidden=!m.mine||!!m.flirt||!!m.deleted;
@@ -347,6 +378,14 @@ function openMessageActions(id,peer){
     $("messageActionHint").hidden=!m.mine||!!m.deleted||eligible;
     if(!$("messageActionDialog").open&&!$("messageEditDialog").open&&!$("reactionDialog").open)$("messageActionDialog").showModal();
 }
+$("messageReply").onclick=()=>{
+    const a=actionTarget,m=actionMessage(a);
+    if(!m||m.deleted||a.peer!==selected||m.mine&&["pending","failed"].includes(m.state))return;
+    replyDrafts.delete(a.peer);replyDrafts.set(a.peer,a.id);
+    while(replyDrafts.size>100)replyDrafts.delete(replyDrafts.keys().next().value);
+    $("messageActionDialog").close();renderReplyDraft();$("messageInput").focus();
+};
+$("replyCancel").onclick=()=>{if(selected)replyDrafts.delete(selected);renderReplyDraft();$("messageInput").focus()};
 $("messageCopy").onclick=async()=>{
     const m=actionMessage(actionTarget);if(!m||m.deleted)return;
     try{if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(m.text);$("messageActionDialog").close();notify("Nachricht kopiert.")}
