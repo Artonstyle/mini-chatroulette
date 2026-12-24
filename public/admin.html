@@ -302,6 +302,41 @@
       .admin-nav a{font-size:9px}
     }
   </style>
+  <meta name="theme-color" content="#17152c">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="icon" type="image/png" href="/galaxy-admin-icon-192.png">
+  <link rel="apple-touch-icon" href="/galaxy-admin-icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Galaxy Admin">
+  <script>
+    // The main chat PWA has root scope on the public domain. Use the existing
+    // separate Render origin for the admin PWA so Chrome can distinguish them.
+    if(location.hostname==="mini-chatroulette.onrender.com"){
+      document.documentElement.classList.add("admin-pwa-origin");
+      const manifest=document.createElement("link");
+      manifest.rel="manifest";
+      manifest.href="/admin.webmanifest";
+      document.head.appendChild(manifest);
+    }
+  </script>
+  <style>
+    .admin-app-help{margin-top:7px;min-width:0;color:#b9c9e5;font-size:13px;line-height:1.55;border:1px solid #3c3657;background:#1a2035;border-radius:11px;padding:7px 11px}
+    .admin-app-help summary{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;font-weight:650;color:#d9c8ff;list-style:none}
+    .admin-app-help summary::-webkit-details-marker{display:none}
+    .admin-app-help summary img{width:26px;height:26px;border-radius:7px}
+    .admin-app-help summary::after{content:"＋";margin-left:auto;color:#c9b5ff}
+    .admin-app-help[open] summary::after{content:"−"}
+    .admin-app-help p{margin:8px 0}
+    .admin-app-help .admin-install-transfer{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#d7c7ff;color:#24163f;border-radius:9px;padding:8px 12px;text-decoration:none;font-weight:700}
+    .admin-app-help .admin-install-local{display:none}
+    .admin-pwa-origin .admin-app-help .admin-install-local{display:block}
+    .admin-pwa-origin .admin-app-help .admin-install-other{display:none}
+    .admin-app-help .admin-native-install{min-height:44px;width:100%;margin:5px 0;background:#d7c7ff;color:#24163f;font-weight:700}
+    .admin-app-help [hidden],.admin-app-help[hidden]{display:none!important}
+    @media(display-mode:standalone){.admin-app-help{display:none!important}}
+    @media(min-width:901px){.topbar>.admin-app-help{max-width:290px}}
+    @media(max-width:900px){.topbar>.admin-app-help{width:100%;margin-top:0}}
+  </style>
 </head>
 <body>
   <div class="shell">
@@ -316,6 +351,11 @@
         <button id="loginBtn" class="btn-primary" type="button">Einloggen</button>
       </div>
       <div id="loginError" class="error"></div>
+      <details class="admin-app-help">
+  <summary><img src="/galaxy-admin-icon-192.png" alt="">Galaxy Admin installieren</summary>
+  <div class="admin-install-other"><p>Öffne die separate Admin-Adresse direkt in Chrome, damit die Chat-App und die Admin-App getrennt installiert werden können.</p><a class="admin-install-transfer" href="https://mini-chatroulette.onrender.com/admin.html">Admin-App zur Installation öffnen ↗</a></div>
+  <div class="admin-install-local"><button class="admin-native-install" type="button" hidden>Jetzt installieren</button><p>In Chrome oben rechts auf ⋮ tippen und <strong>App installieren</strong> oder <strong>Zum Startbildschirm hinzufügen</strong> auswählen.</p><p>Auf dem iPhone in Safari: Teilen → Zum Home-Bildschirm hinzufügen.</p><p class="admin-install-status" role="status" hidden></p></div>
+</details>
     </section>
 
     <section class="dashboard" id="dashboard">
@@ -327,11 +367,16 @@
         <div class="actions">
           <button id="refreshBtn" class="btn-ghost" type="button">Aktualisieren</button>
           <button id="logoutBtn" class="btn-danger" type="button">Logout</button>
-          <a class="mobile-site-link" href="/">Zur Website ↗</a>
+          <a class="mobile-site-link" href="https://galaxy-chatroulette.de/">Zur Website ↗</a>
         </div>
+        <details class="admin-app-help">
+  <summary><img src="/galaxy-admin-icon-192.png" alt="">Galaxy Admin installieren</summary>
+  <div class="admin-install-other"><p>Öffne die separate Admin-Adresse direkt in Chrome, damit die Chat-App und die Admin-App getrennt installiert werden können.</p><a class="admin-install-transfer" href="https://mini-chatroulette.onrender.com/admin.html">Admin-App zur Installation öffnen ↗</a></div>
+  <div class="admin-install-local"><button class="admin-native-install" type="button" hidden>Jetzt installieren</button><p>In Chrome oben rechts auf ⋮ tippen und <strong>App installieren</strong> oder <strong>Zum Startbildschirm hinzufügen</strong> auswählen.</p><p>Auf dem iPhone in Safari: Teilen → Zum Home-Bildschirm hinzufügen.</p><p class="admin-install-status" role="status" hidden></p></div>
+</details>
       </div>
 
-      <nav class="admin-nav" aria-label="Dashboard-Bereiche"><div class="admin-nav-brand">Galaxy Chatroulette<span>Administration</span></div><a href="#overview">Übersicht</a><a href="#live-users">Live-Nutzer</a><a href="#registered-users">Registrierte Nutzer</a><a href="#moderation">Meldungen</a><a href="#blocked-users">Sperrliste</a><a href="/" class="admin-site-link">Zur Website ↗</a></nav>
+      <nav class="admin-nav" aria-label="Dashboard-Bereiche"><div class="admin-nav-brand">Galaxy Chatroulette<span>Administration</span></div><a href="#overview">Übersicht</a><a href="#live-users">Live-Nutzer</a><a href="#registered-users">Registrierte Nutzer</a><a href="#moderation">Meldungen</a><a href="#blocked-users">Sperrliste</a><a href="https://galaxy-chatroulette.de/" class="admin-site-link">Zur Website ↗</a></nav>
       <div class="stats">
         <div class="panel stat"><div class="muted">Videochat online</div><strong id="statOnline">–</strong></div>
         <div class="panel stat"><div class="muted">Textchat online</div><strong id="statTextOnline">–</strong></div>
@@ -783,5 +828,27 @@
       document.querySelectorAll('.admin-nav a[href^="#"]').forEach(link=>link.addEventListener("click",()=>{if(link.hash===location.hash)scrollTop();}));
     })();
   </script>
+<script>
+(() => {
+  if(!document.documentElement.classList.contains("admin-pwa-origin"))return;
+  const panels=[...document.querySelectorAll(".admin-app-help")];
+  const buttons=[...document.querySelectorAll(".admin-native-install")];
+  const statuses=[...document.querySelectorAll(".admin-install-status")];
+  let pending=null,installed=false,busy=false;
+  const standalone=()=>window.matchMedia("(display-mode: standalone)").matches||window.matchMedia("(display-mode: fullscreen)").matches||navigator.standalone===true;
+  const update=()=>{for(const panel of panels)panel.hidden=installed||standalone();for(const b of buttons){b.hidden=!pending||installed;b.disabled=busy;}};
+  const tell=text=>{for(const n of statuses){n.textContent=text;n.hidden=false;}};
+  window.addEventListener("beforeinstallprompt",event=>{if(standalone())return;event.preventDefault();pending=event;update()});
+  window.addEventListener("appinstalled",()=>{installed=true;pending=null;update()});
+  for(const button of buttons)button.addEventListener("click",async()=>{
+    if(!pending||busy)return;
+    const event=pending;pending=null;busy=true;update();
+    try {await event.prompt();const choice=await event.userChoice;tell(choice.outcome==="accepted"?"Installation bestätigt. Öffne anschließend Galaxy Admin über dein Startbildschirm-Symbol.":"Du kannst die App jederzeit über das Chrome-Menü installieren.");}
+    catch {tell("Der direkte Dialog ist nicht verfügbar. Verwende bitte das Chrome-Menü.")}
+    finally {busy=false;update();}
+  });
+  update();
+})();
+</script>
 </body>
 </html>

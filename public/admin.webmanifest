@@ -1,0 +1,26 @@
+{
+  "id": "/admin.html",
+  "name": "Galaxy Admin",
+  "short_name": "Galaxy Admin",
+  "description": "Geschützter Adminbereich für Galaxy Chatroulette.",
+  "lang": "de",
+  "start_url": "/admin.html",
+  "scope": "/admin.html",
+  "display": "standalone",
+  "background_color": "#0b1017",
+  "theme_color": "#17152c",
+  "icons": [
+    {
+      "src": "/galaxy-admin-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/galaxy-admin-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
