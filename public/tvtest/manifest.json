@@ -1,0 +1,17 @@
+{
+  "name": "Arton TV Push",
+  "short_name": "Arton TV Push",
+  "start_url": "/tvtest/",
+  "scope": "/tvtest/",
+  "display": "standalone",
+  "background_color": "#07192d",
+  "theme_color": "#07192d",
+  "icons": [
+    {
+      "src": "/galaxy-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ],
+  "gcm_sender_id": "103953800507"
+}
