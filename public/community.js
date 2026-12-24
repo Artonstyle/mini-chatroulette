@@ -3,8 +3,8 @@
 const $=id=>document.getElementById(id);
 const PREF="mini-community-profile-v1", SECRET="mini-community-secret-v1";
 const RESUME_KEY="mini-community-join-v1",RESUME_TTL=24*60*60*1000;
-const statusText={online:"Online",away:"Abwesend",busy:"Beschäftigt",offline:"Offline"};
-function presenceFor(id){const u=users.get(id);return u&&ws?.readyState===WebSocket.OPEN?(["online","away","busy"].includes(u.status)?u.status:"online"):"offline"}
+const statusText={online:"Online",away:"Abwesend",busy:"Beschäftigt",offline:"Offline",blocked:"Blockiert"};
+function presenceFor(id){if(prefs.blocks.includes(id))return "blocked";const u=users.get(id);return u&&ws?.readyState===WebSocket.OPEN?(["online","away","busy"].includes(u.status)?u.status:"online"):"offline"}
 function presenceLabel(id){const state=presenceFor(id);return node("span","presence-label "+state,statusText[state])}
 function canSend(id){return !!id&&users.has(id)&&!prefs.blocks.includes(id)&&ws?.readyState===WebSocket.OPEN}
 function saveDraft(){if(!selected)return;const value=$("messageInput").value;if(value){drafts.delete(selected);drafts.set(selected,value);while(drafts.size>100)drafts.delete(drafts.keys().next().value)}else drafts.delete(selected)}
@@ -264,7 +264,7 @@ function send(d){if(ws?.readyState!==WebSocket.OPEN)return false;try{ws.send(JSO
 function setConnection(s,online=false){$("connection").textContent=s;$("connection").classList.toggle("online",online)}
 function mobile(screen){if(screen!=="chat"){setGiftPanel(false);clearGiftEffect()}$("inboxMenu").open=false;if(screen!=="people"&&!$("peopleSearchWrap").hidden)setPeopleSearch(false);$("workspace").dataset.mobile=screen;schedulePhotos();document.querySelectorAll("[data-screen]").forEach(b=>b.classList.toggle("active",b.dataset.screen===screen))}
 function activeConversation(id){return selected===id&&!document.hidden&&(!matchMedia("(max-width:730px)").matches||$("workspace").dataset.mobile==="chat")}
-function readThread(t){if(!activeConversation(t.user.id))return;t.unread=0;for(const m of t.messages.filter(m=>!m.mine&&!m.read).slice(-30))if(send({type:"read",to:t.user.id,id:m.id}))m.read=true;persist(t)}
+function readThread(t){if(!activeConversation(t.user.id)||prefs.blocks.includes(t.user.id))return;t.unread=0;for(const m of t.messages.filter(m=>!m.mine&&!m.read).slice(-30))if(send({type:"read",to:t.user.id,id:m.id}))m.read=true;persist(t)}
 function inboxStamp(at,now=new Date()){
     const d=new Date(at);if(!at||!Number.isFinite(d.getTime()))return "";
     if(d.toDateString()===now.toDateString())return time(at);
@@ -273,8 +273,8 @@ function inboxStamp(at,now=new Date()){
     return d.toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",...(d.getFullYear()!==now.getFullYear()?{year:"2-digit"}:{})});
 }
 function makeThreadRow(u){
-    const t=threads.get(u.id),m=t?.messages.at(-1),state=presenceFor(u.id),unread=t?.unread||0;
-    const row=node("button","person-row thread-row "+color(u)+(selected===u.id?" active":"")+(unread?" unread":""));
+    const t=threads.get(u.id),m=t?.messages.at(-1),state=presenceFor(u.id),unread=state==="blocked"?0:t?.unread||0;
+    const row=node("button","person-row thread-row "+color(u)+(selected===u.id?" active":"")+(unread?" unread":"")+(state==="blocked"?" thread-blocked":""));
     row.type="button";
     const avWrap=node("span","thread-avatar-wrap"),av=node("span","avatar");avatar(av,u);
     const dot=node("span","status-dot "+state);dot.setAttribute("aria-hidden","true");avWrap.append(av,dot);row.append(avWrap);
@@ -304,15 +304,15 @@ function renderInbox(){
     const query=$("inboxSearch").value.trim().toLocaleLowerCase("de");
     const filtered=!!query||inboxFilter!=="all";$("inboxMenuToggle").classList.toggle("filtered",filtered);$("inboxMenuToggle").setAttribute("aria-label",filtered?"Chatübersicht filtern – Filter aktiv":"Chatübersicht filtern");$("inboxResetFilter").hidden=!filtered;
     const all=[...threads.values()].filter(t=>{
-        if(prefs.blocks.includes(t.user.id)||(inboxFilter==="favorites"&&!prefs.favorites.includes(t.user.id)))return false;
+        if(inboxFilter==="favorites"&&!prefs.favorites.includes(t.user.id))return false;
         const u=users.get(t.user.id)||t.user;
         return !query||String(u.name||"").toLocaleLowerCase("de").includes(query);
     }).sort((a,b)=>Number(prefs.pins.includes(b.user.id))-Number(prefs.pins.includes(a.user.id))||(b.messages.at(-1)?.at||0)-(a.messages.at(-1)?.at||0));
     $("threads").replaceChildren(...all.map(t=>makeRow(users.get(t.user.id)||t.user,"thread")));
     if(!all.length)$("threads").append(node("p","empty-row",query?"Keine passenden Chats.":inboxFilter==="favorites"?"Noch keine Favoriten.":"Deine privaten Unterhaltungen erscheinen hier."));
-    const unread=[...threads.values()].reduce((sum,t)=>sum+t.unread,0);$("totalUnread").textContent=unread||"";$("mobileUnread").textContent=unread?"("+unread+")":"";
+    const unread=[...threads.values()].reduce((sum,t)=>sum+(prefs.blocks.includes(t.user.id)?0:t.unread),0);$("totalUnread").textContent=unread||"";$("mobileUnread").textContent=unread?"("+unread+")":"";
 }
-function renderHeader(){const t=threads.get(selected);if(!t)return;const u=users.get(selected)||t.user;avatar($("partnerAvatar"),u);$("partnerName").textContent=title(u);$("partnerName").className=color(u);$("partnerStatus").replaceChildren(presenceLabel(u.id),document.createTextNode((u.city?" · "+u.city:"")+" · Gast"));$("starButton").textContent=prefs.favorites.includes(u.id)?"★":"☆";$("pinButton").textContent=prefs.pins.includes(u.id)?"Anheftung lösen":"Chat anheften";const available=canSend(u.id);$("messageInput").disabled=false;$("sendButton").disabled=!available;$("giftButton").disabled=!available;if(!available)setGiftPanel(false);$("sendButton").title=available?"Senden":"Senden erst möglich, wenn der Nutzer online ist";$("privateCallButton").disabled=!available||!!callState||u.status==="busy";$("messageInput").placeholder="Nachricht schreiben...";$("composerHint").hidden=available;}
+function renderHeader(){const t=threads.get(selected);if(!t)return;const u=users.get(selected)||t.user;avatar($("partnerAvatar"),u);$("partnerName").textContent=title(u);$("partnerName").className=color(u);$("partnerStatus").replaceChildren(presenceLabel(u.id),document.createTextNode((u.city?" · "+u.city:"")+" · Gast"));$("starButton").textContent=prefs.favorites.includes(u.id)?"★":"☆";$("pinButton").textContent=prefs.pins.includes(u.id)?"Anheftung lösen":"Chat anheften";const available=canSend(u.id),isBlocked=prefs.blocks.includes(u.id);$("chatUnblockPanel").hidden=!isBlocked;$("messageForm").hidden=isBlocked;$("messageInput").disabled=isBlocked;$("emojiButton").disabled=isBlocked;$("partnerAvatar").disabled=$("partnerProfile").disabled=isBlocked;$("blockButton").textContent=isBlocked?"Blockierung aufheben":"Nutzer blockieren";$("reportButton").disabled=isBlocked;if(isBlocked){$("emojiPanel").hidden=true;$("replyDraft").hidden=true;$("typing").textContent="";}else renderReplyDraft();$("sendButton").disabled=!available;$("giftButton").disabled=!available;if(!available)setGiftPanel(false);$("sendButton").title=available?"Senden":"Senden erst möglich, wenn der Nutzer online ist";$("privateCallButton").disabled=!available||!!callState||u.status==="busy";$("messageInput").placeholder="Nachricht schreiben...";$("composerHint").hidden=available||isBlocked;}
 function replySource(t,id){return validReplyId(id)?t?.messages.find(m=>m.id===id):null;}
 function replyInfo(t,id){
     const original=replySource(t,id);
@@ -334,6 +334,7 @@ function makeReplyQuote(t,id){
     return b;
 }
 function renderReplyDraft(){
+    if(prefs.blocks.includes(selected)){$("replyDraft").hidden=true;return;}
     const t=threads.get(selected),id=replyDrafts.get(selected),original=replySource(t,id);
     if(!original||original.deleted){if(selected)replyDrafts.delete(selected);$("replyDraft").hidden=true;return}
     const q=replyInfo(t,id);
@@ -366,7 +367,7 @@ function renderMessages(){
     if(!t.messages.length)items.push(node("p","event","Schreib eine erste Nachricht."));
     container.replaceChildren(...items);container.scrollTop=container.scrollHeight;
 }
-function openChat(u){if(prefs.blocks.includes(u.id))return;saveDraft();const t=getThread(u);selected=u.id;setGiftPanel(false);clearGiftEffect();$("messageInput").value=drafts.get(u.id)||"";$("empty").hidden=true;$("chat").hidden=false;$("typing").textContent="";$("emojiPanel").hidden=true;mobile("chat");renderHeader();renderMessages();readThread(t);renderLists()}
+function openChat(u){saveDraft();const t=getThread(u);selected=u.id;setGiftPanel(false);clearGiftEffect();$("messageInput").value=drafts.get(u.id)||"";$("empty").hidden=true;$("chat").hidden=false;$("typing").textContent="";$("emojiPanel").hidden=true;mobile("chat");renderHeader();renderMessages();readThread(t);renderLists()}
 function hideChat(){saveDraft();setGiftPanel(false);clearGiftEffect();selected=null;renderReplyDraft();$("messageInput").value="";$("chat").hidden=true;$("empty").hidden=false;mobile("people");renderLists()}
 function refresh(){renderLists();if(selected)renderHeader();renderBlocked()}
 function profileSelf(){if(!self)return;$("selfName").textContent=self.name;avatar($("selfAvatar"),self);prefs.name=self.name;prefs.gender=self.gender;prefs.city=self.city;prefs.status=self.status;for(const k of ["age","interests","bio"])if(typeof self[k]==="string")prefs[k]=self[k];savePrefs()}
@@ -416,13 +417,13 @@ function handle(d){
     else if(d.type==="photo"){receivePhoto(d)}
     else if(d.type==="photo-saved"){if(pendingPhoto!==null){const changed=prefs.photo!==pendingPhoto;prefs.photo=pendingPhoto;pendingPhoto=null;clearTimeout(photoAckTimer);self.photoVersion=d.version;savePrefs();avatar($("selfAvatar"),self);if(changed)notify("Profilfoto gespeichert.")}}
     else if(d.type==="photo-error"){pendingPhoto=null;clearTimeout(photoAckTimer);notify(d.message)}
-    else if(d.type==="upsert"){if(users.get(d.user.id)?.photoVersion!==d.user.photoVersion)clearPhoto(d.user.id);users.set(d.user.id,d.user);if(contactId===d.user.id&&$("contactDialog").open)avatar($("contactAvatar"),d.user);const t=threads.get(d.user.id);if(t){t.user=d.user;persist(t)}refresh()}
+    else if(d.type==="upsert"){if(prefs.blocks.includes(d.user.id))return;if(users.get(d.user.id)?.photoVersion!==d.user.photoVersion)clearPhoto(d.user.id);users.set(d.user.id,d.user);if(contactId===d.user.id&&$("contactDialog").open)avatar($("contactAvatar"),d.user);const t=threads.get(d.user.id);if(t){t.user=d.user;persist(t)}refresh()}
     else if(d.type==="leave"){users.delete(d.id);clearPhoto(d.id);if(contactId===d.id&&$("contactDialog").open)paintAvatar($("contactAvatar"),"",$("contactAvatar").dataset.photoInitial||"?");refresh();if(contactId===d.id&&$("contactDialog").open){$("contactNotice").textContent="Nutzer ist gerade nicht erreichbar.";$("contactHeart").disabled=$("contactWink").disabled=true;$("contactInterestsBox").hidden=$("contactBioBox").hidden=true}}
     else if(d.type==="message"){const person=d.from;if(prefs.blocks.includes(person.id))return;pendingLoad.then(()=>{if(!self||prefs.blocks.includes(person.id))return;users.set(person.id,person);const t=getThread(person);if(t.messages.some(m=>m.id===d.id))return;t.messages.push({id:d.id,text:d.text,at:d.at,mine:false,read:false,senderName:person.name,senderGender:person.gender,...(validGift(d.gift)?{gift:d.gift,flirt:true}:{}),...(validReplyId(d.replyTo)&&d.replyTo!==d.id?{replyTo:d.replyTo}:{})});if(!activeConversation(person.id))t.unread++;else readThread(t);playNotice();persist(t);if(selected===person.id)renderMessages();if(validGift(d.gift))playGift(d.gift,person.id);refresh()})}
     else if(d.type==="profile-detail"){if($("contactDialog").open&&contactId===d.user.id&&users.has(d.user.id)&&!prefs.blocks.includes(d.user.id))showContact(d.user,true)}
     else if(d.type==="flirt"||d.type==="flirt-sent"){const mine=d.type==="flirt-sent",person=mine?users.get(d.to)||threads.get(d.to)?.user:d.from;if(!person||prefs.blocks.includes(person.id)||!["heart","wink"].includes(d.kind))return;pendingLoad.then(()=>{if(!self||prefs.blocks.includes(person.id))return;const t=getThread(users.get(person.id)||person);if(t.messages.some(m=>m.id===d.id))return;const heart=d.kind==="heart";const text=mine?(heart?"Ein Herz gesendet ❤️":"Ein Zwinkern gesendet 😉"):(heart?"Schickt dir ein Herz ❤️":"Zwinkert dir zu 😉");t.messages.push({id:d.id,text,at:d.at,mine,flirt:true,state:mine?"sent":undefined,read:false,senderName:mine?self.name:person.name,senderGender:mine?self.gender:person.gender});if(!mine){if(!activeConversation(person.id))t.unread++;else readThread(t);notify(person.name+(heart?" schickt dir ein Herz ❤️":" zwinkert dir zu 😉"))}else{if($("contactDialog").open&&contactId===person.id)$("contactNotice").textContent=heart?"Herz gesendet ❤️":"Zwinkern gesendet 😉";notify(heart?"Herz gesendet ❤️":"Zwinkern gesendet 😉")}persist(t);if(selected===person.id)renderMessages();refresh()})}
     else if(d.type==="sent"||d.type==="failed"||d.type==="read"){for(const t of threads.values()){const m=t.messages.find(m=>m.mine&&m.id===d.id&&(d.type!=="read"||t.user.id===d.from));if(!m)continue;const animate=d.type==="sent"&&m.state==="pending"&&validGift(m.gift);m.state=d.type==="sent"?(m.state==="read"?"read":"sent"):d.type==="read"?"read":"failed";if(d.at)m.at=d.at;persist(t);if(selected===t.user.id)renderMessages();if(animate)playGift(m.gift,t.user.id);break}if(d.type==="failed")notify(d.message||"Nachricht konnte nicht gesendet werden.")}
-    else if(d.type==="typing"&&selected===d.from){$("typing").textContent=(users.get(d.from)?.name||"Nutzer")+" schreibt gerade …";clearTimeout(typingTimer);typingTimer=setTimeout(()=>$("typing").textContent="",2500)}
+    else if(d.type==="typing"&&selected===d.from&&!prefs.blocks.includes(d.from)){$("typing").textContent=(users.get(d.from)?.name||"Nutzer")+" schreibt gerade …";clearTimeout(typingTimer);typingTimer=setTimeout(()=>$("typing").textContent="",2500)}
     else if(d.type==="blocked"){notify("Nutzer blockiert.");renderBlocked()}
     else if(d.type==="unblocked"){renderBlocked();refresh()}
     else if(d.type==="blocked-list"){
@@ -559,7 +560,8 @@ function togglePref(key,id){const a=prefs[key];prefs[key]=a.includes(id)?a.filte
 $("starButton").onclick=()=>{if(selected)togglePref("favorites",selected)};
 $("pinButton").onclick=()=>{if(selected)togglePref("pins",selected);$("optionsDialog").close()};
 $("clearButton").onclick=()=>{if(!selected||!confirm("Diesen lokalen Nachrichtenverlauf löschen?"))return;const t=threads.get(selected);t.messages=[];t.unread=0;deleteThread(selected);renderMessages();renderLists();$("optionsDialog").close()};
-$("blockButton").onclick=()=>{if(!selected||!confirm("Diesen Nutzer blockieren?"))return;const id=selected;if(prefs.blocks.length>=200&&!prefs.blocks.includes(id)){notify("Blockierliste voll. Hebe zuerst eine Blockierung auf.");return;}const person=users.get(id)||threads.get(id)?.user;if(person?.name)prefs.blockNames[id]=person.name.slice(0,24);prefs.blocks=[...new Set([...prefs.blocks,id])];savePrefs();send({type:"block",to:id});users.delete(id);visitors.delete(id);renderVisitors();if(callState?.peer.id===id)endCall(true,"Anruf beendet.");clearPhoto(id);$("optionsDialog").close();hideChat();renderBlocked();notify("Nutzer blockiert. Im Profil kannst du ihn wieder entblocken.")};
+$("chatUnblockButton").onclick=()=>{if(selected)unblockUser(selected)};
+$("blockButton").onclick=()=>{if(!selected)return;if(prefs.blocks.includes(selected)){$("optionsDialog").close();unblockUser(selected);return;}if(!confirm("Diesen Nutzer blockieren?"))return;const id=selected;if(prefs.blocks.length>=200&&!prefs.blocks.includes(id)){notify("Blockierliste voll. Hebe zuerst eine Blockierung auf.");return;}const person=users.get(id)||threads.get(id)?.user;if(person?.name)prefs.blockNames[id]=person.name.slice(0,24);prefs.blocks=[...new Set([...prefs.blocks,id])];savePrefs();send({type:"block",to:id});users.delete(id);visitors.delete(id);renderVisitors();if(callState?.peer.id===id)endCall(true,"Anruf beendet.");clearPhoto(id);const t=threads.get(id);if(t){t.unread=0;persist(t)}saveDraft();setGiftPanel(false);clearGiftEffect();$("optionsDialog").close();refresh();notify("Nutzer blockiert. Du kannst ihn direkt im Chat wieder entblocken.")};
 $("reportButton").onclick=()=>{if(!selected)return;if(send({type:"report",to:selected,reason:$("reportReason").value}))$("optionsDialog").close();else notify("Keine Verbindung.")};
 for(const e of ["😊","😂","❤️","👍","👋","😄","😉","😍","🙌","😎","🎉","😅"]){const b=node("button","",e);b.type="button";b.onclick=()=>{const input=$("messageInput"),start=input.selectionStart??input.value.length,end=input.selectionEnd??start;if(input.value.length-(end-start)+e.length<=input.maxLength){input.setRangeText(e,start,end,"end");saveDraft()}input.focus();$("emojiPanel").hidden=true};$("emojiPanel").append(b)}
 $("emojiButton").onclick=()=>{setGiftPanel(false);$("emojiPanel").hidden=!$("emojiPanel").hidden};
@@ -639,7 +641,7 @@ function requestMessageAction(t,kind,text){
 function openMessageActions(id,peer){
     const t={id,peer},m=actionMessage(t);if(!m)return;
     actionTarget=t;const eligible=remoteActionAllowed(t,m);
-    $("messageReply").hidden=!!m.deleted||m.mine&&["pending","failed"].includes(m.state);
+    $("messageReply").hidden=prefs.blocks.includes(peer)||!!m.deleted||m.mine&&["pending","failed"].includes(m.state);
     $("messageCopy").hidden=!!m.deleted;
     $("messageReact").hidden=!!m.deleted||!canSend(peer)||m.mine&&["pending","failed"].includes(m.state);
     $("messageEdit").hidden=!m.mine||!!m.flirt||!!m.deleted;
@@ -651,7 +653,7 @@ function openMessageActions(id,peer){
 }
 $("messageReply").onclick=()=>{
     const a=actionTarget,m=actionMessage(a);
-    if(!m||m.deleted||a.peer!==selected||m.mine&&["pending","failed"].includes(m.state))return;
+    if(!m||m.deleted||prefs.blocks.includes(a.peer)||a.peer!==selected||m.mine&&["pending","failed"].includes(m.state))return;
     replyDrafts.delete(a.peer);replyDrafts.set(a.peer,a.id);
     while(replyDrafts.size>100)replyDrafts.delete(replyDrafts.keys().next().value);
     $("messageActionDialog").close();renderReplyDraft();$("messageInput").focus();
