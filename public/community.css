@@ -280,3 +280,15 @@
 @keyframes galaxy-gift-spark{0%{opacity:0;transform:rotate(var(--angle)) translateX(14px)}25%{opacity:1}100%{opacity:0;transform:rotate(var(--angle)) translateX(105px)}}
 @media(max-width:730px){.composer{gap:5px}.composer .gift-button{width:34px}.composer .emoji{width:32px}.composer input{min-width:0}.composer .send{flex:none}}
 @media(prefers-reduced-motion:reduce){.gift-burst{animation:none}.gift-burst-ring,.gift-burst-spark{display:none}}
+
+/* Private block list: compact, independently available from the profile and chats menu. */
+#blockedDialog{width:min(92vw,420px)}
+#blockedList{display:grid;gap:0;max-height:55dvh;overflow:auto}
+.blocked-row{display:flex;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid var(--line);min-width:0}
+.blocked-row:last-child{border-bottom:0}
+.blocked-label{flex:1;min-width:0}
+.blocked-label strong{display:block;color:var(--text);font-size:14px;overflow-wrap:anywhere}
+.blocked-label small{display:block;color:var(--muted);font-size:11px;text-align:left;margin:1px 0 0}
+.blocked-unblock{min-height:44px;flex:none;border:1px solid var(--line);background:#19384b;color:var(--ice);border-radius:8px;padding:7px 10px;font-size:12px;font-weight:650}
+#inboxBlockedButton{margin:5px 0 0;font-size:12px;padding:8px}
+#profileBlockedButton{margin-top:12px}
