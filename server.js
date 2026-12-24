@@ -90,6 +90,7 @@ app.post("/api/visit-session", (req,res)=>{
     return res.sendStatus(204);
 });
 app.use(express.json({ limit: "15mb" }));
+require("./tv-push-test")(app);
 // Anonymous browser identity survives refresh/reconnect; no message or media data.
 const QUOTA_MAX = 10;
 const QUOTA_WINDOW = 5 * 60 * 1000;
