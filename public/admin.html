@@ -304,9 +304,20 @@
   </style>
   <style id="admin-live-user-list">
     #live-users{padding:14px}
-    .live-list-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+    .live-list-tools{display:grid;grid-template-columns:1fr auto;gap:7px;align-items:center;margin-bottom:8px}
+    .live-list-tools input{grid-column:1/-1;min-width:0;width:100%;border:1px solid var(--line);border-radius:8px;background:#0b1422;color:var(--text);padding:9px 10px;font:inherit;font-size:16px;min-height:44px}
+    .live-filter-toggle{min-height:38px;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;color:var(--blue)}
+    .live-filter-toggle[aria-expanded="true"],.live-filter-toggle.has-filters{background:#1b394b;border-color:#416478;color:#b0ecff}
+    .live-filter-toggle svg{width:15px;height:15px;flex-shrink:0}
+    .live-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:9px;padding:9px;background:#0d1623;border:1px solid var(--line);border-radius:8px}
+    .live-filters[hidden]{display:none}
+    .live-filters label{display:flex;flex-direction:column;gap:4px;min-width:0;color:var(--muted);font-size:11px}
+    .live-filters select{width:100%;min-width:0;min-height:42px;font:inherit;font-size:14px;color:var(--text);background:#172536;border:1px solid var(--line);border-radius:7px;padding:6px}
+    .live-filter-reset{grid-column:1/-1;justify-self:end;padding:6px 10px;min-height:36px}
+    .live-filter-reset:disabled{opacity:.45}
+    @media(max-width:480px){.live-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.live-filters label:last-of-type{grid-column:1/-1}}
+    @media(min-width:901px){.live-list-tools{grid-template-columns:auto minmax(0,1fr) auto}.live-list-tools input{grid-column:2;grid-row:1}.live-filter-toggle{grid-column:3;grid-row:1}}
     .live-list-tools strong{font-size:14px;color:var(--blue)}
-    .live-list-tools input{flex:1 1 190px;min-width:0;width:100%;border:1px solid var(--line);border-radius:8px;background:#0b1422;color:var(--text);padding:9px 10px;font:inherit;font-size:16px;min-height:44px}
     #usersBody{display:block;border-top:1px solid var(--line)}
     .live-user{border-bottom:1px solid var(--line);min-width:0}
     .live-user summary{list-style:none;display:grid;grid-template-columns:minmax(62px,.7fr) minmax(0,2fr) auto 12px;align-items:center;gap:10px;padding:8px 4px;min-height:48px;cursor:pointer}
@@ -462,7 +473,17 @@
       <section class="panel users-panel" id="live-users">
         <div class="live-list-tools">
           <strong id="liveCount" role="status">0 Nutzer</strong>
+          <button type="button" class="btn-ghost live-filter-toggle" id="liveFilterToggle" aria-expanded="false" aria-controls="liveFilters">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+            <span id="liveFilterLabel">Filter</span>
+          </button>
           <input id="liveSearch" type="search" aria-label="Live-Nutzer suchen" placeholder="ID, Stadt, Land, IP suchen…">
+        </div>
+        <div class="live-filters" id="liveFilters" hidden>
+          <label>Geschlecht<select id="liveGenderFilter"><option value="">Alle</option><option value="male">Männer</option><option value="female">Frauen</option><option value="diverse">Divers</option><option value="unknown">Unbekannt</option></select></label>
+          <label>Status<select id="liveStatusFilter"><option value="">Alle</option><option value="verbunden">Im Gespräch</option><option value="wartet">Sucht Partner</option><option value="bereit">Bereit</option></select></label>
+          <label>Land<select id="liveCountryFilter"><option value="">Alle Länder</option></select></label>
+          <button type="button" class="btn-ghost live-filter-reset" id="liveFilterReset">Filter zurücksetzen</button>
         </div>
         <div id="usersBody" aria-label="Live-Nutzer"></div>
         <div class="live-pager" id="livePager" hidden>
@@ -651,6 +672,14 @@
 
     const liveSearch = document.getElementById("liveSearch");
     const liveCount = document.getElementById("liveCount");
+    const liveFilterToggle = document.getElementById("liveFilterToggle");
+    const liveFilterLabel = document.getElementById("liveFilterLabel");
+    const liveFilters = document.getElementById("liveFilters");
+    const liveGenderFilter = document.getElementById("liveGenderFilter");
+    const liveStatusFilter = document.getElementById("liveStatusFilter");
+    const liveCountryFilter = document.getElementById("liveCountryFilter");
+    const liveFilterReset = document.getElementById("liveFilterReset");
+    let liveCountryOptionsMarkup = "";
     const livePager = document.getElementById("livePager");
     const livePrev = document.getElementById("livePrev");
     const liveNext = document.getElementById("liveNext");
@@ -668,16 +697,47 @@
       return liveValue(value) ? toGermanGender(value) : "Unbekannt";
     }
 
+    function liveCountryKey(user) {
+      const country = liveValue(user.geo?.country);
+      return country ? "country:" + country : "unknown";
+    }
+
+    function updateLiveCountries() {
+      const selected = liveCountryFilter.value;
+      const countries = new Set(liveUsers.map(liveCountryKey));
+      if (selected) countries.add(selected);
+      const keys = [...countries].sort((a,b) => a === "unknown" ? 1 : b === "unknown" ? -1 : a.localeCompare(b,"de"));
+      const markup = '<option value="">Alle Länder</option>' + keys.map(key => '<option value="' + escapeHtml(key) + '">' + escapeHtml(key === "unknown" ? "Unbekannt" : key.slice(8)) + '</option>').join("");
+      if (markup !== liveCountryOptionsMarkup) {
+        liveCountryFilter.innerHTML = markup;
+        liveCountryFilter.value = selected;
+        liveCountryOptionsMarkup = markup;
+      }
+    }
+
     function renderUsers(users) {
       liveUsers = Array.isArray(users) ? users : [];
+      updateLiveCountries();
       renderLivePage();
     }
 
     function renderLivePage() {
       const openId = usersBody.querySelector(".live-user[open]")?.dataset.userId;
       const terms = liveSearch.value.trim().toLocaleLowerCase("de").split(/\s+/).filter(Boolean);
+      const selectedGender = liveGenderFilter.value;
+      const selectedStatus = liveStatusFilter.value;
+      const selectedCountry = liveCountryFilter.value;
+      const filterCount = [selectedGender,selectedStatus,selectedCountry].filter(Boolean).length;
+      const hasFilter = !!(terms.length || filterCount);
+      liveFilterLabel.textContent = filterCount ? "Filter (" + filterCount + ")" : "Filter";
+      liveFilterToggle.classList.toggle("has-filters", filterCount > 0);
+      liveFilterReset.disabled = !filterCount;
       const filtered = liveUsers.filter(user => {
         const geo = user.geo || {};
+        const genderKey = ["male","female","diverse"].includes(user.gender) ? user.gender : "unknown";
+        if (selectedGender && genderKey !== selectedGender) return false;
+        if (selectedStatus && user.state !== selectedStatus) return false;
+        if (selectedCountry && liveCountryKey(user) !== selectedCountry) return false;
         const searchable = [user.id, "#" + user.id, user.address, geo.city, geo.region, geo.country, user.state, liveGender(user.gender), liveGender(user.search)].map(v => String(v ?? "")).join(" ").toLocaleLowerCase("de");
         return terms.every(term => searchable.includes(term));
       });
@@ -685,7 +745,7 @@
       livePage = Math.max(0, Math.min(livePage, pages - 1));
       const first = livePage * livePageSize;
       const shown = filtered.slice(first, first + livePageSize);
-      const count = (terms.length ? filtered.length + " von " : "") + liveUsers.length + " Nutzer";
+      const count = hasFilter ? filtered.length + " von " + liveUsers.length + " Nutzern" : liveUsers.length + " Nutzer";
       if (liveCount.textContent !== count) liveCount.textContent = count;
       livePager.hidden = pages <= 1;
       livePrev.disabled = livePage === 0;
@@ -723,7 +783,7 @@
             </div>
           </div>
         </details>`;
-      }).join("") || `<div class="live-empty">${terms.length ? "Keine passenden Nutzer" : "Keine aktiven Nutzer"}</div>`;
+      }).join("") || `<div class="live-empty">${hasFilter ? "Keine passenden Nutzer" : "Keine aktiven Nutzer"}</div>`;
       if (markup !== liveLastMarkup) {
         const focused = document.activeElement?.closest?.(".live-user");
         const focusedId = focused?.dataset.userId;
@@ -737,6 +797,21 @@
       }
     }
 
+    liveFilterToggle.addEventListener("click", () => {
+      liveFilters.hidden = !liveFilters.hidden;
+      liveFilterToggle.setAttribute("aria-expanded", String(!liveFilters.hidden));
+    });
+    [liveGenderFilter,liveStatusFilter,liveCountryFilter].forEach(select => {
+      select.addEventListener("change", () => { livePage = 0; renderLivePage(); });
+    });
+    liveFilterReset.addEventListener("click", () => {
+      liveGenderFilter.value = "";
+      liveStatusFilter.value = "";
+      liveCountryFilter.value = "";
+      updateLiveCountries();
+      livePage = 0;
+      renderLivePage();
+    });
     liveSearch.addEventListener("input", () => { livePage = 0; renderLivePage(); });
     livePrev.addEventListener("click", () => { livePage--; renderLivePage(); });
     liveNext.addEventListener("click", () => { livePage++; renderLivePage(); });
