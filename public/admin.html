@@ -302,6 +302,29 @@
       .admin-nav a{font-size:9px}
     }
   </style>
+  <style id="admin-compact-live-users">
+    #live-users th,#live-users td{padding:7px 9px;line-height:1.35}
+    #live-users td .actions{gap:4px;flex-wrap:wrap}
+    #live-users td .actions button{padding:6px 9px;min-height:34px}
+    @media(max-width:900px){
+      #live-users .table-scroll tbody{gap:6px}
+      #usersBody tr{padding:7px 9px;gap:4px 10px;border-radius:10px}
+      #usersBody td{padding:2px 0;font-size:12px;line-height:1.3}
+      #usersBody td[data-label]::before{display:block;font-size:10px;margin-bottom:1px}
+      #usersBody td:nth-child(1){font-size:15px;font-weight:700;align-self:center}
+      #usersBody td:nth-child(2){justify-self:end;text-align:right;align-self:center}
+      #usersBody td:nth-child(1)::before,#usersBody td:nth-child(2)::before{display:none}
+      #usersBody td:nth-child(3),#usersBody td:nth-child(4){grid-column:auto}
+      #usersBody td:nth-child(5){grid-column:1/-1}
+      #usersBody td:nth-child(5)::before,#usersBody td:nth-child(6)::before,#usersBody td:nth-child(7)::before{display:inline;margin-right:5px}
+      #usersBody td:nth-child(8){grid-column:1/-1;padding-top:6px}
+      #usersBody td:nth-child(8)::before{display:none}
+      #usersBody td .actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+      #usersBody td .actions button{min-height:44px;padding:4px 2px;font-size:11px;line-height:1.15;overflow-wrap:normal;white-space:normal;border-radius:7px}
+      #usersBody td[colspan]{grid-column:1/-1;padding:8px 0;font-size:13px;font-weight:400}
+    }
+    @media(max-width:340px){#usersBody td .actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  </style>
   <meta name="theme-color" content="#17152c">
   <meta name="robots" content="noindex,nofollow">
   <link rel="icon" type="image/png" href="/galaxy-admin-icon-192.png">
