@@ -122,47 +122,68 @@ $("voiceCancel").onclick=()=>cancelVoice();
 $("voiceSend").onclick=sendVoice;
 
 
-/* Tic-tac-toe: only the server determines legal moves and the result. */
+/* Galaxy Games: server-authoritative game sessions. */
+const gameCatalog=Object.freeze({ttt:{title:"Tic-Tac-Toe",size:9},four:{title:"Vier in einer Reihe",size:42},rps:{title:"Schnick-Schnack-Schnuck",size:0}});
+const gameHands=Object.freeze({rock:"✊ Stein",paper:"✋ Papier",scissors:"✌️ Schere"});
+const gameName=g=>gameCatalog[g.kind]?.title||gameCatalog.ttt.title;
 let gameState=null,gameCollapsed=false;
-const validGameState=g=>g&&typeof g.id==="string"&&g.peer&&/^[a-f0-9]{40}$/.test(g.peer.id)&&typeof g.peer.name==="string"&&["X","O"].includes(g.mark)&&["invite","active","finished"].includes(g.phase)&&Array.isArray(g.board)&&g.board.length===9&&g.board.every(x=>["","X","O"].includes(x))&&["","X","O"].includes(g.turn)&&["","X","O","draw"].includes(g.result);
+const validGameState=g=>g&&typeof g.id==="string"&&g.peer&&/^[a-f0-9]{40}$/.test(g.peer.id)&&typeof g.peer.name==="string"&&Object.hasOwn(gameCatalog,g.kind)&&["X","O"].includes(g.mark)&&["invite","active","finished"].includes(g.phase)&&Array.isArray(g.board)&&g.board.length===gameCatalog[g.kind].size&&g.board.every(x=>["","X","O"].includes(x))&&["","X","O"].includes(g.turn)&&["","X","O","draw"].includes(g.result)&&(g.kind!=="rps"||((g.choice===""||Object.hasOwn(gameHands,g.choice))&&typeof g.opponentReady==="boolean"&&(g.phase!=="finished"||Object.hasOwn(gameHands,g.opponentChoice))));
 function gameStatus(g){
     if(g.phase==="invite")return g.mark==="X"?"Einladung gesendet …":g.peer.name+" möchte mit dir spielen.";
     if(g.phase==="finished")return g.result==="draw"?"Unentschieden!":g.result===g.mark?"Du hast gewonnen! 🎉":"Dein Spielpartner hat gewonnen.";
+    if(g.kind==="rps")return g.choice?"Warte auf die Wahl deines Spielpartners …":"Wähle Stein, Papier oder Schere.";
     return g.turn===g.mark?"Du bist dran":"Dein Spielpartner ist dran";
 }
 function renderGame(){
-    const g=gameState,selectedGame=g&&g.peer.id===selected&&!prefs.blocks.includes(g.peer.id);
+    const g=gameState,selectedGame=g&&g.peer.id===selected&&!prefs.blocks.includes(g.peer.id),inProgress=g&&g.phase!=="finished";
     const visible=!!selectedGame&&!gameCollapsed&&(!matchMedia("(max-width:730px)").matches||$("workspace").dataset.mobile==="chat");
     $("gamePanel").hidden=!visible;
     $("gameBanner").hidden=!g||visible||prefs.blocks.includes(g.peer.id)||!self;
-    $("gameMenuButton").disabled=!canSend(selected)||!!(g&&g.phase!=="finished"&&g.peer.id!==selected);
-    $("gameMenuButton").textContent=selectedGame?"🎮 Tic-Tac-Toe öffnen":"🎮 Tic-Tac-Toe spielen";
+    $("gameMenuButton").disabled=!canSend(selected)&&!g;
+    $("gameMenuButton").textContent="🎮 Galaxy Games";
+    $("gamesResume").hidden=!g;
+    $("gamesResume").textContent=g?"Spiel öffnen · "+gameName(g):"Spiel öffnen";
+    for(const b of $("gamesChoices").querySelectorAll("[data-game-kind]"))b.disabled=!canSend(selected)||!!inProgress;
     if(!g)return;
-    const status=gameStatus(g);
-    $("gameBannerText").textContent=g.peer.name+" · "+(g.phase==="invite"?"Spieleinladung":g.phase==="finished"?"Spiel beendet":"Tic-Tac-Toe");
+    const status=gameStatus(g),playable=g.phase==="active"&&canSend(g.peer.id);
+    $("gameTitle").textContent="🎮 "+gameName(g);
+    $("gamePanel").dataset.kind=g.kind;
+    $("gamePanel").setAttribute("aria-label",gameName(g));
+    $("gameBannerText").textContent=g.peer.name+" · "+(g.phase==="invite"?"Spieleinladung":g.phase==="finished"?"Spiel beendet":gameName(g));
     $("gameStatus").textContent=status;
-    $("gameSymbol").textContent=g.phase==="invite"?"": "Du spielst "+g.mark;
-    $("gameBoard").hidden=g.phase==="invite";
+    $("gameSymbol").textContent=g.phase==="invite"?"":g.kind==="rps"?(g.phase==="finished"?gameHands[g.choice]+" · "+gameHands[g.opponentChoice]:g.choice?"Deine Wahl: "+gameHands[g.choice]:g.opponentReady?"Partner hat gewählt":"Beide wählen verdeckt"):g.kind==="four"?(g.mark==="X"?"Du spielst Blau":"Du spielst Pink"):"Du spielst "+g.mark;
+    $("gameBoard").hidden=g.phase==="invite"||g.kind!=="ttt";
+    $("fourGame").hidden=g.phase==="invite"||g.kind!=="four";
+    $("rpsGame").hidden=g.phase==="invite"||g.kind!=="rps";
     $("gameAccept").hidden=g.phase!=="invite"||g.mark!=="O";
     $("gameDecline").hidden=g.phase!=="invite"||g.mark!=="O";
     $("gameEnd").hidden=g.phase==="invite"&&g.mark==="O";
     $("gameEnd").textContent=g.phase==="finished"?"Schließen":g.phase==="invite"?"Abbrechen":"Beenden";
     $("gameReplay").hidden=g.phase!=="finished";
     $("gameReplay").disabled=!canSend(g.peer.id);
-    for(const [i,b] of Array.from($("gameBoard").children).entries()){
-        b.textContent=g.board[i];b.dataset.mark=g.board[i];
-        b.disabled=g.phase!=="active"||g.turn!==g.mark||!!g.board[i]||!canSend(g.peer.id);
+    if(g.kind==="ttt")for(const [i,b] of Array.from($("gameBoard").children).entries()){
+        b.textContent=g.board[i];b.dataset.mark=g.board[i];b.disabled=!playable||g.turn!==g.mark||!!g.board[i];
         b.setAttribute("aria-label","Feld "+(i+1)+(g.board[i]?", "+g.board[i]:", frei"));
     }
+    if(g.kind==="four"){
+        for(const [i,b] of Array.from($("fourColumns").children).entries())b.disabled=!playable||g.turn!==g.mark||!!g.board[i];
+        for(const [i,cell] of Array.from($("fourBoard").children).entries()){
+            cell.dataset.mark=g.board[i];cell.setAttribute("aria-label","Reihe "+(Math.floor(i/7)+1)+", Spalte "+(i%7+1)+(g.board[i]?(g.board[i]==="X"?", Blau":", Pink"):", frei"));
+        }
+    }
+    if(g.kind==="rps"){
+        for(const b of $("rpsGame").querySelectorAll("[data-hand]")){b.disabled=!playable||!!g.choice;b.setAttribute("aria-pressed",String(g.choice===b.dataset.hand));}
+    }
 }
-function gameInvite(peer){
-    if(!canSend(peer)){notify("Spielpartner ist nicht erreichbar.");return;}
+function gameInvite(peer,kind){
+    if(!Object.hasOwn(gameCatalog,kind)||!canSend(peer)){notify("Spielpartner ist nicht erreichbar.");return;}
     if(gameState&&gameState.phase!=="finished"){notify("Beende zuerst dein aktuelles Spiel.");return;}
-    if(send({type:"game-invite",to:peer}))notify("Spieleinladung wird gesendet …");
+    if(send({type:"game-invite",to:peer,kind}))notify("Spieleinladung wird gesendet …");
     else notify("Keine Verbindung.");
 }
 function openGame(){
     const g=gameState;if(!g||prefs.blocks.includes(g.peer.id))return;
+    if($("gamesDialog").open)$("gamesDialog").close();
     gameCollapsed=false;openChat(users.get(g.peer.id)||threads.get(g.peer.id)?.user||g.peer);renderGame();
 }
 function resetGame(message=""){
@@ -171,23 +192,35 @@ function resetGame(message=""){
 function handleGameEvent(d){
     if(d.type==="game-error"){notify(d.message||"Spiel nicht verfügbar.");return;}
     if(d.type==="game-ended"){if(gameState?.id===d.id)resetGame(d.message);return;}
-    if(d.type!=="game-state"||!validGameState(d)||prefs.blocks.includes(d.peer.id))return;
+    if(d.type!=="game-state")return;
+    // The original Tic-Tac-Toe server did not include a game kind.
+    d={...d,kind:d.kind??"ttt"};
+    if(!validGameState(d)||prefs.blocks.includes(d.peer.id))return;
     const fresh=gameState?.id!==d.id;
-    gameState=d;if(fresh){gameCollapsed=false;if(d.phase==="invite"&&d.mark==="O"){playNotice();notify(d.peer.name+" lädt dich zu Tic-Tac-Toe ein.");}}
+    gameState=d;if(fresh){gameCollapsed=false;if(d.phase==="invite"&&d.mark==="O"){playNotice();notify(d.peer.name+" lädt dich zu "+gameName(d)+" ein.");}}
     renderGame();
 }
 for(let i=0;i<9;i++){
     const b=node("button","game-cell");b.type="button";b.setAttribute("aria-label","Feld "+(i+1));b.onclick=()=>{
-        const g=gameState;if(g?.phase==="active"&&g.turn===g.mark&&!g.board[i]&&canSend(g.peer.id))send({type:"game-move",id:g.id,cell:i});
+        const g=gameState;if(g?.kind==="ttt"&&g.phase==="active"&&g.turn===g.mark&&!g.board[i]&&canSend(g.peer.id))send({type:"game-move",id:g.id,cell:i});
     };$("gameBoard").append(b);
 }
-$("gameMenuButton").onclick=()=>{$("optionsDialog").close();if(gameState?.peer.id===selected)openGame();else gameInvite(selected)};
+for(let i=0;i<7;i++){
+    const b=node("button","four-drop","↓");b.type="button";b.setAttribute("aria-label","Stein in Spalte "+(i+1)+" werfen");
+    b.onclick=()=>{const g=gameState;if(g?.kind==="four"&&g.phase==="active"&&g.turn===g.mark&&!g.board[i]&&canSend(g.peer.id))send({type:"game-move",id:g.id,cell:i})};
+    $("fourColumns").append(b);
+}
+for(let i=0;i<42;i++)$("fourBoard").append(node("span","four-slot"));
+for(const b of $("rpsGame").querySelectorAll("[data-hand]"))b.onclick=()=>{const g=gameState;if(g?.kind==="rps"&&g.phase==="active"&&!g.choice&&canSend(g.peer.id))send({type:"game-move",id:g.id,choice:b.dataset.hand})};
+$("gameMenuButton").onclick=()=>{$("optionsDialog").close();renderGame();if(!$("gamesDialog").open)$("gamesDialog").showModal()};
+$("gamesResume").onclick=openGame;
+for(const b of $("gamesChoices").querySelectorAll("[data-game-kind]"))b.onclick=()=>{const kind=b.dataset.gameKind;$("gamesDialog").close();gameInvite(selected,kind)};
 $("gameBannerOpen").onclick=openGame;
 $("gameMinimize").onclick=()=>{gameCollapsed=true;renderGame()};
 $("gameAccept").onclick=()=>{const g=gameState;if(g?.phase==="invite"&&g.mark==="O")send({type:"game-response",id:g.id,accept:true})};
 $("gameDecline").onclick=()=>{const g=gameState;if(g?.phase==="invite"&&g.mark==="O")send({type:"game-response",id:g.id,accept:false})};
 $("gameEnd").onclick=()=>{const g=gameState;if(!g)return;if(g.phase==="finished")resetGame();else send({type:"game-end",id:g.id})};
-$("gameReplay").onclick=()=>{const g=gameState;if(g?.phase==="finished")gameInvite(g.peer.id)};
+$("gameReplay").onclick=()=>{const g=gameState;if(g?.phase==="finished")gameInvite(g.peer.id,g.kind)};
 
 // Gifts use the normal private message transport, so older clients receive readable text.
 const giftCatalog=Object.freeze({
@@ -612,7 +645,7 @@ function connect(){
     if(joinInProgress&&!window.MiniAgeConsent.has()){stopJoinAttempt("Bitte bestätige, dass du mindestens 18 Jahre alt bist.",true);syncAgeConfirmation();return}
     const socket=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/community-ws");
     ws=socket;setConnection("Verbinde …");
-    socket.onopen=()=>{if(ws===socket)send({type:"join",secret,name:prefs.name,gender:prefs.gender,city:prefs.city,status:prefs.status,age:prefs.age,interests:prefs.interests,bio:prefs.bio,blocks:prefs.blocks})};
+    socket.onopen=()=>{if(ws===socket)send({type:"join",secret,name:prefs.name,gender:prefs.gender,city:prefs.city,status:prefs.status,age:prefs.age,interests:prefs.interests,bio:prefs.bio,blocks:prefs.blocks,gameVersion:2})};
     socket.onmessage=e=>{if(ws!==socket)return;try{handle(JSON.parse(e.data))}catch{notify("Eine Nachricht konnte nicht verarbeitet werden.")}};
     socket.onerror=()=>{};
     socket.onclose=e=>{if(ws!==socket)return;resetGame(gameState&&gameState.phase!=="finished"?"Spiel wegen Verbindungsabbruch beendet.":"");cancelVoice();clearMessageActions();endCall(false,"Verbindung getrennt.");visitors.clear();renderVisitors();if(pendingPhoto!==null){pendingPhoto=null;clearTimeout(photoAckTimer);notify("Foto konnte nicht bestätigt werden. Bitte erneut versuchen.")}if($("contactDialog").open){$("contactNotice").textContent="Verbindung unterbrochen.";$("contactHeart").disabled=$("contactWink").disabled=true;$("contactInterestsBox").hidden=$("contactBioBox").hidden=true}users.clear();photoCache.clear();photoRequested.clear();paintAvatar($("contactAvatar"),"",$("contactAvatar").dataset.photoInitial||"?");onlineCount=0;setConnection("Offline");for(const t of threads.values()){let changed=false;for(const m of t.messages)if(m.mine&&m.state==="pending"){m.state="failed";changed=true}if(changed)persist(t)}refresh();if(selected)renderMessages();if(e.code===1008)desired=false;if(desired){clearTimeout(retryTimer);retryTimer=setTimeout(connect,Math.min(15000,1000*2**Math.min(retry++,4)))}else if(joinInProgress||!self)stopJoinAttempt($("joinError").textContent||"Verbindung nicht möglich. Bitte erneut versuchen.")};
