@@ -302,28 +302,53 @@
       .admin-nav a{font-size:9px}
     }
   </style>
-  <style id="admin-compact-live-users">
-    #live-users th,#live-users td{padding:7px 9px;line-height:1.35}
-    #live-users td .actions{gap:4px;flex-wrap:wrap}
-    #live-users td .actions button{padding:6px 9px;min-height:34px}
-    @media(max-width:900px){
-      #live-users .table-scroll tbody{gap:6px}
-      #usersBody tr{padding:7px 9px;gap:4px 10px;border-radius:10px}
-      #usersBody td{padding:2px 0;font-size:12px;line-height:1.3}
-      #usersBody td[data-label]::before{display:block;font-size:10px;margin-bottom:1px}
-      #usersBody td:nth-child(1){font-size:15px;font-weight:700;align-self:center}
-      #usersBody td:nth-child(2){justify-self:end;text-align:right;align-self:center}
-      #usersBody td:nth-child(1)::before,#usersBody td:nth-child(2)::before{display:none}
-      #usersBody td:nth-child(3),#usersBody td:nth-child(4){grid-column:auto}
-      #usersBody td:nth-child(5){grid-column:1/-1}
-      #usersBody td:nth-child(5)::before,#usersBody td:nth-child(6)::before,#usersBody td:nth-child(7)::before{display:inline;margin-right:5px}
-      #usersBody td:nth-child(8){grid-column:1/-1;padding-top:6px}
-      #usersBody td:nth-child(8)::before{display:none}
-      #usersBody td .actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-      #usersBody td .actions button{min-height:44px;padding:4px 2px;font-size:11px;line-height:1.15;overflow-wrap:normal;white-space:normal;border-radius:7px}
-      #usersBody td[colspan]{grid-column:1/-1;padding:8px 0;font-size:13px;font-weight:400}
+  <style id="admin-live-user-list">
+    #live-users{padding:14px}
+    .live-list-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+    .live-list-tools strong{font-size:14px;color:var(--blue)}
+    .live-list-tools input{flex:1 1 190px;min-width:0;width:100%;border:1px solid var(--line);border-radius:8px;background:#0b1422;color:var(--text);padding:9px 10px;font:inherit;font-size:16px;min-height:44px}
+    #usersBody{display:block;border-top:1px solid var(--line)}
+    .live-user{border-bottom:1px solid var(--line);min-width:0}
+    .live-user summary{list-style:none;display:grid;grid-template-columns:minmax(62px,.7fr) minmax(0,2fr) auto 12px;align-items:center;gap:10px;padding:8px 4px;min-height:48px;cursor:pointer}
+    .live-user summary::-webkit-details-marker{display:none}
+    .live-user summary::marker{content:""}
+    .live-user summary::after{content:"›";font-size:22px;color:var(--muted);justify-self:center;line-height:1}
+    .live-user[open] summary::after{transform:rotate(90deg)}
+    .live-user[open] summary,.live-user summary:hover{background:#1b3042}
+    .live-user summary:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;border-radius:4px}
+    .live-user-id,.live-user-place{display:flex;flex-direction:column;min-width:0;gap:2px;font-size:13px;line-height:1.2}
+    .live-user-id strong,.live-user-place strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .live-user-id small,.live-user-place small{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .live-user summary .pill{white-space:nowrap;padding:3px 7px;font-size:11px;justify-self:end}
+    .live-user-detail{padding:9px 7px 12px;background:#0d1623}
+    .live-user-detail dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px;margin:0 0 9px;font-size:12px}
+    .live-user-detail dl>div{min-width:0}
+    .live-user-detail dt{color:var(--muted);font-size:10px;margin-bottom:2px}
+    .live-user-detail dd{margin:0;overflow-wrap:anywhere;line-height:1.4}
+    .live-user-detail .live-wide{grid-column:1/-1}
+    .live-user-detail .actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+    .live-user-detail .actions button{min-width:0;min-height:44px;padding:5px 3px;font-size:11px;line-height:1.2}
+    .live-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+    .live-pager[hidden]{display:none}
+    .live-pager button{min-height:44px;padding:7px 10px}
+    .live-pager button:disabled{opacity:.4;cursor:default}
+    .live-pager span{font-size:12px;text-align:center;color:var(--muted)}
+    .live-empty{padding:18px 4px;color:var(--muted);font-size:13px}
+    @media(min-width:901px){
+      .live-user summary{grid-template-columns:minmax(110px,1fr) minmax(0,4fr) minmax(80px,1fr) 16px;min-height:46px;padding:7px 12px}
+      .live-user-id,.live-user-place{flex-direction:row;align-items:center;gap:8px}
+      .live-user-detail dl{grid-template-columns:repeat(4,minmax(0,1fr))}
+      .live-user-detail .live-wide{grid-column:span 2}
+      .live-user-detail .actions{display:flex;flex-wrap:wrap}
+      .live-user-detail .actions button{padding:6px 12px}
     }
-    @media(max-width:340px){#usersBody td .actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:900px){
+      #live-users{padding:10px}
+      .live-list-tools{gap:6px;margin-bottom:6px}
+      .live-list-tools input{flex-basis:100%}
+      .live-user summary{gap:6px}
+    }
+    @media(max-width:350px){.live-user-detail .actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
   </style>
   <meta name="theme-color" content="#17152c">
   <meta name="robots" content="noindex,nofollow">
@@ -435,22 +460,16 @@
         <div class="notice">Ein Besuch pro Browser-Tab-Sitzung, nicht pro Seitenwechsel. Adminbereich und Aktualisieren zählen nicht zusätzlich. Die früheren Seitenaufrufe bleiben getrennt gespeichert. Betriebswerte, Gastmeldungen und Sperren bleiben derzeit im Arbeitsspeicher.</div>
       </section>
       <section class="panel users-panel" id="live-users">
-        <h3>Live-Nutzer</h3>
-        <div class="table-scroll" tabindex="0" role="region" aria-label="Nutzertabelle"><table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Status</th>
-              <th>Suche</th>
-              <th>Land / Ort</th>
-              <th>IP / Adresse</th>
-              <th>Partner</th>
-              <th>Frauen-Tokens</th>
-              <th>Aktionen</th>
-            </tr>
-          </thead>
-          <tbody id="usersBody"></tbody>
-        </table></div>
+        <div class="live-list-tools">
+          <strong id="liveCount" role="status">0 Nutzer</strong>
+          <input id="liveSearch" type="search" aria-label="Live-Nutzer suchen" placeholder="ID, Stadt, Land, IP suchen…">
+        </div>
+        <div id="usersBody" aria-label="Live-Nutzer"></div>
+        <div class="live-pager" id="livePager" hidden>
+          <button type="button" class="btn-ghost" id="livePrev">‹ Zurück</button>
+          <span id="livePageInfo"></span>
+          <button type="button" class="btn-ghost" id="liveNext">Weiter ›</button>
+        </div>
       </section>
 
       <section class="panel reports-panel" id="moderation">
@@ -630,27 +649,114 @@
       document.getElementById("statReportsOpen").textContent = stats.reports_open ?? 0;
     }
 
-    function renderUsers(users) {
-      usersBody.innerHTML = users.map((user) => `
-        <tr>
-          <td data-label="ID">#${user.id}</td>
-          <td data-label="Status"><span class="pill state-${escapeHtml(user.state)}">${escapeHtml(user.state)}</span></td>
-          <td data-label="Suche">${escapeHtml(toGermanGender(user.gender))} sucht ${escapeHtml(toGermanGender(user.search))}</td>
-          <td data-label="Land / Ort">${escapeHtml(user.geo.country)}<br><span class="muted">${escapeHtml(user.geo.region !== "-" ? user.geo.region : "Region unbekannt")}${escapeHtml(user.geo.city !== "-" ? " | " + user.geo.city : " | Stadt unbekannt")}</span></td>
-          <td data-label="IP / Adresse">${escapeHtml(user.address)}</td>
-          <td data-label="Partner">${user.partnerId ? `#${user.partnerId}` : "-"}</td>
-          <td data-label="Frauen-Tokens">${user.quota?.remaining ?? "–"}/${user.quota?.max ?? 10}${user.quota?.resetAt > Date.now() ? `<br><span class="muted">Wartezeit: ${Math.ceil((user.quota.resetAt-Date.now())/60000)} Min.</span>` : ""}</td>
-          <td data-label="Aktionen">
-            <div class="actions">
-              <button class="btn-danger" onclick="banUser(${jsArg(user.address)})">Sperren</button>
-              <button class="btn-ghost" onclick="disconnectUser(${user.id})">Trennen</button>
-              <button class="btn-warn" onclick="messageUser(${user.id})">Nachricht</button>
-              <button class="btn-ghost" onclick="manageQuota(${user.id}, 'refill')">10 Tokens</button>
-            </div>
-          </td>
-        </tr>
-      `).join("") || `<tr><td colspan="8" class="muted">Keine aktiven Nutzer</td></tr>`;
+    const liveSearch = document.getElementById("liveSearch");
+    const liveCount = document.getElementById("liveCount");
+    const livePager = document.getElementById("livePager");
+    const livePrev = document.getElementById("livePrev");
+    const liveNext = document.getElementById("liveNext");
+    const livePageInfo = document.getElementById("livePageInfo");
+    const livePageSize = 50;
+    let liveUsers = [];
+    let livePage = 0;
+    let liveLastMarkup = "";
+
+    function liveValue(value) {
+      return value == null || value === "-" || value === "" || value === "unknown" ? "" : String(value);
     }
+
+    function liveGender(value) {
+      return liveValue(value) ? toGermanGender(value) : "Unbekannt";
+    }
+
+    function renderUsers(users) {
+      liveUsers = Array.isArray(users) ? users : [];
+      renderLivePage();
+    }
+
+    function renderLivePage() {
+      const openId = usersBody.querySelector(".live-user[open]")?.dataset.userId;
+      const terms = liveSearch.value.trim().toLocaleLowerCase("de").split(/\s+/).filter(Boolean);
+      const filtered = liveUsers.filter(user => {
+        const geo = user.geo || {};
+        const searchable = [user.id, "#" + user.id, user.address, geo.city, geo.region, geo.country, user.state, liveGender(user.gender), liveGender(user.search)].map(v => String(v ?? "")).join(" ").toLocaleLowerCase("de");
+        return terms.every(term => searchable.includes(term));
+      });
+      const pages = Math.max(1, Math.ceil(filtered.length / livePageSize));
+      livePage = Math.max(0, Math.min(livePage, pages - 1));
+      const first = livePage * livePageSize;
+      const shown = filtered.slice(first, first + livePageSize);
+      const count = (terms.length ? filtered.length + " von " : "") + liveUsers.length + " Nutzer";
+      if (liveCount.textContent !== count) liveCount.textContent = count;
+      livePager.hidden = pages <= 1;
+      livePrev.disabled = livePage === 0;
+      liveNext.disabled = livePage >= pages - 1;
+      livePageInfo.textContent = filtered.length ? (first + 1) + "–" + (first + shown.length) + " von " + filtered.length : "";
+      const markup = shown.map(user => {
+        const geo = user.geo || {};
+        const city = liveValue(geo.city);
+        const country = liveValue(geo.country);
+        const region = liveValue(geo.region);
+        const gender = liveGender(user.gender);
+        const state = liveValue(user.state) || "unbekannt";
+        const id = String(user.id);
+        const statusClass = ["verbunden","wartet","bereit"].includes(state) ? " state-" + state : "";
+        const reset = user.quota?.resetAt > Date.now() ? " · Wartezeit: " + Math.ceil((user.quota.resetAt-Date.now())/60000) + " Min." : "";
+        return `<details class="live-user" name="live-user" data-user-id="${escapeHtml(id)}"${id === openId ? " open" : ""}>
+          <summary>
+            <span class="live-user-id"><strong>#${escapeHtml(id)}</strong>${gender !== "Unbekannt" ? `<small>${escapeHtml(gender)}</small>` : ""}</span>
+            <span class="live-user-place"><strong>${escapeHtml(city || region || country || "Ort unbekannt")}</strong>${country && (city || region) ? `<small>${escapeHtml(country)}</small>` : ""}</span>
+            <span class="pill${statusClass}">${escapeHtml(state)}</span>
+          </summary>
+          <div class="live-user-detail">
+            <dl>
+              <div><dt>Suche</dt><dd>${escapeHtml(gender)} sucht ${escapeHtml(liveGender(user.search))}</dd></div>
+              <div><dt>Land / Region / Stadt</dt><dd>${escapeHtml([country,region,city].filter(Boolean).join(" · ") || "Unbekannt")}</dd></div>
+              <div class="live-wide"><dt>IP / Adresse</dt><dd>${escapeHtml(liveValue(user.address) || "Unbekannt")}</dd></div>
+              <div><dt>Partner</dt><dd>${user.partnerId ? "#" + escapeHtml(user.partnerId) : "–"}</dd></div>
+              <div><dt>Frauen-Tokens</dt><dd>${escapeHtml(user.quota?.remaining ?? "–")}/${escapeHtml(user.quota?.max ?? 10)}${escapeHtml(reset)}</dd></div>
+            </dl>
+            <div class="actions">
+              <button type="button" class="btn-danger" data-action="ban">Sperren</button>
+              <button type="button" class="btn-ghost" data-action="disconnect">Trennen</button>
+              <button type="button" class="btn-warn" data-action="message">Nachricht</button>
+              <button type="button" class="btn-ghost" data-action="quota">10 Tokens</button>
+            </div>
+          </div>
+        </details>`;
+      }).join("") || `<div class="live-empty">${terms.length ? "Keine passenden Nutzer" : "Keine aktiven Nutzer"}</div>`;
+      if (markup !== liveLastMarkup) {
+        const focused = document.activeElement?.closest?.(".live-user");
+        const focusedId = focused?.dataset.userId;
+        const focusedAction = document.activeElement?.dataset?.action;
+        usersBody.innerHTML = markup;
+        liveLastMarkup = markup;
+        if (focusedId) {
+          const row = Array.from(usersBody.querySelectorAll(".live-user")).find(item => item.dataset.userId === focusedId);
+          (focusedAction ? row?.querySelector('[data-action="' + focusedAction + '"]') : row?.querySelector("summary"))?.focus({preventScroll:true});
+        }
+      }
+    }
+
+    liveSearch.addEventListener("input", () => { livePage = 0; renderLivePage(); });
+    livePrev.addEventListener("click", () => { livePage--; renderLivePage(); });
+    liveNext.addEventListener("click", () => { livePage++; renderLivePage(); });
+    usersBody.addEventListener("click", async event => {
+      const button = event.target.closest("button[data-action]");
+      if (!button) return;
+      const id = button.closest(".live-user")?.dataset.userId;
+      const user = liveUsers.find(item => String(item.id) === id);
+      if (!user) return;
+      try {
+        if (button.dataset.action === "ban") {
+          if (window.confirm("Diese IP-Adresse wirklich sperren? Das kann mehrere Nutzer betreffen.")) await banUser(user.address);
+        } else if (button.dataset.action === "disconnect") {
+          if (window.confirm("Diesen Nutzer wirklich trennen?")) await disconnectUser(user.id);
+        } else if (button.dataset.action === "message") await messageUser(user.id);
+        else if (button.dataset.action === "quota") await window.manageQuota(user.id,"refill");
+      } catch (error) {
+        window.alert(error.message || "Aktion fehlgeschlagen.");
+      }
+    });
 
     function renderProfiles(profiles) {
       profilesBody.innerHTML = profiles.map((profile) => `
