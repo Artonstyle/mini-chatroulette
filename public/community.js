@@ -570,6 +570,50 @@ function persist(t){if(!db||!self)return;try{const tx=db.transaction("threads","
 function deleteThread(id){if(db&&self){try{db.transaction("threads","readwrite").objectStore("threads").delete(self.id+":"+id)}catch{storageWarning()}}}
 function getThread(u){let t=threads.get(u.id);if(!t){t={user:u,messages:[],unread:0};threads.set(u.id,t)}else t.user=u;return t}
 function send(d){if(ws?.readyState!==WebSocket.OPEN)return false;try{ws.send(JSON.stringify(d));return true}catch{return false}}
+
+// Isolated test worker; never requests notification permission automatically.
+let pilotKey="", pilotWorker=null;
+function pilotStatus(text){$("pushTestStatus").textContent=text;}
+function pilotSupported(){return window.isSecureContext&&"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;}
+function preparePilot(){
+    if(!pilotSupported())return Promise.reject(new Error("unsupported"));
+    if(!pilotWorker)pilotWorker=navigator.serviceWorker.register("/galaxy-push-worker.js",{scope:"/push-test/"}).then(async reg=>{
+        for(let i=0;i<80;i++){if(reg.active?.state==="activated")return reg;await new Promise(r=>setTimeout(r,150));}
+        throw new Error("worker");
+    }).catch(e=>{pilotWorker=null;throw e;});
+    return pilotWorker;
+}
+function pilotBytes(key){return Uint8Array.from(atob(key.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-key.length%4)%4)),c=>c.charCodeAt(0));}
+function openPilot(){
+    if(!pilotSupported()){$("pushTestButton").disabled=true;pilotStatus("Dieser Browser unterstützt keinen Web-Push.");return;}
+    $("pushTestButton").disabled=!pilotKey;
+    preparePilot().catch(()=>pilotStatus("Push konnte nicht vorbereitet werden. Bitte erneut versuchen."));
+}
+$("pushTestButton").onclick=async()=>{
+    if(!pilotKey||!pilotSupported())return;
+    $("pushTestButton").disabled=true;
+    try{
+        const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
+        if(permission!=="granted"){pilotStatus("Benachrichtigungen sind nicht erlaubt. Du kannst sie in den Website-Einstellungen freigeben.");return;}
+        const reg=await preparePilot(), bytes=pilotBytes(pilotKey);
+        let sub=await reg.pushManager.getSubscription();
+        if(sub){
+            const old=new Uint8Array(sub.options.applicationServerKey||[]);
+            if(old.length!==bytes.length||old.some((v,i)=>v!==bytes[i])){await sub.unsubscribe();sub=null;}
+        }
+        if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+        if(!send({type:"push-test",endpoint:sub.endpoint}))throw new Error("offline");
+        pilotStatus("Test wird angefragt …");
+    }catch{pilotStatus("Push-Test nicht möglich. Prüfe Verbindung und Browser-Berechtigung.");}
+    finally{$("pushTestButton").disabled=false;}
+};
+$("pushTestOff").onclick=async()=>{
+    send({type:"push-test-cancel"});
+    try{if(pilotSupported()){const reg=await navigator.serviceWorker.getRegistration("/push-test/");if(reg&&new URL(reg.scope).pathname==="/push-test/"){const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();await reg.unregister();}pilotWorker=null;}
+        pilotStatus("Push-Test deaktiviert. Die Browser-Berechtigung kannst du separat entfernen.");
+    }catch{pilotStatus("Deaktivierung nicht möglich. Prüfe die Website-Einstellungen.");}
+};
+
 function setConnection(s,online=false){$("connection").textContent=s;$("connection").classList.toggle("online",online)}
 function mobile(screen){if(screen!=="chat"){cancelVoice();stopVoicePlayback();setGiftPanel(false);clearGiftEffect()}$("inboxMenu").open=false;if(screen!=="people"&&!$("peopleSearchWrap").hidden)setPeopleSearch(false);$("workspace").dataset.mobile=screen;renderGame();schedulePhotos();document.querySelectorAll("[data-screen]").forEach(b=>b.classList.toggle("active",b.dataset.screen===screen))}
 function activeConversation(id){return selected===id&&!document.hidden&&(!matchMedia("(max-width:730px)").matches||$("workspace").dataset.mobile==="chat")}
@@ -716,7 +760,11 @@ function handle(d){
     if(d.type==="count"){renderLists();return;}
     if(typeof d.type==="string"&&d.type.startsWith("game-")){handleGameEvent(d);return;}
     if(typeof d.type==="string"&&d.type.startsWith("call-")){handleCallEvent(d);return;}
+    if(d.type==="push-test-queued"){pilotStatus("Test kommt in 10 Sekunden. Jetzt kannst du die App schließen.");return;}
+    if(d.type==="push-test-error"){pilotStatus(d.message);return;}
+    if(d.type==="push-test-result"){pilotStatus(d.ok?"Push-Dienst hat den Test angenommen. Prüfe deine Benachrichtigungen.":"Push-Dienst konnte den Test nicht annehmen.");return;}
     if(d.type==="welcome"){
+        pilotKey=typeof d.pushKey==="string"?d.pushKey:"";
         const previous=self?.id,requested=prefs.name;self=d.self;users.clear();visitors.clear();renderVisitors();photoCache.clear();photoRequested.clear();for(const u of d.users)users.set(u.id,u);profileSelf();if(manualJoinPending){rememberJoin();manualJoinPending=false}finishJoinUI();if(prefs.photo)submitPhoto(prefs.photo);if(requested&&requested!==self.name)notify("Dein Nutzername: "+self.name);retry=0;setConnection("Textchat online",true);$("joinView").hidden=true;$("workspace").hidden=false;
         if(previous!==self.id){localTranslations.clear();threads.clear();replyDrafts.clear();renderReplyDraft();pendingLoad=readLocal(self.id).then(()=>{trimVoiceHistory();refresh();if(selected)renderMessages()})}
         refresh();
@@ -805,7 +853,7 @@ $("photoAnyButton").onclick=()=>{$("profilePhotoAny").click()};
 $("profilePhoto").onchange=$("profilePhotoAny").onchange=async e=>{const input=e.target,file=input.files?.[0];if(!file)return;const job=++photoJob;photoLoading=true;$("profileSave").disabled=true;$("photoHint").textContent="Foto wird geladen und verkleinert …";try{const data=await compressPhoto(file);if(job!==photoJob)return;setDraftPhoto(data);$("photoHint").textContent="Foto bereit · mit Speichern veröffentlichen."}catch(e){if(job===photoJob)$("photoHint").textContent=e.message||"Foto konnte nicht gelesen werden."}finally{if(input.files?.[0]===file)input.value="";if(job===photoJob){photoLoading=false;$("profileSave").disabled=false}}};
 $("removePhoto").onclick=()=>{++photoJob;photoLoading=false;$("profileSave").disabled=false;setDraftPhoto("");$("photoHint").textContent="Foto wird beim Speichern entfernt."};
 $("profileDialog").addEventListener("close",()=>{++photoJob;photoLoading=false;$("profileSave").disabled=false});
-function profile(){if(!self)return;renderBlocked();$("themeSelect").value=prefs.theme;$("soundSetting").checked=prefs.sound==="on";renderVisitors();setDraftPhoto(prefs.photo);$("photoPreview").className="avatar "+color(self);$("photoHint").textContent="Freiwillig · nur während deiner Online-Sitzung sichtbar.";$("profileName").value=self.name;$("profileGender").value=self.gender;$("profileCity").value=self.city;$("profileStatus").value=self.status;$("profileAge").value=self.age??prefs.age;$("profileInterests").value=self.interests??prefs.interests;$("profileBio").value=self.bio??prefs.bio;$("profileDialog").showModal()}
+function profile(){if(!self)return;openPilot();renderBlocked();$("themeSelect").value=prefs.theme;$("soundSetting").checked=prefs.sound==="on";renderVisitors();setDraftPhoto(prefs.photo);$("photoPreview").className="avatar "+color(self);$("photoHint").textContent="Freiwillig · nur während deiner Online-Sitzung sichtbar.";$("profileName").value=self.name;$("profileGender").value=self.gender;$("profileCity").value=self.city;$("profileStatus").value=self.status;$("profileAge").value=self.age??prefs.age;$("profileInterests").value=self.interests??prefs.interests;$("profileBio").value=self.bio??prefs.bio;$("profileDialog").showModal()}
 var blockedListSignature=null;
 function renderBlocked(){
     const ids=[...new Set(prefs.blocks)].filter(id=>/^[a-f0-9]{40}$/.test(id));
