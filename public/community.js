@@ -281,8 +281,9 @@ function makeThreadRow(u){
     const details=node("span","person-details thread-details"),name=node("strong",color(u),title(u));
     const status=node("small","thread-presence");status.append(presenceLabel(u.id));
     const preview=node("small","thread-preview",m?(m.mine?"Du: ":"")+(m.deleted?"Nachricht gelöscht":m.text):"Noch keine Nachrichten");
-    details.append(name,status,preview);row.append(details);
+    details.append(name);if(state!=="blocked")details.append(status);details.append(preview);row.append(details);
     const extra=node("span","row-extra thread-extra"),stamp=inboxStamp(m?.at);
+    if(state==="blocked")extra.append(node("span","thread-block-label","Blockiert"));
     if(stamp){const el=node("time","thread-time",stamp);el.dateTime=new Date(m.at).toISOString();extra.append(el)}
     const flags=node("span","thread-flags");
     if(prefs.pins.includes(u.id)){const pin=node("span","thread-pin","📌");pin.title="Angeheftet";flags.append(pin)}

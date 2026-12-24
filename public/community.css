@@ -296,3 +296,8 @@
 /* Keep blocked conversations accessible without enabling contact. */
 .presence-label.blocked{color:#f5a2ad}.status-dot.blocked{background:#e78b9d;box-shadow:none}.inbox .thread-row.thread-blocked .thread-preview{color:var(--muted)}
 .chat-unblock-panel{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel);color:var(--text);font-size:13px;flex-shrink:0}.chat-unblock-panel span{flex:1;min-width:0}.chat-unblock-panel .secondary{width:auto;min-height:44px;padding:8px 14px;flex-shrink:0;color:var(--ice);font-weight:700}
+
+/* Compact blocked status at the upper right of the conversation row. */
+.inbox .thread-row.thread-blocked .thread-extra{justify-content:flex-start;max-width:none;gap:4px;padding-top:2px}
+.inbox .thread-block-label{display:block;white-space:nowrap;font-size:10px;font-weight:700;line-height:1.2;color:#f5a2ad;background:#e78b9d14;border:1px solid #e78b9d40;border-radius:6px;padding:3px 6px}
+@media(max-width:350px){.inbox .thread-block-label{font-size:9px;padding:2px 4px}}
