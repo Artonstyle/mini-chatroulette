@@ -224,6 +224,7 @@
     }
   </style>
   <link rel="stylesheet" href="admin-design.css?v=20261004-02">
+  <style>.dashboard>.ops-summary{order:3;grid-column:1/-1;display:grid;grid-template-columns:1fr;gap:12px;padding:20px}.ops-summary h3{margin:0}.ops-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.ops-cell{padding:13px;border:1px solid #253348;border-radius:12px;background:#0d1623;min-width:0}.ops-cell strong{display:block;color:#a8e7f7;font-size:24px;font-variant-numeric:tabular-nums;margin:4px 0}.ops-cell small{display:block;color:#a0afc4;font-size:12px;line-height:1.4}.ops-summary .notice{margin:0}.ops-summary .ops-error strong{color:#ffb1ba}.dashboard>.stats:not(.ops-summary){grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:900px){.ops-grid,.dashboard>.stats:not(.ops-summary){grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:640px){.ops-grid,.dashboard>.stats:not(.ops-summary){grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard>.ops-summary{padding:14px}.dashboard>.stats:not(.ops-summary) .stat:first-child{grid-column:auto}.ops-cell strong{font-size:21px}} </style>
 </head>
 <body>
   <div class="shell">
@@ -254,11 +255,12 @@
 
       <nav class="admin-nav" aria-label="Dashboard-Bereiche"><div class="admin-nav-brand">Galaxy Chatroulette<span>Administration</span></div><a href="#overview">Übersicht</a><a href="#live-users">Live-Nutzer</a><a href="#registered-users">Registrierte Nutzer</a><a href="#moderation">Meldungen</a><a href="#blocked-users">Sperrliste</a><a href="/" class="admin-site-link">Zur Website ↗</a></nav>
       <div class="stats">
-        <div class="panel stat"><div class="muted">Online</div><strong id="statOnline">0</strong></div>
+        <div class="panel stat"><div class="muted">Videochat online</div><strong id="statOnline">–</strong></div>
+        <div class="panel stat"><div class="muted">Textchat online</div><strong id="statTextOnline">–</strong></div>
         <div class="panel stat"><div class="muted">Wartet</div><strong id="statWaiting">0</strong></div>
         <div class="panel stat"><div class="muted">Paare</div><strong id="statPairs">0</strong></div>
-        <div class="panel stat"><div class="muted">Meldungen</div><strong id="statReports">0</strong></div>
-        <div class="panel stat"><div class="muted">Sperren</div><strong id="statBans">0</strong></div>
+        <div class="panel stat"><div class="muted">Gast-Meldungen</div><strong id="statReports">0</strong></div>
+        <div class="panel stat"><div class="muted">Gast-Sperren</div><strong id="statBans">0</strong></div>
       </div>
 
       <div class="substats">
@@ -267,9 +269,24 @@
         <div class="panel stat"><div class="muted">Frauen registriert</div><strong id="statRegisteredFemale">0</strong></div>
         <div class="panel stat"><div class="muted">Männer online</div><strong id="statOnlineMale">0</strong></div>
         <div class="panel stat"><div class="muted">Frauen online</div><strong id="statOnlineFemale">0</strong></div>
-        <div class="panel stat"><div class="muted">Offene Meldungen</div><strong id="statReportsOpen">0</strong></div>
+        <div class="panel stat"><div class="muted">Offene Konto-Meldungen</div><strong id="statReportsOpen">0</strong></div>
       </div>
 
+      <section class="panel stats ops-summary" aria-label="Betriebsübersicht">
+        <h3>Besuche & Serverstatus</h3>
+        <div class="ops-grid"><div class="ops-cell"><small>Aufrufe heute</small><strong id="opsToday">–</strong><small id="opsTodayNote">Seit 00:00 Uhr (Berlin)</small></div>
+<div class="ops-cell"><small>Aufrufe gestern</small><strong id="opsYesterday">–</strong><small id="opsYesterdayNote">Kalendertag (Berlin)</small></div>
+<div class="ops-cell"><small>Aufrufe seit Start</small><strong id="opsTotal">–</strong><small>Seit Serverstart</small></div>
+<div class="ops-cell"><small>RAM (Node.js)</small><strong id="opsRam">–</strong><small>Prozessspeicher</small></div>
+<div class="ops-cell"><small>CPU (Node.js)</small><strong id="opsCpu">–</strong><small>100 % = ein CPU-Kern</small></div>
+<div class="ops-cell"><small>Server läuft seit</small><strong id="opsUptime">–</strong><small>Seit letztem Neustart</small></div>
+<div class="ops-cell ops-error"><small>HTTP-Serverfehler</small><strong id="opsHttp">–</strong><small>HTTP 5xx</small></div>
+<div class="ops-cell ops-error"><small>WebSocket-Fehler</small><strong id="opsSocket">–</strong><small>Video- und Textchat</small></div>
+<div class="ops-cell ops-error"><small>Video-Verbindungsverluste</small><strong id="opsTimeout">–</strong><small>Heartbeat-Zeitüberschreitungen</small></div></div>
+        <div class="notice" id="opsStatus" role="status">Statistik wird geladen.</div>
+        <div class="notice" id="overviewError" hidden role="status"></div>
+        <div class="notice">Seitenaufrufe, keine eindeutigen Besucher. Alle Betriebswerte, Gastmeldungen und Sperren werden bei einem Serverneustart zurückgesetzt. Keine zusätzlichen Nutzerkennungen oder Gesprächsinhalte für diese Statistik.</div>
+      </section>
       <section class="panel users-panel" id="live-users">
         <h3>Live-Nutzer</h3>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Nutzertabelle"><table>
@@ -315,7 +332,7 @@
       <section class="panel bans-panel" id="blocked-users">
         <h3>Sperrliste</h3>
         <div id="bansList" class="stack"></div>
-        <div class="notice">Hinweis: Aktive Sperren aus dem Node-Server werden hier direkt angezeigt.</div>
+        <div class="notice">Hinweis: Aktive Sperren aus dem Node-Server. Sie gehen bei einem Neustart verloren.</div>
       </section>
     </section>
   </div>
@@ -368,7 +385,7 @@
 
     function startRefreshTimer() {
       stopRefreshTimer();
-      refreshTimer = setInterval(loadOverview, 5000);
+      refreshTimer = setInterval(() => { if (!document.hidden && getToken()) handleRefresh(); }, 10000);
     }
 
     async function api(path, options = {}) {
@@ -418,12 +435,38 @@
     }
 
     function renderStats(stats) {
-      document.getElementById("statOnline").textContent = stats.online ?? 0;
+      document.getElementById("statOnline").textContent = stats.online ?? "–";
+      document.getElementById("statTextOnline").textContent = stats.textOnline ?? "–";
       document.getElementById("statWaiting").textContent = stats.waiting ?? 0;
       document.getElementById("statPairs").textContent = stats.connectedPairs ?? 0;
       document.getElementById("statReports").textContent = stats.reports ?? 0;
       document.getElementById("statBans").textContent = stats.bans ?? 0;
     }
+
+    function renderOperations(ops) {
+      const put=(id,value)=>{document.getElementById(id).textContent=value};
+      const n=v=>Number.isFinite(v)?v.toLocaleString("de-DE"):"–";
+      if(!ops){put("opsStatus","Serverversion liefert noch keine Betriebsstatistik.");return;}
+      put("opsToday",n(ops.pages?.today));
+      put("opsYesterday",n(ops.pages?.yesterday));
+      put("opsTotal",n(ops.pages?.total));
+      put("opsTodayNote",ops.pages?.todayPartial?"Heute erst seit Serverstart":"Seit 00:00 Uhr (Berlin)");
+      put("opsYesterdayNote",ops.pages?.yesterday==null?"Keine Daten vorhanden":ops.pages?.yesterdayPartial?"Nur seit gestrigem Serverstart":"Kalendertag (Berlin)");
+      put("opsRam",Number.isFinite(ops.memoryMb)?n(ops.memoryMb)+" MB":"–");
+      put("opsCpu",Number.isFinite(ops.cpuPercent)?n(ops.cpuPercent)+" %":"–");
+      const sec=ops.uptimeSeconds;
+      put("opsUptime",Number.isFinite(sec)?Math.floor(sec/86400)+" T "+Math.floor(sec%86400/3600)+" h "+Math.floor(sec%3600/60)+" m":"–");
+      put("opsHttp",n(ops.errors?.http5xx));
+      put("opsSocket",n(ops.errors?.videoSocket+ops.errors?.textSocket));
+      put("opsTimeout",n(ops.errors?.videoTimeout));
+      const fmt=d=>new Date(d).toLocaleString("de-DE",{timeZone:"Europe/Berlin"});
+      put("opsStatus","Erfasst seit "+fmt(ops.startedAt)+" · Stand "+fmt(ops.sampledAt));
+    }
+
+    function escapeHtml(value) {
+      return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    }
+    const jsArg=value=>escapeHtml(JSON.stringify(value));
 
     function renderSupabaseStats(stats = {}) {
       document.getElementById("statRegisteredTotal").textContent = stats.registered_total ?? 0;
@@ -438,15 +481,15 @@
       usersBody.innerHTML = users.map((user) => `
         <tr>
           <td>#${user.id}</td>
-          <td><span class="pill state-${user.state}">${user.state}</span></td>
-          <td>${toGermanGender(user.gender)} sucht ${toGermanGender(user.search)}</td>
-          <td>${user.geo.country}<br><span class="muted">${user.geo.region !== "-" ? user.geo.region : "Region unbekannt"}${user.geo.city !== "-" ? " | " + user.geo.city : " | Stadt unbekannt"}</span></td>
-          <td>${user.address}</td>
+          <td><span class="pill state-${escapeHtml(user.state)}">${escapeHtml(user.state)}</span></td>
+          <td>${escapeHtml(toGermanGender(user.gender))} sucht ${escapeHtml(toGermanGender(user.search))}</td>
+          <td>${escapeHtml(user.geo.country)}<br><span class="muted">${escapeHtml(user.geo.region !== "-" ? user.geo.region : "Region unbekannt")}${escapeHtml(user.geo.city !== "-" ? " | " + user.geo.city : " | Stadt unbekannt")}</span></td>
+          <td>${escapeHtml(user.address)}</td>
           <td>${user.partnerId ? `#${user.partnerId}` : "-"}</td>
           <td>${user.quota?.remaining ?? "–"}/${user.quota?.max ?? 10}${user.quota?.resetAt > Date.now() ? `<br><span class="muted">Wartezeit: ${Math.ceil((user.quota.resetAt-Date.now())/60000)} Min.</span>` : ""}</td>
           <td>
             <div class="actions">
-              <button class="btn-danger" onclick="banUser('${user.address}')">Sperren</button>
+              <button class="btn-danger" onclick="banUser(${jsArg(user.address)})">Sperren</button>
               <button class="btn-ghost" onclick="disconnectUser(${user.id})">Trennen</button>
               <button class="btn-warn" onclick="messageUser(${user.id})">Nachricht</button>
               <button class="btn-ghost" onclick="manageQuota(${user.id}, 'refill')">10 Tokens</button>
@@ -460,11 +503,11 @@
       profilesBody.innerHTML = profiles.map((profile) => `
         <tr>
           <td>
-            <strong>${profile.display_name || profile.username || "Ohne Namen"}</strong><br>
-            <span class="muted">${profile.username || "-"}</span>
+            <strong>${escapeHtml(profile.display_name || profile.username || "Ohne Namen")}</strong><br>
+            <span class="muted">${escapeHtml(profile.username || "-")}</span>
           </td>
-          <td>${toGermanGender(profile.gender)}</td>
-          <td>${profile.country || "-"}<br><span class="muted">${profile.location_label || "-"}</span></td>
+          <td>${escapeHtml(toGermanGender(profile.gender))}</td>
+          <td>${escapeHtml(profile.country || "-")}<br><span class="muted">${escapeHtml(profile.location_label || "-")}</span></td>
           <td>${profile.is_online ? "Online" : "Offline"}</td>
           <td>${profile.is_admin ? "Ja" : "Nein"}</td>
           <td>${profile.created_at ? new Date(profile.created_at).toLocaleString("de-DE") : "-"}</td>
@@ -477,14 +520,14 @@
         <div class="report-card">
           <strong>Report #${report.id}</strong>
           <div class="muted">${new Date(report.createdAt).toLocaleString("de-DE")}</div>
-          <div>Reporter: #${report.reporterId} / Ziel: ${report.targetId ? "#" + report.targetId : "unbekannt"}</div>
-          <div>Grund: ${report.reason}</div>
-          ${report.details ? `<div>Text: ${report.details}</div>` : ""}
-          <div>Adresse Ziel: ${report.targetAddress || "unbekannt"}</div>
+          <div>Reporter: #${escapeHtml(report.reporterId)} / Ziel: ${escapeHtml(report.targetId ? "#" + report.targetId : "unbekannt")}</div>
+          <div>Grund: ${escapeHtml(report.reason)}</div>
+          ${report.details ? `<div>Text: ${escapeHtml(report.details)}</div>` : ""}
+          <div>Adresse Ziel: ${escapeHtml(report.targetAddress || "unbekannt")}</div>
           <div class="actions" style="margin-top:10px;">
-            ${report.targetAddress ? `<button class="btn-danger" onclick="banUser('${report.targetAddress}')">Ziel sperren</button>` : ""}
-            ${report.targetId ? `<button class="btn-warn" onclick="messageUser(${report.targetId})">Ziel schreiben</button>` : ""}
-            <button class="btn-ghost" onclick="messageUser(${report.reporterId})">Reporter schreiben</button>
+            ${report.targetAddress ? `<button class="btn-danger" onclick="banUser(${jsArg(report.targetAddress)})">Ziel sperren</button>` : ""}
+            ${Number.isInteger(report.targetId) ? `<button class="btn-warn" onclick="messageUser(${report.targetId})">Ziel schreiben</button>` : ""}
+            ${Number.isInteger(report.reporterId) ? `<button class="btn-ghost" onclick="messageUser(${escapeHtml(report.reporterId)})">Reporter schreiben</button>` : ""}
           </div>
         </div>
       `).join("") || `<div class="muted">Keine Reports vorhanden</div>`;
@@ -493,9 +536,9 @@
     function renderBans(bans) {
       bansList.innerHTML = bans.map((address) => `
         <div class="ban-row">
-          <div><strong>${address}</strong></div>
+          <div><strong>${escapeHtml(address)}</strong></div>
           <div class="actions" style="margin-top:10px;">
-            <button class="btn-ghost" onclick="unbanUser('${address}')">Entsperren</button>
+            <button class="btn-ghost" onclick="unbanUser(${jsArg(address)})">Entsperren</button>
           </div>
         </div>
       `).join("") || `<div class="muted">Keine Sperren vorhanden</div>`;
@@ -508,6 +551,7 @@
       ]);
 
       renderStats(serverData.stats);
+      renderOperations(serverData.operations);
       renderUsers(serverData.users);
       renderReports(serverData.reports);
       renderBans(serverData.bans);
@@ -524,7 +568,10 @@
     }
 
     async function handleRefresh() {
+      if (refreshBtn.disabled) return;
       refreshBtn.disabled = true;
+      const overviewError=document.getElementById("overviewError");
+      overviewError.hidden=true;
       loginError.textContent = "";
 
       try {
@@ -532,6 +579,8 @@
       } catch (error) {
         const message = error.message || "Aktualisieren fehlgeschlagen";
         loginError.textContent = message;
+        overviewError.textContent = "Aktualisierung fehlgeschlagen: "+message;
+        overviewError.hidden=false;
         supabaseStatus.textContent = message;
 
         if (/nicht autorisiert/i.test(message)) {
