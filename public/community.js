@@ -222,6 +222,116 @@ $("gameDecline").onclick=()=>{const g=gameState;if(g?.phase==="invite"&&g.mark==
 $("gameEnd").onclick=()=>{const g=gameState;if(!g)return;if(g.phase==="finished")resetGame();else send({type:"game-end",id:g.id})};
 $("gameReplay").onclick=()=>{const g=gameState;if(g?.phase==="finished")gameInvite(g.peer.id,g.kind)};
 
+
+/* Browser-local text translation. Never send message text to a translation endpoint. */
+const translateLanguages=Object.freeze({de:"Deutsch",en:"Englisch",tr:"Türkisch",ar:"Arabisch",bg:"Bulgarisch",bn:"Bengalisch",zh:"Chinesisch (vereinfacht)","zh-Hant":"Chinesisch (traditionell)",da:"Dänisch",fi:"Finnisch",fr:"Französisch",el:"Griechisch",he:"Hebräisch",hi:"Hindi",id:"Indonesisch",it:"Italienisch",ja:"Japanisch",kn:"Kannada",ko:"Koreanisch",hr:"Kroatisch",lt:"Litauisch",mr:"Marathi",nl:"Niederländisch",no:"Norwegisch",pl:"Polnisch",pt:"Portugiesisch",ro:"Rumänisch",ru:"Russisch",sv:"Schwedisch",sk:"Slowakisch",sl:"Slowenisch",es:"Spanisch",ta:"Tamil",te:"Telugu",th:"Thailändisch",cs:"Tschechisch",uk:"Ukrainisch",hu:"Ungarisch",vi:"Vietnamesisch"});
+const localTranslations=new Map();
+let translationSelection=null,translationJob=null,translationTargetLanguage="de";
+try{const saved=localStorage.getItem("galaxy-translation-language");if(Object.hasOwn(translateLanguages,saved))translationTargetLanguage=saved}catch{}
+function translationSupported(){return typeof window.Translator?.availability==="function"&&typeof window.Translator?.create==="function";}
+function detectionSupported(){return typeof window.LanguageDetector?.availability==="function"&&typeof window.LanguageDetector?.create==="function";}
+function translatable(m){return !!m&&!m.deleted&&!m.flirt&&!m.gift&&!m.voice&&!m.voiceExpired&&typeof m.text==="string"&&m.text.trim().length>0&&m.text.length<=2000;}
+function translationEntry(m){const entry=localTranslations.get(m);if(!translatable(m)||!entry||entry.original!==m.text){localTranslations.delete(m);return null;}return entry;}
+function translationBubble(m){
+    const entry=translationEntry(m);if(!entry)return null;
+    const box=node("div","translation-result"),head=node("div","translation-result-head"),remove=node("button","translation-remove","×");
+    head.append(node("strong","","🌐 "+translateLanguages[entry.source]+" → "+translateLanguages[entry.target]),remove);
+    remove.type="button";remove.setAttribute("aria-label","Übersetzung ausblenden");remove.onclick=()=>{localTranslations.delete(m);renderMessages()};
+    box.append(head,node("div","translation-text",entry.text));return box;
+}
+function forgetTranslation(m){localTranslations.delete(m);if(translationSelection?.m===m){cancelTranslation();if($("translationDialog").open)$("translationDialog").close();}}
+function forgetThreadTranslations(t){for(const m of t?.messages||[])forgetTranslation(m)}
+function cancelTranslation(){const job=translationJob;translationJob=null;if(job)job.controller.abort();syncTranslationUI()}
+function syncTranslationUI(){
+    const available=translationSupported(),busy=!!translationJob;
+    $("translationSource").disabled=!available||busy;$("translationTarget").disabled=!available||busy;
+    $("translationDetect").hidden=!detectionSupported();$("translationDetect").disabled=!available||busy;
+    $("translationRun").disabled=!available||busy||!Object.hasOwn(translateLanguages,$("translationSource").value)||!Object.hasOwn(translateLanguages,$("translationTarget").value);
+}
+function translationStatus(text){$("translationStatus").textContent=text;}
+function openTranslation(){
+    const a=actionTarget,m=actionMessage(a);
+    if(!a||!translatable(m))return;
+    cancelTranslation();translationSelection={peer:a.peer,id:a.id,m,original:m.text};
+    const old=translationEntry(m);
+    $("translationSource").value=old?.source||"";
+    $("translationTarget").value=old?.target||translationTargetLanguage;
+    $("translationOriginal").textContent=m.text;
+    translationStatus(translationSupported()?"Wähle die Sprache der Nachricht oder lass sie erkennen. Beim ersten Mal kann ein Sprachpaket heruntergeladen werden.":"Dieser Browser oder dieses Gerät unterstützt lokale Übersetzungen noch nicht. Es werden keine Nachrichten an einen externen Dienst gesendet.");
+    syncTranslationUI();$("messageActionDialog").close();$("translationDialog").showModal();
+}
+function stillCurrent(job){
+    const s=translationSelection;
+    return translationJob===job&&!job.controller.signal.aborted&&!!s&&job.selection===s&&$("translationDialog").open&&translatable(s.m)&&s.m.text===s.original&&actionMessage(s)===s.m;
+}
+function startTranslationJob(){
+    if(!translationSelection||translationJob||!translatable(translationSelection.m)||actionMessage(translationSelection)!==translationSelection.m)return null;
+    const job={controller:new AbortController(),selection:translationSelection};translationJob=job;syncTranslationUI();return job;
+}
+function downloadMonitor(job){return m=>m.addEventListener("downloadprogress",e=>{if(stillCurrent(job)){const fraction=Number(e.loaded);translationStatus(Number.isFinite(fraction)?"Sprachpaket wird geladen … "+Math.max(0,Math.min(100,Math.round(fraction*100)))+" %":"Sprachpaket wird geladen …")}})}
+function translationError(err){
+    if(err?.name==="NotAllowedError")return "Bitte erneut auf die Schaltfläche tippen, um das Sprachpaket zu laden.";
+    if(err?.name==="QuotaExceededError")return "Diese Nachricht ist für die lokale Übersetzung zu lang.";
+    if(err?.name==="NotSupportedError")return "Die Sprache oder das Gerät wird für lokale Übersetzung nicht unterstützt.";
+    return "Lokale Übersetzung gerade nicht möglich. Prüfe Browser, Speicherplatz und Verbindung für den Sprachpaket-Download.";
+}
+async function detectTranslationLanguage(){
+    if(!detectionSupported()||!translationSupported())return;
+    const job=startTranslationJob();if(!job)return;let detector;
+    try{
+        translationStatus("Sprache wird erkannt …");
+        if(await window.LanguageDetector.availability()==="unavailable"){if(stillCurrent(job))translationStatus("Spracherkennung nicht verfügbar. Bitte Sprache selbst auswählen.");return;}
+        if(!stillCurrent(job))return;
+        detector=await window.LanguageDetector.create({signal:job.controller.signal,monitor:downloadMonitor(job)});
+        if(!stillCurrent(job))return;
+        const results=await detector.detect(job.selection.original,{signal:job.controller.signal});
+        if(!stillCurrent(job))return;
+        const candidate=Array.isArray(results)?results[0]:null;
+        let lang=candidate?.detectedLanguage;
+        if(!Object.hasOwn(translateLanguages,lang)&&typeof lang==="string")lang=lang.split("-")[0];
+        if(!Object.hasOwn(translateLanguages,lang)||!(candidate.confidence>=0.65)){
+            translationStatus("Sprache nicht sicher erkannt oder lokal nicht unterstützt. Bitte manuell auswählen.");return;
+        }
+        $("translationSource").value=lang;translationStatus("Erkannt: "+translateLanguages[lang]+". Bitte prüfen und auf Übersetzen tippen.");
+    }catch(err){if(stillCurrent(job))translationStatus(translationError(err));}
+    finally{try{detector?.destroy()}catch{}if(translationJob===job){translationJob=null;syncTranslationUI()}}
+}
+async function translateMessageLocally(){
+    if(!translationSupported())return;
+    const source=$("translationSource").value,target=$("translationTarget").value;
+    if(!Object.hasOwn(translateLanguages,source)||!Object.hasOwn(translateLanguages,target))return;
+    if(source===target){translationStatus("Die Nachricht ist bereits in der gewählten Zielsprache. Wähle eine andere Sprache.");return;}
+    const job=startTranslationJob();if(!job)return;let translator;
+    try{
+        translationStatus("Sprachpaket wird geprüft …");
+        const options={sourceLanguage:source,targetLanguage:target};
+        if(await window.Translator.availability(options)==="unavailable"){if(stillCurrent(job))translationStatus("Dieses Sprachpaar ist auf deinem Gerät lokal nicht verfügbar.");return;}
+        if(!stillCurrent(job))return;
+        translator=await window.Translator.create({...options,signal:job.controller.signal,monitor:downloadMonitor(job)});
+        if(!stillCurrent(job))return;
+        translationStatus("Nachricht wird lokal übersetzt …");
+        const translated=await translator.translate(job.selection.original,{signal:job.controller.signal});
+        if(!stillCurrent(job))return;
+        if(typeof translated!=="string"||!translated.trim())throw Error("empty translation");
+        localTranslations.delete(job.selection.m);localTranslations.set(job.selection.m,{original:job.selection.original,source,target,text:translated.slice(0,8000)});
+        while(localTranslations.size>60)localTranslations.delete(localTranslations.keys().next().value);
+        translationTargetLanguage=target;try{localStorage.setItem("galaxy-translation-language",target)}catch{}
+        translationJob=null;$("translationDialog").close();
+        if(selected===job.selection.peer)renderMessages();
+        notify("Nachricht lokal übersetzt.");
+    }catch(err){if(stillCurrent(job))translationStatus(translationError(err));}
+    finally{try{translator?.destroy()}catch{}if(translationJob===job){translationJob=null;syncTranslationUI()}}
+}
+for(const [code,label] of Object.entries(translateLanguages)){
+    const from=node("option","",label),to=node("option","",label);from.value=to.value=code;
+    $("translationSource").append(from);$("translationTarget").append(to);
+}
+$("translationSource").onchange=$("translationTarget").onchange=syncTranslationUI;
+$("translationDetect").onclick=detectTranslationLanguage;
+$("translationRun").onclick=translateMessageLocally;
+$("translationDialog").addEventListener("close",()=>{if(!$("translationDialog").open){cancelTranslation();translationSelection=null;$("translationOriginal").textContent="";}});
+$("messageTranslate").onclick=openTranslation;
+
 // Gifts use the normal private message transport, so older clients receive readable text.
 const giftCatalog=Object.freeze({
     heart:{emoji:"❤️",text:"Ein Herz für dich ❤️",glow:"#ff8bb9"},
@@ -561,7 +671,7 @@ function renderMessages(){
         const options=node("button","time",stamp);
         options.type="button";options.title="Nachrichtenoptionen";options.setAttribute("aria-label","Nachrichtenoptionen für "+senderName+", "+stamp);options.onclick=()=>openMessageActions(m.id,t.user.id);
         if(!m.deleted&&validVoice(m.voice)){b.classList.add("voice-bubble");line.append(voicePlayerRow(t.user.id+":"+m.id,m.voice),options)}else line.append(node("span","message-body",m.deleted?"Diese Nachricht wurde gelöscht.":m.text),document.createTextNode(" "),options);
-        b.append(line);addReactionUI(b,m,t.user.id);items.push(b);
+        b.append(line);const translation=translationBubble(m);if(translation)b.append(translation);addReactionUI(b,m,t.user.id);items.push(b);
         previous={mine:m.mine,name:senderName,gender:senderGender,at,deleted:m.deleted};
     }
     if(!t.messages.length)items.push(node("p","event","Schreib eine erste Nachricht."));
@@ -583,7 +693,7 @@ function finishJoinUI(){
     clearTimeout(joinTimer);joinTimer=0;joinInProgress=false;$("joinSubmit").disabled=false;$("joinResume").hidden=true;$("joinForm").hidden=false;
 }
 function stopJoinAttempt(message="",forget=false){
-    resetGame();cancelVoice();stopVoicePlayback();++joinGeneration;desired=false;manualJoinPending=false;clearTimeout(retryTimer);finishJoinUI();
+    cancelTranslation();localTranslations.clear();if($("translationDialog").open)$("translationDialog").close();resetGame();cancelVoice();stopVoicePlayback();++joinGeneration;desired=false;manualJoinPending=false;clearTimeout(retryTimer);finishJoinUI();
     const socket=ws;ws=null;try{socket?.close()}catch{}
     if(forget)forgetJoin();
     $("workspace").hidden=true;$("joinView").hidden=false;$("joinError").textContent=message;
@@ -608,7 +718,7 @@ function handle(d){
     if(typeof d.type==="string"&&d.type.startsWith("call-")){handleCallEvent(d);return;}
     if(d.type==="welcome"){
         const previous=self?.id,requested=prefs.name;self=d.self;users.clear();visitors.clear();renderVisitors();photoCache.clear();photoRequested.clear();for(const u of d.users)users.set(u.id,u);profileSelf();if(manualJoinPending){rememberJoin();manualJoinPending=false}finishJoinUI();if(prefs.photo)submitPhoto(prefs.photo);if(requested&&requested!==self.name)notify("Dein Nutzername: "+self.name);retry=0;setConnection("Textchat online",true);$("joinView").hidden=true;$("workspace").hidden=false;
-        if(previous!==self.id){threads.clear();replyDrafts.clear();renderReplyDraft();pendingLoad=readLocal(self.id).then(()=>{trimVoiceHistory();refresh();if(selected)renderMessages()})}
+        if(previous!==self.id){localTranslations.clear();threads.clear();replyDrafts.clear();renderReplyDraft();pendingLoad=readLocal(self.id).then(()=>{trimVoiceHistory();refresh();if(selected)renderMessages()})}
         refresh();
     }else if(d.type==="profile"){self=d.self;profileSelf();refresh()}
     else if(d.type==="profile-visit"){if(!prefs.blocks.includes(d.from.id)){visitors.delete(d.from.id);visitors.set(d.from.id,{user:d.from,at:d.at});while(visitors.size>20)visitors.delete(visitors.keys().next().value);renderVisitors()}}
@@ -760,7 +870,7 @@ window.visualViewport?.addEventListener("resize",()=>{if($("optionsDialog").open
 function togglePref(key,id){const a=prefs[key];prefs[key]=a.includes(id)?a.filter(x=>x!==id):[...a,id].slice(-200);savePrefs();refresh()}
 $("starButton").onclick=()=>{if(selected)togglePref("favorites",selected)};
 $("pinButton").onclick=()=>{if(selected)togglePref("pins",selected);$("optionsDialog").close()};
-$("clearButton").onclick=()=>{if(!selected||!confirm("Diesen lokalen Nachrichtenverlauf löschen?"))return;const t=threads.get(selected);stopVoicePlayback();t.messages=[];t.unread=0;deleteThread(selected);renderMessages();renderLists();$("optionsDialog").close()};
+$("clearButton").onclick=()=>{if(!selected||!confirm("Diesen lokalen Nachrichtenverlauf löschen?"))return;const t=threads.get(selected);forgetThreadTranslations(t);stopVoicePlayback();t.messages=[];t.unread=0;deleteThread(selected);renderMessages();renderLists();$("optionsDialog").close()};
 $("chatUnblockButton").onclick=()=>{if(selected)unblockUser(selected)};
 $("blockButton").onclick=()=>{if(!selected)return;if(prefs.blocks.includes(selected)){$("optionsDialog").close();unblockUser(selected);return;}if(!confirm("Diesen Nutzer blockieren?"))return;const id=selected;if(prefs.blocks.length>=200&&!prefs.blocks.includes(id)){notify("Blockierliste voll. Hebe zuerst eine Blockierung auf.");return;}const person=users.get(id)||threads.get(id)?.user;if(person?.name)prefs.blockNames[id]=person.name.slice(0,24);prefs.blocks=[...new Set([...prefs.blocks,id])];if(gameState?.peer.id===id)resetGame();savePrefs();send({type:"block",to:id});users.delete(id);visitors.delete(id);renderVisitors();if(callState?.peer.id===id)endCall(true,"Anruf beendet.");clearPhoto(id);const t=threads.get(id);if(t){t.unread=0;persist(t)}saveDraft();setGiftPanel(false);clearGiftEffect();$("optionsDialog").close();refresh();notify("Nutzer blockiert. Du kannst ihn direkt im Chat wieder entblocken.")};
 $("reportButton").onclick=()=>{if(!selected)return;if(send({type:"report",to:selected,reason:$("reportReason").value}))$("optionsDialog").close();else notify("Keine Verbindung.")};
@@ -803,8 +913,8 @@ function remoteActionAllowed(t,m){return !!m?.mine&&!m.deleted&&!["pending","fai
 function updateMessageThread(t){persist(t);renderLists();if(selected===t.user.id)renderMessages()}
 function applyMessageAction(m,kind,text){
     if(!m||m.deleted)return false;
-    if(kind==="edit"&&!m.flirt&&!m.voice&&!m.voiceExpired&&typeof text==="string"&&text.trim()&&text.length<=2000){m.text=text.trim();m.edited=true;return true}
-    if(kind==="delete"){m.text="";m.deleted=true;delete m.replyTo;delete m.edited;delete m.myReaction;delete m.peerReaction;delete m.voice;delete m.voiceExpired;stopVoicePlayback();return true}
+    if(kind==="edit"&&!m.flirt&&!m.voice&&!m.voiceExpired&&typeof text==="string"&&text.trim()&&text.length<=2000){forgetTranslation(m);m.text=text.trim();m.edited=true;return true}
+    if(kind==="delete"){forgetTranslation(m);m.text="";m.deleted=true;delete m.replyTo;delete m.edited;delete m.myReaction;delete m.peerReaction;delete m.voice;delete m.voiceExpired;stopVoicePlayback();return true}
     return false;
 }
 function receiveMessageAction(d){
@@ -843,7 +953,7 @@ function openMessageActions(id,peer){
     const t={id,peer},m=actionMessage(t);if(!m)return;
     actionTarget=t;const eligible=remoteActionAllowed(t,m);
     $("messageReply").hidden=prefs.blocks.includes(peer)||!!m.deleted||m.mine&&["pending","failed"].includes(m.state);
-    $("messageCopy").hidden=!!m.deleted;
+    $("messageCopy").hidden=!!m.deleted;$("messageTranslate").hidden=!translatable(m);
     $("messageReact").hidden=!!m.deleted||!canSend(peer)||m.mine&&["pending","failed"].includes(m.state);
     $("messageEdit").hidden=!m.mine||!!m.flirt||!!m.deleted||!!m.voice||!!m.voiceExpired;
     $("messageEdit").disabled=!eligible;
@@ -869,7 +979,7 @@ $("messageReact").onclick=()=>{const t=actionTarget;if(!t)return;$("messageActio
 $("messageDeleteLocal").onclick=()=>{
     const a=actionTarget,m=actionMessage(a);if(!m||!confirm("Diese Nachricht nur auf deinem Gerät löschen?"))return;
     const t=threads.get(a.peer);if(!m.mine&&!m.read)t.unread=Math.max(0,t.unread-1);
-    t.messages=t.messages.filter(x=>x!==m);updateMessageThread(t);$("messageActionDialog").close();notify("Nachricht für dich gelöscht.");
+    forgetTranslation(m);t.messages=t.messages.filter(x=>x!==m);updateMessageThread(t);$("messageActionDialog").close();notify("Nachricht für dich gelöscht.");
 };
 $("messageDeleteBoth").onclick=()=>{
     if(!actionTarget||!confirm("Diese Nachricht bei dir und deinem Chatpartner löschen?"))return;
@@ -1013,7 +1123,7 @@ $("callPlay").onclick=()=>{$("callRemote").play().then(()=>$("callPlay").hidden=
 $("callMute").onclick=()=>{const t=callState?.stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;syncPrivateMediaButtons()}};
 $("callLayout").onclick=()=>{if(callState?.phase!=="active")return;privateCallLayout=privateCallLayout==="split"?"overlay":"split";try{localStorage.setItem("mini-private-call-layout",privateCallLayout)}catch{}syncPrivateCallLayout()};
 $("callCamera").onclick=()=>{const t=callState?.stream?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;syncPrivateMediaButtons()}};
-window.addEventListener("pagehide",()=>{if(gameState&&gameState.phase!=="finished")send({type:"game-end",id:gameState.id});resetGame();cancelVoice();stopVoicePlayback();endCall(true);++joinGeneration;desired=false;manualJoinPending=false;clearTimeout(retryTimer);finishJoinUI();const socket=ws;ws=null;try{socket?.close()}catch{}});
+window.addEventListener("pagehide",()=>{cancelTranslation();localTranslations.clear();if($("translationDialog").open)$("translationDialog").close();if(gameState&&gameState.phase!=="finished")send({type:"game-end",id:gameState.id});resetGame();cancelVoice();stopVoicePlayback();endCall(true);++joinGeneration;desired=false;manualJoinPending=false;clearTimeout(retryTimer);finishJoinUI();const socket=ws;ws=null;try{socket?.close()}catch{}});
 window.addEventListener("pageshow",e=>{if(e.persisted&&!desired){syncAgeConfirmation();if(canResumeJoin())resumeTextChat();else stopJoinAttempt()}});
 resumeTextChat();
 
