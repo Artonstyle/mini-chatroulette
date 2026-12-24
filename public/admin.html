@@ -361,6 +361,37 @@
     }
     @media(max-width:350px){.live-user-detail .actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
   </style>
+  <style id="galaxy-growth-dashboard">
+    .growth-card{background:#0d1623;border:1px solid var(--line);border-radius:11px;padding:12px;min-width:0}
+    .growth-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+    .growth-heading h4{margin:0;font-size:15px}
+    .growth-switch{display:flex;gap:3px;background:#111b2a;padding:3px;border-radius:8px}
+    .growth-switch button{min-height:34px;padding:5px 10px}
+    .growth-switch button[aria-pressed=true]{background:#244759;color:#b5edff}
+    .growth-total{font-size:26px;font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums}
+    .growth-note{color:var(--muted);font-size:11px;line-height:1.4;margin:4px 0}
+    .growth-chart{display:grid;grid-template-columns:repeat(var(--days,7),minmax(0,1fr));gap:4px;align-items:end;margin:10px 0 5px}
+    .growth-bar{height:110px;display:grid;grid-template-rows:1fr 16px;min-width:0;gap:3px;text-align:center}
+    .growth-track{display:flex;align-items:flex-end;justify-content:center;min-height:0;border-bottom:1px solid var(--line)}
+    .growth-bar-fill{width:80%;max-width:48px;height:var(--bar-height);border-radius:4px 4px 0 0;background:linear-gradient(180deg,#8bd7ee,#27598a);min-height:2px}
+    .growth-bar[data-missing] .growth-bar-fill{background:var(--line)}
+    .growth-bar small{font-size:9px;color:var(--muted);overflow:hidden;white-space:nowrap}
+    .growth-chart[data-days="30"]{gap:2px}
+    .growth-chart[data-days="30"] .growth-bar small{font-size:8px}
+    .growth-day-list{margin-top:7px;max-height:230px;overflow:auto}
+    .growth-day-list summary,.growth-tech summary{cursor:pointer;color:var(--blue);font-weight:600;font-size:13px;padding:7px 0}
+    .growth-day-row,.growth-country-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;padding:5px 0}
+    .growth-day-row+.growth-day-row,.growth-country-row+.growth-country-row{border-top:1px solid var(--line)}
+    .growth-country-label{flex:1;min-width:0;overflow-wrap:anywhere}
+    .growth-country-track{height:4px;background:#223447;border-radius:3px;margin-top:4px;overflow:hidden}
+    .growth-country-track i{height:100%;display:block;background:var(--blue);border-radius:3px}
+    .growth-peaks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+    .growth-peaks .ops-cell{padding:9px}
+    .growth-peaks .ops-cell strong{font-size:22px}
+    .growth-tech .ops-grid{margin-top:6px}
+    @media(min-width:1000px){.growth-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}}
+    @media(max-width:999px){.growth-row{display:grid;gap:8px}}
+  </style>
   <meta name="theme-color" content="#17152c">
   <meta name="robots" content="noindex,nofollow">
   <link rel="icon" type="image/png" href="/galaxy-admin-icon-192.png">
@@ -455,17 +486,42 @@
       </div>
 
       <section class="panel stats ops-summary" aria-label="Betriebsübersicht">
-        <h3>Besuche & Serverstatus</h3>
+        <h3>Besucherstatistik</h3>
         <div class="ops-grid"><div class="ops-cell"><small>Besuche heute</small><strong id="opsToday">–</strong><small id="opsTodayNote">Seit 00:00 Uhr (Berlin)</small></div>
 <div class="ops-cell"><small>Besuche gestern</small><strong id="opsYesterday">–</strong><small id="opsYesterdayNote">Kalendertag (Berlin)</small></div>
 <div class="ops-cell"><small>Besuche diesen Monat</small><strong id="opsMonth">–</strong><small id="opsMonthNote">Kalendermonat (Berlin)</small></div>
 <div class="ops-cell"><small>Besuche insgesamt</small><strong id="opsTotal">–</strong><small id="opsTotalNote">Seit Beginn der Speicherung</small></div>
+</div>
+        <div class="growth-card">
+          <div class="growth-heading"><h4>Besuche im Verlauf</h4><div class="growth-switch" role="group" aria-label="Zeitraum"><button class="btn-ghost" type="button" id="growth7" aria-pressed="true">7 Tage</button><button class="btn-ghost" type="button" id="growth30" aria-pressed="false">30 Tage</button></div></div>
+          <div class="growth-total" id="growthTotal">–</div>
+          <div class="growth-note" id="growthPeriod">Statistik wird geladen.</div>
+          <div class="growth-chart" id="growthChart" role="img" aria-label="Besucherdiagramm"></div>
+          <details class="growth-day-list"><summary>Tageszahlen anzeigen</summary><div id="growthDays"></div></details>
+        </div>
+        <div class="growth-row">
+          <div class="growth-card">
+            <div class="growth-heading"><h4>Online-Rekord</h4></div>
+            <div class="growth-peaks">
+              <div class="ops-cell"><small>Zusammen</small><strong id="growthPeakTotal">–</strong></div>
+              <div class="ops-cell"><small>Videochat</small><strong id="growthPeakVideo">–</strong></div>
+              <div class="ops-cell"><small>Textchat</small><strong id="growthPeakText">–</strong></div>
+            </div>
+            <div class="growth-note" id="growthPeakNote">Gleichzeitige Chat-Verbindungen (keine eindeutigen Personen).</div>
+          </div>
+          <div class="growth-card">
+            <div class="growth-heading"><h4>Besuche nach Land</h4><span class="muted" style="font-size:11px">30 Tage</span></div>
+            <div id="growthCountries" aria-live="polite" class="growth-note">Statistik wird geladen.</div>
+            <div class="growth-note" id="growthCountryNote">Standortschätzung; bei nicht verfügbarem Land „Unbekannt“.</div>
+          </div>
+        </div>
+        <details class="growth-tech"><summary>Serverstatus & Fehler</summary><div class="ops-grid">
 <div class="ops-cell"><small>RAM (Node.js)</small><strong id="opsRam">–</strong><small>Prozessspeicher</small></div>
 <div class="ops-cell"><small>CPU (Node.js)</small><strong id="opsCpu">–</strong><small>100 % = ein CPU-Kern</small></div>
 <div class="ops-cell"><small>Server läuft seit</small><strong id="opsUptime">–</strong><small>Seit letztem Neustart</small></div>
 <div class="ops-cell ops-error"><small>HTTP-Serverfehler</small><strong id="opsHttp">–</strong><small>HTTP 5xx</small></div>
 <div class="ops-cell ops-error"><small>WebSocket-Fehler</small><strong id="opsSocket">–</strong><small>Video- und Textchat</small></div>
-<div class="ops-cell ops-error"><small>Video-Verbindungsverluste</small><strong id="opsTimeout">–</strong><small>Heartbeat-Zeitüberschreitungen</small></div></div>
+<div class="ops-cell ops-error"><small>Video-Verbindungsverluste</small><strong id="opsTimeout">–</strong><small>Heartbeat-Zeitüberschreitungen</small></div></div></details>
         <div class="notice" id="opsStatus" role="status">Statistik wird geladen.</div>
         <div class="notice" id="overviewError" hidden role="status"></div>
         <div class="notice">Ein Besuch pro Browser-Tab-Sitzung, nicht pro Seitenwechsel. Adminbereich und Aktualisieren zählen nicht zusätzlich. Die früheren Seitenaufrufe bleiben getrennt gespeichert. Betriebswerte, Gastmeldungen und Sperren bleiben derzeit im Arbeitsspeicher.</div>
@@ -654,7 +710,51 @@
       const state=ops.pages?.storage, last=ops.pages?.lastSync;
       const storage=state==="live"?"Supabase aktiv · zuletzt gespeichert "+fmt(last):state==="offline"?"Speicherung vorübergehend offline · neue Besuche warten":state==="pending"?"Supabase-Verbindung wird aufgebaut":"Speicherung noch nicht aktiv";
       put("opsStatus",storage+" · Stand "+fmt(ops.sampledAt));
+      renderGrowth(ops.pages?.analytics);
     }
+
+    let growthPeriod=7, growthSnapshot=null;
+    const growthNumber=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString("de-DE"):"–";
+    const growthDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)?d.slice(8,10)+"."+d.slice(5,7)+".":"–";
+    function renderGrowth(data) {
+      growthSnapshot=data||null;
+      const put=(id,v)=>{document.getElementById(id).textContent=v;};
+      const rows=Array.isArray(data?.history)?data.history.slice(-growthPeriod):[];
+      const measured=rows.filter(r=>Number.isSafeInteger(r.visits)&&r.visits>=0);
+      const total=measured.reduce((sum,r)=>sum+r.visits,0);
+      const max=Math.max(1,...measured.map(r=>r.visits));
+      put("growthTotal",measured.length?growthNumber(total):"–");
+      put("growthPeriod",rows.length?growthDate(rows[0].day)+" – "+growthDate(rows.at(-1).day)+(measured.length<rows.length?" · Erfassung erst seit Beginn der Speicherung":" · Besuche"):"Noch keine Verlaufsdaten.");
+      const chart=document.getElementById("growthChart");
+      chart.style.setProperty("--days",String(growthPeriod));
+      chart.dataset.days=String(growthPeriod);
+      chart.setAttribute("aria-label",measured.length?"Besuche im Zeitraum: "+growthNumber(total):"Keine Verlaufsdaten");
+      chart.innerHTML=rows.map((r,i)=>{
+        const valid=Number.isSafeInteger(r.visits)&&r.visits>=0;
+        const label=growthDate(r.day);
+        const value=valid?growthNumber(r.visits):"Keine Daten";
+        const height=valid?Math.max(0,Math.min(100,r.visits/max*100)):0;
+        const tick=growthPeriod===7;
+        return '<div class="growth-bar" '+(valid?"":"data-missing")+' title="'+escapeHtml(label+" "+value)+'"><div class="growth-track"><div class="growth-bar-fill" style="--bar-height:'+height+'%"></div></div><small>'+escapeHtml(tick?label:"")+'</small></div>';
+      }).join("");
+      document.getElementById("growthDays").innerHTML=rows.slice().reverse().map(r=>'<div class="growth-day-row"><span>'+escapeHtml(growthDate(r.day))+'</span><strong>'+growthNumber(r.visits)+'</strong></div>').join("");
+      put("growthPeakTotal",growthNumber(data?.peaks?.total));
+      put("growthPeakVideo",growthNumber(data?.peaks?.video));
+      put("growthPeakText",growthNumber(data?.peaks?.text));
+      const started=data?.peaks?.startedAt;
+      put("growthPeakNote","Gleichzeitige Chat-Verbindungen (keine eindeutigen Personen)."+(started?" Seit "+new Date(started).toLocaleDateString("de-DE",{timeZone:"Europe/Berlin"})+".":""));
+      const countries=(Array.isArray(data?.countries)?data.countries:[]).filter(r=>typeof r.country==="string"&&Number.isSafeInteger(r.visits)&&r.visits>0).sort((a,b)=>b.visits-a.visits);
+      const denominator=countries.reduce((sum,r)=>sum+r.visits,0);
+      const visible=countries.slice(0,8);
+      if(countries.length>8)visible.push({country:"Weitere Länder",visits:countries.slice(8).reduce((sum,r)=>sum+r.visits,0)});
+      document.getElementById("growthCountries").innerHTML=visible.length?visible.map(r=>'<div class="growth-country-row"><div class="growth-country-label">'+escapeHtml(r.country)+'<div class="growth-country-track"><i style="width:'+Math.min(100,r.visits/denominator*100)+'%"></i></div></div><strong>'+growthNumber(r.visits)+'</strong></div>').join(""):"Noch keine Länderstatistik vorhanden.";
+      put("growthCountryNote","Standortschätzung, kein zusätzlicher IP-Abruf. Unbekannte Länder werden als „Unbekannt“ gezählt."+(data?.countryStart?" Erfasst seit "+growthDate(data.countryStart):""));
+    }
+    for(const period of [7,30])document.getElementById("growth"+period).addEventListener("click",()=>{
+      growthPeriod=period;
+      for(const value of [7,30])document.getElementById("growth"+value).setAttribute("aria-pressed",String(value===period));
+      renderGrowth(growthSnapshot);
+    });
 
     function escapeHtml(value) {
       return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

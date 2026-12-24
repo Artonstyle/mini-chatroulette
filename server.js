@@ -33,8 +33,31 @@ const cpuSampler = setInterval(()=>{
     if (elapsed>0) cpuPercent = Math.round((delta.user+delta.system)/elapsed*1000)/10;
 },5000);
 cpuSampler.unref();
-function recordVisit(now=Date.now()) {
-    persistentPages.record(statsDay(now));
+// Country totals reuse the existing in-memory WebSocket geolocation cache.
+const pendingVisitCountries=new Set();
+function finishVisitCountry(entry) {
+    if(!pendingVisitCountries.delete(entry))return;
+    clearTimeout(entry.timer);
+    const geo=cacheRead(geoCache,entry.address);
+    persistentPages.recordCountry(entry.day,geo?.country||"Unbekannt");
+}
+function recordVisit(req,now=Date.now()) {
+    const day=statsDay(now);
+    persistentPages.record(day);
+    const address=normalizeIp(getClientAddress(req));
+    const geo=cacheRead(geoCache,address);
+    if(geo || pendingVisitCountries.size>=1024) {
+        persistentPages.recordCountry(day,geo?.country||"Unbekannt");
+        return;
+    }
+    // Allow existing asynchronous geo lookups to complete. Never initiate an extra IP lookup.
+    const entry={day,address,timer:null};
+    pendingVisitCountries.add(entry);
+    entry.timer=setTimeout(()=>finishVisitCountry(entry),6500);
+    entry.timer.unref?.();
+}
+function observeOnlineRecord() {
+    persistentPages.observeOnline(countVideoBrowsers(wss.clients),community.count());
 }
 function operationalStats(now=Date.now()) {
     const mem=process.memoryUsage();
@@ -63,7 +86,7 @@ app.post("/api/visit-session", (req,res)=>{
     if(origin.host!==req.headers.host || !["http:","https:"].includes(origin.protocol) ||
        req.get("x-galaxy-visit")!=="1" ||
        (req.get("sec-fetch-site") && req.get("sec-fetch-site")!=="same-origin")) return res.sendStatus(403);
-    recordVisit();
+    recordVisit(req);
     return res.sendStatus(204);
 });
 app.use(express.json({ limit: "15mb" }));
@@ -345,10 +368,11 @@ const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "sb_publishable_wmBkx
 const persistentPages = createPersistentPages({
     url:"https://zwiasfpcqfvrzaoqpaky.supabase.co/functions/v1/galaxy-visit-stats",
     token:process.env.GALAXY_PAGE_STATS_TOKEN || "",
-    apikey:SUPABASE_ANON_KEY
+    apikey:SUPABASE_ANON_KEY,
+    analytics:true
 });
 if(persistentPages.enabled) {
-    const syncTimer=setInterval(()=>{void persistentPages.sync();},10000);
+    const syncTimer=setInterval(()=>{observeOnlineRecord();void persistentPages.sync();},10000);
     syncTimer.unref();
     void persistentPages.sync(true);
     let stopping=false;
@@ -356,6 +380,7 @@ if(persistentPages.enabled) {
         if(stopping)return;
         stopping=true;
         clearInterval(syncTimer);
+        for(const entry of pendingVisitCountries)finishVisitCountry(entry);
         const deadline=setTimeout(()=>process.exit(0),4500);
         deadline.unref();
         try { await persistentPages.sync(true); await persistentPages.sync(true); } finally { clearTimeout(deadline); process.exit(0); }
@@ -371,6 +396,7 @@ let nextAdminMessageId = 1;
 // Separate guest text-chat transport; the original video signaling stays on its existing URL.
 const community = require("./community-server")({
     addressOf: req => normalizeIp(getClientAddress(req)),
+    onCountChange: observeOnlineRecord,
     isBanned: address => bannedAddresses.has(address),
     onReport: (reporter, target, reason) => {
         reports.push({
@@ -949,6 +975,7 @@ function readVideoPresence(req, clientId) {
 
 function broadcastUserCount() {
     const count = countVideoBrowsers(wss.clients);
+    persistentPages.observeOnline(count,community.count());
     wss.clients.forEach((client) => sendJson(client, { type: "user-count", count }));
 }
 

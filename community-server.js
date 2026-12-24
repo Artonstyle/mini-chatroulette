@@ -3,7 +3,7 @@ const crypto = require("crypto");
 const { WebSocketServer, WebSocket } = require("ws");
 
 // Community messages are relayed directly; no server-side conversation storage.
-module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
+module.exports = function createCommunity({ addressOf, isBanned, onReport, onCountChange = () => {} }) {
     const wss = new WebSocketServer({ noServer: true, maxPayload: 16384, perMessageDeflate: false });
     const users = new Map(), names = new Map(), calls=new Map();
     const reactions=new Set(["❤️","😂","👍","😮","😢","🔥",""]);
@@ -103,6 +103,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
         for(const a of u.messageActions?.values()||[])clearTimeout(a.timer);
         u.messageActions?.clear();
         users.delete(u.id);
+        onCountChange();
         if (names.get(key(u.name))===u.id) names.delete(key(u.name));
         broadcastVisible("leave",u);
     }
@@ -184,6 +185,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
                 const u={id,ws,name:chooseName(d.name,id),gender:d.gender,city:safeText(d.city,40),status:["online","away","busy"].includes(d.status)?d.status:"online",blocks:new Set(Array.isArray(d.blocks)?d.blocks.filter(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x)).slice(0,200):[])};
                 updateDetails(u,d);
                 ws.communityUser=u;users.set(id,u);names.set(key(u.name),id);
+                onCountChange();
                 clearTimeout(timeout);
                 send(ws,{type:"welcome",self:detailUser(u),users:[...users.values()].filter(x=>x!==u&&!blocked(u,x)).map(publicUser),count:users.size});
                 broadcastVisible("upsert",u);
