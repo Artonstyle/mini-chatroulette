@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "Galaxy Chatroulette",
+  "short_name": "Galaxy Chat",
+  "description": "Privater Textchat und zufällige Videogespräche.",
+  "lang": "de",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1623",
+  "theme_color": "#0b1623",
+  "icons": [
+    {
+      "src": "/galaxy-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/galaxy-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
