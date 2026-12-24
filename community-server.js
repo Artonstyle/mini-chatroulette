@@ -1,10 +1,12 @@
 "use strict";
 const crypto = require("crypto");
+const createPushPilot = require("./push-pilot");
 const { WebSocketServer, WebSocket } = require("ws");
 
 // Community messages are relayed directly; no server-side conversation storage.
 module.exports = function createCommunity({ addressOf, isBanned, onReport, onCountChange = () => {} }) {
     const wss = new WebSocketServer({ noServer: true, maxPayload: 136 * 1024, perMessageDeflate: false });
+    const pushPilot = createPushPilot();
     const users = new Map(), names = new Map(), calls=new Map(), games=new Map();
     const reactions=new Set(["❤️","😂","👍","😮","😢","🔥",""]);
     const gifts=new Map([["heart","Ein Herz für dich ❤️"],["rose","Eine Rose für dich 🌹"],["star","Ein Stern für dich ⭐"]]);
@@ -283,12 +285,17 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
                 ws.communityUser=u;users.set(id,u);names.set(key(u.name),id);
                 onCountChange();
                 clearTimeout(timeout);
-                send(ws,{type:"welcome",self:detailUser(u),users:[...users.values()].filter(x=>x!==u&&!blocked(u,x)).map(publicUser),count:users.size});
+                send(ws,{type:"welcome",pushKey:pushPilot.key,self:detailUser(u),users:[...users.values()].filter(x=>x!==u&&!blocked(u,x)).map(publicUser),count:users.size});
                 broadcastVisible("upsert",u);
                 return;
             }
             const self=ws.communityUser;
             if(!self||users.get(self.id)!==self)return;
+            if(d.type==="push-test"){
+                const error=pushPilot.schedule(self.id,d.endpoint,ok=>send(ws,{type:"push-test-result",ok}));
+                send(ws,error?{type:"push-test-error",message:error}:{type:"push-test-queued"});return;
+            }
+            if(d.type==="push-test-cancel"){pushPilot.cancel(self.id);return;}
             if(["game-invite","game-response","game-move","game-end"].includes(d.type)){handleGame(self,d);return;}
             if(d.type==="message-action"||d.type==="message-action-ack"){handleMessageAction(self,d);return;}
             if(["call-request","call-response","call-signal","call-end"].includes(d.type)){handleCall(self,d);return;}
@@ -386,7 +393,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
         }
     },25000);
     heartbeat.unref?.();
-    wss.on("close",()=>{clearInterval(heartbeat);for(const g of new Set(games.values()))clearGame(g)});
+    wss.on("close",()=>{clearInterval(heartbeat);pushPilot.close();for(const g of new Set(games.values()))clearGame(g)});
     return {
         wss,count:()=>users.size,
         ban(address){for(const ws of wss.clients)if(ws.address===address)ws.close(1008,"Gesperrt");}
