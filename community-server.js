@@ -7,6 +7,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
     const wss = new WebSocketServer({ noServer: true, maxPayload: 16384, perMessageDeflate: false });
     const users = new Map(), names = new Map(), calls=new Map();
     const reactions=new Set(["❤️","😂","👍","😮","😢","🔥",""]);
+    const gifts=new Map([["heart","Ein Herz für dich ❤️"],["rose","Eine Rose für dich 🌹"],["star","Ein Stern für dich ⭐"]]);
     const MAX_USERS = 500;
     const MAX_QUEUE = 128 * 1024;
     const safeText = (v, max) => typeof v === "string" ? Array.from(v.normalize("NFC").replace(/[\p{Cc}\p{Cf}<>]/gu, "").replace(/\s+/gu, " ").trim()).slice(0, max).join("") : "";
@@ -241,12 +242,15 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
                     send(ws,{type:"flirt-sent",...event,to:target.id});
                 }else send(ws,{type:"error",message:"Nutzer ist nicht erreichbar."});
             } else if(d.type==="message"){
-                const text=typeof d.text==="string"?d.text.trim().slice(0,2000):"";
+                const gift=d.gift===undefined?null:d.gift;
+                if(gift!==null&&!gifts.has(gift)){send(ws,{type:"failed",id:d.id,message:"Unbekanntes Geschenk."});return;}
+                const text=gift?gifts.get(gift):typeof d.text==="string"?d.text.trim().slice(0,2000):"";
                 if(!text||typeof d.id!=="string"||!/^[a-zA-Z0-9-]{16,64}$/.test(d.id)){send(ws,{type:"failed",id:d.id,message:"Ungültige Nachricht."});return;}
-                const message={type:"message",id:d.id,from:publicUser(self),text,at:Date.now()};
+                if(gift&&Date.now()-(ws.lastGiftAt||0)<10000){send(ws,{type:"failed",id:d.id,message:"Bitte warte 10 Sekunden bis zum nächsten Geschenk."});return;}
+                const message={type:"message",id:d.id,from:publicUser(self),text,at:Date.now(),...(gift?{gift}:{})};
                 // Relay only a validated opaque reply reference, never a copy of the quoted message.
                 if(typeof d.replyTo==="string"&&/^[a-zA-Z0-9-]{16,64}$/.test(d.replyTo)&&d.replyTo!==d.id)message.replyTo=d.replyTo;
-                if(send(target.ws,message))send(ws,{type:"sent",id:d.id,to:target.id,at:message.at});
+                if(send(target.ws,message)){if(gift)ws.lastGiftAt=message.at;send(ws,{type:"sent",id:d.id,to:target.id,at:message.at});}
                 else send(ws,{type:"failed",id:d.id,message:"Nutzer ist nicht erreichbar."});
             } else if(d.type==="typing"){
                 send(target.ws,{type:"typing",from:self.id});

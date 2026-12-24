@@ -255,3 +255,28 @@
 .people #peopleSearchToggle:hover,.people #peopleSearchToggle[aria-expanded="true"]{background:#ffffff0b}
 .people .side-head{padding-bottom:6px}
 @media(max-width:730px){.people .side-head{padding:9px 14px 5px}}
+
+/* Galaxy Gifts: private, compact, non-blocking animation. */
+.chat{position:relative}
+.composer .gift-button{color:#b8c5ff;flex:none;width:36px;height:40px}
+.composer .gift-button[aria-expanded=true]{color:#e3c3ff;background:#6c4a8d44;border-radius:9px}
+.galaxy-gift-panel{position:relative;flex:none;padding:9px 12px 12px;background:var(--panel);border-top:1px solid var(--line);z-index:3}
+.gift-panel-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;color:var(--ice)}
+.gift-panel-head small{color:var(--green);font-size:11px}
+.gift-panel-head .icon{margin-left:auto;background:transparent;border:none;height:30px;width:30px}
+.gift-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.gift-choices button{min-width:0;display:grid;justify-items:center;gap:3px;padding:8px 5px 7px;background:linear-gradient(145deg,#292644,#172e42);color:var(--text);border:1px solid #57638d;border-radius:12px;font-size:12px}
+.gift-choices button span{font-size:32px;line-height:1.15;filter:drop-shadow(0 0 8px #b397ff66)}
+.gift-choices button:hover,.gift-choices button:focus-visible{border-color:var(--ice)}
+.messages .bubble.galaxy-gift:not(.deleted){background:linear-gradient(130deg,#392847,#1a3b50);border-color:#8068a0}
+.messages .bubble.galaxy-gift .message-body{font-weight:550}
+.galaxy-gift-effect{position:absolute;inset:0;z-index:5;pointer-events:none;display:grid;place-items:center;overflow:hidden}
+.gift-burst{position:relative;width:170px;height:170px;display:grid;place-items:center;animation:galaxy-gift-rise 1.85s both ease-out}
+.gift-burst-icon{position:relative;z-index:2;font-size:clamp(72px,18vw,112px);line-height:1;filter:drop-shadow(0 0 13px var(--gift-glow)) drop-shadow(0 0 24px var(--gift-glow))}
+.gift-burst-ring{position:absolute;inset:19px;border:2px solid var(--gift-glow);border-radius:50%;box-shadow:0 0 16px var(--gift-glow),inset 0 0 13px var(--gift-glow);animation:galaxy-gift-ring 1.5s both ease-out}
+.gift-burst-spark{position:absolute;left:50%;top:50%;font-size:15px;color:var(--gift-glow);text-shadow:0 0 6px var(--gift-glow);animation:galaxy-gift-spark 1.35s both ease-out;transform-origin:center}
+@keyframes galaxy-gift-rise{0%{opacity:0;transform:translateY(50px) scale(.5)}20%{opacity:1;transform:translateY(0) scale(1.05)}70%{opacity:1;transform:translateY(-13px) scale(1)}100%{opacity:0;transform:translateY(-44px) scale(.83)}}
+@keyframes galaxy-gift-ring{0%{opacity:0;transform:scale(.6)}20%{opacity:.7}100%{opacity:0;transform:scale(1.45)}}
+@keyframes galaxy-gift-spark{0%{opacity:0;transform:rotate(var(--angle)) translateX(14px)}25%{opacity:1}100%{opacity:0;transform:rotate(var(--angle)) translateX(105px)}}
+@media(max-width:730px){.composer{gap:5px}.composer .gift-button{width:34px}.composer .emoji{width:32px}.composer input{min-width:0}.composer .send{flex:none}}
+@media(prefers-reduced-motion:reduce){.gift-burst{animation:none}.gift-burst-ring,.gift-burst-spark{display:none}}
