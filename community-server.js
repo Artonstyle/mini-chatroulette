@@ -5,7 +5,7 @@ const { WebSocketServer, WebSocket } = require("ws");
 // Community messages are relayed directly; no server-side conversation storage.
 module.exports = function createCommunity({ addressOf, isBanned, onReport, onCountChange = () => {} }) {
     const wss = new WebSocketServer({ noServer: true, maxPayload: 136 * 1024, perMessageDeflate: false });
-    const users = new Map(), names = new Map(), calls=new Map();
+    const users = new Map(), names = new Map(), calls=new Map(), games=new Map();
     const reactions=new Set(["❤️","😂","👍","😮","😢","🔥",""]);
     const gifts=new Map([["heart","Ein Herz für dich ❤️"],["rose","Eine Rose für dich 🌹"],["star","Ein Stern für dich ⭐"]]);
     const MAX_USERS = 500;
@@ -105,10 +105,63 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
             }
         }
     }
+
+    // One temporary board per participant, no database, no stakes or rewards.
+    const winLines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    function gameResult(board){
+        for(const [a,b,c] of winLines)if(board[a]&&board[a]===board[b]&&board[b]===board[c])return board[a];
+        return board.every(Boolean)?"draw":"";
+    }
+    function clearGame(g){
+        if(!g||games.get(g.a.id)!==g)return false;
+        clearTimeout(g.timer);games.delete(g.a.id);games.delete(g.b.id);return true;
+    }
+    function endGame(g,message="Spiel beendet."){
+        if(!clearGame(g))return;
+        for(const u of [g.a,g.b])send(u.ws,{type:"game-ended",id:g.id,message});
+    }
+    function gameTimeout(g,ms,message){clearTimeout(g.timer);g.timer=setTimeout(()=>endGame(g,message),ms);g.timer.unref?.();}
+    function pushGame(g){
+        for(const [u,peer,mark] of [[g.a,g.b,"X"],[g.b,g.a,"O"]]){
+            if(!send(u.ws,{type:"game-state",id:g.id,peer:publicUser(peer),mark,phase:g.phase,board:g.board,turn:g.turn,result:g.result})){
+                endGame(g,"Spielpartner nicht erreichbar.");return false;
+            }
+        }
+        return true;
+    }
+    function handleGame(self,d){
+        const err=message=>send(self.ws,{type:"game-error",message});
+        const g=games.get(self.id);
+        if(d.type==="game-invite"){
+            const other=targetFor(self,d.to),now=Date.now();
+            if(g||!other||games.has(other.id)){err("Spielpartner ist gerade nicht verfügbar.");return;}
+            if(now-(self.ws.lastGameInvite||0)<6000){err("Bitte warte kurz vor der nächsten Einladung.");return;}
+            self.ws.lastGameInvite=now;
+            const game={id:crypto.randomUUID(),a:self,b:other,phase:"invite",board:Array(9).fill(""),turn:"X",result:"",timer:null};
+            games.set(self.id,game);games.set(other.id,game);gameTimeout(game,45000,"Spieleinladung abgelaufen.");pushGame(game);return;
+        }
+        if(!g||d.id!==g.id)return;
+        if(!targetFor(self,self===g.a?g.b.id:g.a.id)){endGame(g,"Spiel beendet.");return;}
+        if(d.type==="game-end"){endGame(g,g.phase==="invite"?"Einladung beendet.":"Spiel beendet.");return;}
+        if(d.type==="game-response"){
+            if(g.phase!=="invite"||self!==g.b)return;
+            if(d.accept!==true){endGame(g,"Spieleinladung abgelehnt.");return;}
+            g.phase="active";gameTimeout(g,180000,"Spiel wegen Inaktivität beendet.");pushGame(g);return;
+        }
+        if(d.type==="game-move"){
+            const mark=self===g.a?"X":"O";
+            if(g.phase!=="active"||g.turn!==mark||!Number.isInteger(d.cell)||d.cell<0||d.cell>8||g.board[d.cell])return;
+            g.board[d.cell]=mark;g.result=gameResult(g.board);
+            if(g.result){g.phase="finished";g.turn="";pushGame(g);clearGame(g);return;}
+            g.turn=mark==="X"?"O":"X";gameTimeout(g,180000,"Spiel wegen Inaktivität beendet.");pushGame(g);
+        }
+    }
+
     function unlink(ws) {
         const u=ws.communityUser;
         if (!u || users.get(u.id)!==u) return;
         finishCall(calls.get(u.id),"Verbindung getrennt.");
+        endGame(games.get(u.id),"Spielpartner hat die Verbindung getrennt.");
         for(const a of u.messageActions?.values()||[])clearTimeout(a.timer);
         u.messageActions?.clear();
         users.delete(u.id);
@@ -204,6 +257,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
             }
             const self=ws.communityUser;
             if(!self||users.get(self.id)!==self)return;
+            if(["game-invite","game-response","game-move","game-end"].includes(d.type)){handleGame(self,d);return;}
             if(d.type==="message-action"||d.type==="message-action-ack"){handleMessageAction(self,d);return;}
             if(["call-request","call-response","call-signal","call-end"].includes(d.type)){handleCall(self,d);return;}
             if(d.type==="profile"){
@@ -226,6 +280,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
             if(d.type==="block"&&typeof d.to==="string"&&/^[a-f0-9]{40}$/.test(d.to)&&d.to!==self.id){
                 if(self.blocks.size>=200&&!self.blocks.has(d.to)){send(ws,{type:"error",message:"Blockierliste voll."});return;}
                 self.blocks.add(d.to);
+                const game=games.get(self.id);if(game&&(game.a.id===d.to||game.b.id===d.to))endGame(game);
                 const call=calls.get(self.id);if(call&&(call.a.id===d.to||call.b.id===d.to))finishCall(call,"Anruf beendet.");
                 send(ws,{type:"leave",id:d.to});const other=users.get(d.to);
                 if(other)send(other.ws,{type:"leave",id:self.id});
@@ -299,7 +354,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
         }
     },25000);
     heartbeat.unref?.();
-    wss.on("close",()=>clearInterval(heartbeat));
+    wss.on("close",()=>{clearInterval(heartbeat);for(const g of new Set(games.values()))clearGame(g)});
     return {
         wss,count:()=>users.size,
         ban(address){for(const ws of wss.clients)if(ws.address===address)ws.close(1008,"Gesperrt");}
