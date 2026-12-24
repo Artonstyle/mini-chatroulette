@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Arton TV Push</title>
+<style>html,body{background:#07192d;color:#eef8ff;font-family:Arial,sans-serif;margin:0;font-size:26px}main{max-width:1000px;margin:50px auto;padding:20px}h1{font-size:52px;color:#90e3ff;margin:0 0 25px}p{line-height:1.45}input,button{font-size:32px;padding:20px;margin:10px 0;border:3px solid #61ccfd;border-radius:12px;background:#102e48;color:white;display:block;width:90%;box-sizing:border-box}button{background:#164a74;cursor:pointer}button:focus,input:focus{outline:5px solid #e8faff}#status{padding:24px;border:2px solid #366789;background:#11243d;line-height:1.4;margin-top:22px;min-height:80px;word-wrap:break-word}#info{font-size:22px;color:#a6d9ee}button:disabled{opacity:.55}</style></head>
+<body><main><h1>Arton TV Push</h1><p>Privater Test · Samsung TV</p><p id="info"></p><label for="code">Testcode</label><input id="code" maxlength="12" type="text" autocomplete="off" autocapitalize="characters" placeholder="Testcode eingeben">
+<button id="test">Push in 10 Sekunden testen</button><button id="off">Test deaktivieren</button><div id="status" role="status">Bitte Testcode eingeben und starten.</div></main>
+<script>
+(function(){
+"use strict";
+var el=function(id){return document.getElementById(id);};
+var supported=!!(navigator.serviceWorker&&window.PushManager&&window.Notification);
+el("info").textContent="Service Worker: "+(navigator.serviceWorker?"JA":"NEIN")+" | PushManager: "+(window.PushManager?"JA":"NEIN")+" | Notifications: "+(window.Notification?"JA":"NEIN");
+var reg=null, busy=false;
+function status(s){el("status").textContent=s;}
+function error(e){status("Test fehlgeschlagen: "+(e&&e.message?e.message:String(e)));busy=false;el("test").disabled=false;}
+function request(path,body){return new Promise(function(resolve,reject){var x=new XMLHttpRequest();x.open("POST",path,true);x.setRequestHeader("Content-Type","application/json");x.timeout=15000;x.onload=function(){var v;try{v=JSON.parse(x.responseText);}catch(e){reject(new Error("Server nicht erreichbar"));return;}if(x.status>=200&&x.status<300)resolve(v);else reject(new Error(v.error||"HTTP "+x.status));};x.onerror=function(){reject(new Error("Netzwerkfehler"));};x.ontimeout=function(){reject(new Error("Zeitüberschreitung"));};x.send(JSON.stringify(body));});}
+function bytes(k){var str=atob(k.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-k.length%4)%4)),out=new Uint8Array(str.length);for(var i=0;i<str.length;i++)out[i]=str.charCodeAt(i);return out;}
+function ready(r){return new Promise(function(resolve,reject){var n=0;function check(){if(r.active&&r.active.state==="activated")resolve(r);else if(++n>80)reject(new Error("Service Worker wird nicht aktiv"));else setTimeout(check,150);}check();});}
+function permission(){return new Promise(function(resolve,reject){if(Notification.permission==="granted"){resolve();return;}if(Notification.permission==="denied"){reject(new Error("Benachrichtigung verweigert"));return;}var done=false;function cb(p){if(done)return;done=true;if(p==="granted")resolve();else reject(new Error("Berechtigung: "+p));}try{var r=Notification.requestPermission(cb);if(r&&r.then)r.then(cb,reject);}catch(e){reject(e);}});}
+el("test").onclick=function(){
+ if(busy)return;if(!supported){status("Dieser TV-Browser unterstützt echten Web-Push nicht vollständig.");return;}
+ var code=el("code").value.replace(/\s/g,"").toUpperCase();if(code.length!==12){status("Bitte den 12-stelligen Testcode eingeben.");return;}
+ busy=true;el("test").disabled=true;status("Berechtigung wird geprüft …");
+ permission().then(function(){status("Service Worker wird registriert …");return navigator.serviceWorker.register("/tvtest/sw.js",{scope:"/tvtest/"});}).then(ready).then(function(r){reg=r;status("Push-Schlüssel wird geladen …");return request("/tvtest/key",{code:code});}).then(function(v){var k=bytes(v.key);return reg.pushManager.getSubscription().then(function(old){if(old)return old.unsubscribe().then(function(){return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k});});return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k});});}).then(function(sub){if(!sub||!sub.endpoint)throw new Error("Keine Push-Adresse erhalten");status("Push-Adresse erhalten. Test wird an Server gesendet …");return request("/tvtest/send",{code:code,endpoint:sub.endpoint});}).then(function(){status("Test geplant! Jetzt Home drücken und YouTube öffnen. In 10 Sekunden sollte eine Benachrichtigung erscheinen.");busy=false;el("test").disabled=false;},error);
+};
+el("off").onclick=function(){if(!supported)return;navigator.serviceWorker.getRegistration("/tvtest/").then(function(r){if(!r||r.scope.indexOf("/tvtest/")<0)return;if(r.pushManager)return r.pushManager.getSubscription().then(function(s){return s?s.unsubscribe():null;}).then(function(){return r.unregister();});}).then(function(){status("Test deaktiviert.");},error);};
+})();
+</script></body></html>
