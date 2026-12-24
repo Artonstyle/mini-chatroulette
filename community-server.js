@@ -112,6 +112,19 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
         for(const [a,b,c] of winLines)if(board[a]&&board[a]===board[b]&&board[b]===board[c])return board[a];
         return board.every(Boolean)?"draw":"";
     }
+    const gameKinds=new Set(["ttt","four","rps"]);
+    const rpsChoices=new Set(["rock","paper","scissors"]);
+    function fourResult(board){
+        for(let r=0;r<6;r++)for(let c=0;c<7;c++){
+            const mark=board[r*7+c];if(!mark)continue;
+            for(const [dr,dc] of [[0,1],[1,0],[1,1],[1,-1]]){
+                const rr=r+dr*3,cc=c+dc*3;if(rr<0||rr>=6||cc<0||cc>=7)continue;
+                if([1,2,3].every(i=>board[(r+i*dr)*7+c+i*dc]===mark))return mark;
+            }
+        }
+        return board.every(Boolean)?"draw":"";
+    }
+    function rpsResult(x,o){if(x===o)return "draw";return ({rock:"scissors",scissors:"paper",paper:"rock"})[x]===o?"X":"O";}
     function clearGame(g){
         if(!g||games.get(g.a.id)!==g)return false;
         clearTimeout(g.timer);games.delete(g.a.id);games.delete(g.b.id);return true;
@@ -123,7 +136,8 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
     function gameTimeout(g,ms,message){clearTimeout(g.timer);g.timer=setTimeout(()=>endGame(g,message),ms);g.timer.unref?.();}
     function pushGame(g){
         for(const [u,peer,mark] of [[g.a,g.b,"X"],[g.b,g.a,"O"]]){
-            if(!send(u.ws,{type:"game-state",id:g.id,peer:publicUser(peer),mark,phase:g.phase,board:g.board,turn:g.turn,result:g.result})){
+            const choice=g.kind==="rps"?{choice:g.choices[mark]||"",opponentReady:!!g.choices[mark==="X"?"O":"X"],...(g.phase==="finished"?{opponentChoice:g.choices[mark==="X"?"O":"X"]}: {})}:{};
+            if(!send(u.ws,{type:"game-state",id:g.id,kind:g.kind,peer:publicUser(peer),mark,phase:g.phase,board:g.board,turn:g.turn,result:g.result,...choice})){
                 endGame(g,"Spielpartner nicht erreichbar.");return false;
             }
         }
@@ -133,11 +147,13 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
         const err=message=>send(self.ws,{type:"game-error",message});
         const g=games.get(self.id);
         if(d.type==="game-invite"){
-            const other=targetFor(self,d.to),now=Date.now();
+            const other=targetFor(self,d.to),now=Date.now(),kind=d.kind===undefined?"ttt":d.kind;
+            if(!gameKinds.has(kind)){err("Dieses Spiel ist nicht verfügbar.");return;}
             if(g||!other||games.has(other.id)){err("Spielpartner ist gerade nicht verfügbar.");return;}
+            if(kind!=="ttt"&&(!self.gameVersion||!other.gameVersion)){err("Dein Spielpartner muss die App zuerst aktualisieren.");return;}
             if(now-(self.ws.lastGameInvite||0)<6000){err("Bitte warte kurz vor der nächsten Einladung.");return;}
             self.ws.lastGameInvite=now;
-            const game={id:crypto.randomUUID(),a:self,b:other,phase:"invite",board:Array(9).fill(""),turn:"X",result:"",timer:null};
+            const game={id:crypto.randomUUID(),a:self,b:other,phase:"invite",kind,board:Array(kind==="four"?42:kind==="rps"?0:9).fill(""),turn:kind==="rps"?"":"X",choices:{X:"",O:""},result:"",timer:null};
             games.set(self.id,game);games.set(other.id,game);gameTimeout(game,45000,"Spieleinladung abgelaufen.");pushGame(game);return;
         }
         if(!g||d.id!==g.id)return;
@@ -150,8 +166,24 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
         }
         if(d.type==="game-move"){
             const mark=self===g.a?"X":"O";
-            if(g.phase!=="active"||g.turn!==mark||!Number.isInteger(d.cell)||d.cell<0||d.cell>8||g.board[d.cell])return;
-            g.board[d.cell]=mark;g.result=gameResult(g.board);
+            if(g.phase!=="active")return;
+            if(g.kind==="rps"){
+                if(!rpsChoices.has(d.choice)||g.choices[mark])return;
+                g.choices[mark]=d.choice;
+                if(g.choices.X&&g.choices.O){
+                    g.result=rpsResult(g.choices.X,g.choices.O);g.phase="finished";pushGame(g);clearGame(g);return;
+                }
+                gameTimeout(g,180000,"Spiel wegen Inaktivität beendet.");pushGame(g);return;
+            }
+            if(g.turn!==mark||!Number.isInteger(d.cell))return;
+            if(g.kind==="four"){
+                if(d.cell<0||d.cell>6||g.board[d.cell])return;
+                let row=5;while(row>=0&&g.board[row*7+d.cell])row--;if(row<0)return;
+                g.board[row*7+d.cell]=mark;g.result=fourResult(g.board);
+            }else{
+                if(d.cell<0||d.cell>8||g.board[d.cell])return;
+                g.board[d.cell]=mark;g.result=gameResult(g.board);
+            }
             if(g.result){g.phase="finished";g.turn="";pushGame(g);clearGame(g);return;}
             g.turn=mark==="X"?"O":"X";gameTimeout(g,180000,"Spiel wegen Inaktivität beendet.");pushGame(g);
         }
@@ -246,7 +278,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
                 const old=users.get(id);
                 if(users.size>=MAX_USERS&&!old){send(ws,{type:"error",message:"Textchat ist gerade voll. Bitte später erneut versuchen."});ws.close(1013);return;}
                 if(old){send(old.ws,{type:"replaced"});old.ws.close(1000,"Neue Sitzung");unlink(old.ws);}
-                const u={id,ws,name:chooseName(d.name,id),gender:d.gender,city:safeText(d.city,40),status:["online","away","busy"].includes(d.status)?d.status:"online",blocks:new Set(Array.isArray(d.blocks)?d.blocks.filter(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x)).slice(0,200):[])};
+                const u={id,ws,gameVersion:d.gameVersion===2?2:0,name:chooseName(d.name,id),gender:d.gender,city:safeText(d.city,40),status:["online","away","busy"].includes(d.status)?d.status:"online",blocks:new Set(Array.isArray(d.blocks)?d.blocks.filter(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x)).slice(0,200):[])};
                 updateDetails(u,d);
                 ws.communityUser=u;users.set(id,u);names.set(key(u.name),id);
                 onCountChange();
