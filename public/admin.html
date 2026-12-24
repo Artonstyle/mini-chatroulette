@@ -399,7 +399,8 @@
         <h3>Besuche & Serverstatus</h3>
         <div class="ops-grid"><div class="ops-cell"><small>Aufrufe heute</small><strong id="opsToday">–</strong><small id="opsTodayNote">Seit 00:00 Uhr (Berlin)</small></div>
 <div class="ops-cell"><small>Aufrufe gestern</small><strong id="opsYesterday">–</strong><small id="opsYesterdayNote">Kalendertag (Berlin)</small></div>
-<div class="ops-cell"><small>Aufrufe seit Start</small><strong id="opsTotal">–</strong><small>Seit Serverstart</small></div>
+<div class="ops-cell"><small>Aufrufe diesen Monat</small><strong id="opsMonth">–</strong><small id="opsMonthNote">Kalendermonat (Berlin)</small></div>
+<div class="ops-cell"><small>Aufrufe insgesamt</small><strong id="opsTotal">–</strong><small id="opsTotalNote">Seit Beginn der Speicherung</small></div>
 <div class="ops-cell"><small>RAM (Node.js)</small><strong id="opsRam">–</strong><small>Prozessspeicher</small></div>
 <div class="ops-cell"><small>CPU (Node.js)</small><strong id="opsCpu">–</strong><small>100 % = ein CPU-Kern</small></div>
 <div class="ops-cell"><small>Server läuft seit</small><strong id="opsUptime">–</strong><small>Seit letztem Neustart</small></div>
@@ -408,7 +409,7 @@
 <div class="ops-cell ops-error"><small>Video-Verbindungsverluste</small><strong id="opsTimeout">–</strong><small>Heartbeat-Zeitüberschreitungen</small></div></div>
         <div class="notice" id="opsStatus" role="status">Statistik wird geladen.</div>
         <div class="notice" id="overviewError" hidden role="status"></div>
-        <div class="notice">Seitenaufrufe, keine eindeutigen Besucher. Alle Betriebswerte, Gastmeldungen und Sperren werden bei einem Serverneustart zurückgesetzt. Keine zusätzlichen Nutzerkennungen oder Gesprächsinhalte für diese Statistik.</div>
+        <div class="notice">Seitenaufrufe, keine eindeutigen Besucher. Besuchszahlen werden in Supabase gespeichert; Betriebswerte, Gastmeldungen und Sperren bleiben derzeit nur im Server-Arbeitsspeicher. Keine zusätzlichen Nutzerkennungen oder Gesprächsinhalte für diese Statistik.</div>
       </section>
       <section class="panel users-panel" id="live-users">
         <h3>Live-Nutzer</h3>
@@ -573,8 +574,12 @@
       put("opsToday",n(ops.pages?.today));
       put("opsYesterday",n(ops.pages?.yesterday));
       put("opsTotal",n(ops.pages?.total));
-      put("opsTodayNote",ops.pages?.todayPartial?"Heute erst seit Serverstart":"Seit 00:00 Uhr (Berlin)");
-      put("opsYesterdayNote",ops.pages?.yesterday==null?"Keine Daten vorhanden":ops.pages?.yesterdayPartial?"Nur seit gestrigem Serverstart":"Kalendertag (Berlin)");
+      put("opsMonth",n(ops.pages?.month));
+      const saved=!!ops.pages?.lastSync;
+      put("opsTodayNote",ops.pages?.todayPartial?(saved?"Seit Beginn der Speicherung":"Heute erst seit Serverstart"):"Seit 00:00 Uhr (Berlin)");
+      put("opsYesterdayNote",ops.pages?.yesterday==null?"Keine Daten vorhanden":ops.pages?.yesterdayPartial?"Nur ab Speicherbeginn":"Kalendertag (Berlin)");
+      put("opsMonthNote",saved?"Kalendermonat (Berlin)":"Nur seit Serverstart");
+      put("opsTotalNote",saved?"Seit Beginn der Speicherung":"Nur seit Serverstart");
       put("opsRam",Number.isFinite(ops.memoryMb)?n(ops.memoryMb)+" MB":"–");
       put("opsCpu",Number.isFinite(ops.cpuPercent)?n(ops.cpuPercent)+" %":"–");
       const sec=ops.uptimeSeconds;
@@ -583,7 +588,9 @@
       put("opsSocket",n(ops.errors?.videoSocket+ops.errors?.textSocket));
       put("opsTimeout",n(ops.errors?.videoTimeout));
       const fmt=d=>new Date(d).toLocaleString("de-DE",{timeZone:"Europe/Berlin"});
-      put("opsStatus","Erfasst seit "+fmt(ops.startedAt)+" · Stand "+fmt(ops.sampledAt));
+      const state=ops.pages?.storage, last=ops.pages?.lastSync;
+      const storage=state==="live"?"Supabase aktiv · zuletzt gespeichert "+fmt(last):state==="offline"?"Speicherung vorübergehend offline · neue Aufrufe warten":state==="pending"?"Supabase-Verbindung wird aufgebaut":"Speicherung noch nicht aktiv";
+      put("opsStatus",storage+" · Stand "+fmt(ops.sampledAt));
     }
 
     function escapeHtml(value) {
