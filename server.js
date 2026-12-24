@@ -4,6 +4,7 @@ const WebSocket = require("ws");
 const express = require("express");
 const crypto = require("crypto");
 const { createRateGuard } = require("./signal-rate-guard");
+const { createPersistentPages } = require("./page-stats");
 
 const app = express();
 const server = http.createServer(app);
@@ -22,8 +23,7 @@ function previousStatsDay(day) {
     date.setUTCDate(date.getUTCDate()-1);
     return date.toISOString().slice(0,10);
 }
-const pageCounts = new Map();
-let totalPageViews = 0;
+
 const technicalCounts = { http5xx:0, videoSocket:0, textSocket:0, videoTimeout:0 };
 let cpuPercent = null, cpuPrevious = process.cpuUsage(), cpuTime = process.hrtime.bigint();
 const cpuSampler = setInterval(()=>{
@@ -34,18 +34,14 @@ const cpuSampler = setInterval(()=>{
 },5000);
 cpuSampler.unref();
 function recordPageView(now=Date.now()) {
-    const day=statsDay(now), yesterday=previousStatsDay(day);
-    for(const key of pageCounts.keys()) if(key!==day && key!==yesterday) pageCounts.delete(key);
-    pageCounts.set(day,(pageCounts.get(day)||0)+1);
-    totalPageViews++;
+    persistentPages.record(statsDay(now));
 }
 function operationalStats(now=Date.now()) {
-    const today=statsDay(now), yesterday=previousStatsDay(today), startedDay=statsDay(statsStarted);
     const mem=process.memoryUsage();
     return {
         startedAt:new Date(statsStarted).toISOString(),
         sampledAt:new Date(now).toISOString(),
-        pages:{ today:pageCounts.get(today)||0, yesterday:startedDay>yesterday?null:(pageCounts.get(yesterday)||0), total:totalPageViews, todayPartial:startedDay===today, yesterdayPartial:startedDay===yesterday },
+        pages:persistentPages.view(now),
         memoryMb:Math.round(mem.rss/1048576*10)/10, heapMb:Math.round(mem.heapUsed/1048576*10)/10,
         cpuPercent, uptimeSeconds:Math.floor(process.uptime()),
         errors:{...technicalCounts}
@@ -341,6 +337,28 @@ function adminLoginBucket(req, now) {
 const ADMIN_SESSION_TTL_MS = 1000 * 60 * 60 * 12;
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://zwiasfpcqfvrzaoqpaky.supabase.co";
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "sb_publishable_wmBkxyoqQk8ySg6K2tQ7pw_3tkYS7Pw";
+const persistentPages = createPersistentPages({
+    url:"https://zwiasfpcqfvrzaoqpaky.supabase.co/functions/v1/galaxy-page-stats",
+    token:process.env.GALAXY_PAGE_STATS_TOKEN || "",
+    apikey:SUPABASE_ANON_KEY
+});
+if(persistentPages.enabled) {
+    const syncTimer=setInterval(()=>{void persistentPages.sync();},10000);
+    syncTimer.unref();
+    void persistentPages.sync(true);
+    let stopping=false;
+    const shutdown=async()=>{
+        if(stopping)return;
+        stopping=true;
+        clearInterval(syncTimer);
+        const deadline=setTimeout(()=>process.exit(0),4500);
+        deadline.unref();
+        try { await persistentPages.sync(true); await persistentPages.sync(true); } finally { clearTimeout(deadline); process.exit(0); }
+    };
+    process.once("SIGTERM",shutdown);
+    process.once("SIGINT",shutdown);
+}
+
 let nextClientId = 1;
 let nextReportId = 1;
 let nextAdminMessageId = 1;
