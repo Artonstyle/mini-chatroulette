@@ -33,7 +33,7 @@ const cpuSampler = setInterval(()=>{
     if (elapsed>0) cpuPercent = Math.round((delta.user+delta.system)/elapsed*1000)/10;
 },5000);
 cpuSampler.unref();
-function recordPageView(now=Date.now()) {
+function recordVisit(now=Date.now()) {
     persistentPages.record(statsDay(now));
 }
 function operationalStats(now=Date.now()) {
@@ -50,17 +50,22 @@ function operationalStats(now=Date.now()) {
 app.use((req,res,next)=>{
     res.on("finish",()=>{
         if(res.statusCode>=500 && res.statusCode<600)technicalCounts.http5xx++;
-        if(req.method!=="GET" || ![200,304].includes(res.statusCode))return;
-        if(!["/","/index.html","/community.html"].includes(req.path))return;
-        // Count HTML navigations (including reloads), not unique people.
-        if(req.headers["sec-fetch-dest"] && req.headers["sec-fetch-dest"]!=="document")return;
-        if(req.headers.purpose==="prefetch" || req.headers["sec-purpose"]?.includes("prefetch"))return;
-        if(!String(req.headers.accept||"").includes("text/html"))return;
-        recordPageView();
+
     });
     next();
 });
 
+// A same-origin browser reports one visit per tab session. No visitor ID or raw address is stored.
+app.post("/api/visit-session", (req,res)=>{
+    res.set("Cache-Control","no-store");
+    let origin;
+    try { origin=new URL(req.headers.origin); } catch { return res.sendStatus(403); }
+    if(origin.host!==req.headers.host || !["http:","https:"].includes(origin.protocol) ||
+       req.get("x-galaxy-visit")!=="1" ||
+       (req.get("sec-fetch-site") && req.get("sec-fetch-site")!=="same-origin")) return res.sendStatus(403);
+    recordVisit();
+    return res.sendStatus(204);
+});
 app.use(express.json({ limit: "15mb" }));
 // Anonymous browser identity survives refresh/reconnect; no message or media data.
 const QUOTA_MAX = 10;
@@ -338,7 +343,7 @@ const ADMIN_SESSION_TTL_MS = 1000 * 60 * 60 * 12;
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://zwiasfpcqfvrzaoqpaky.supabase.co";
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "sb_publishable_wmBkxyoqQk8ySg6K2tQ7pw_3tkYS7Pw";
 const persistentPages = createPersistentPages({
-    url:"https://zwiasfpcqfvrzaoqpaky.supabase.co/functions/v1/galaxy-page-stats",
+    url:"https://zwiasfpcqfvrzaoqpaky.supabase.co/functions/v1/galaxy-visit-stats",
     token:process.env.GALAXY_PAGE_STATS_TOKEN || "",
     apikey:SUPABASE_ANON_KEY
 });

@@ -397,10 +397,10 @@
 
       <section class="panel stats ops-summary" aria-label="Betriebsübersicht">
         <h3>Besuche & Serverstatus</h3>
-        <div class="ops-grid"><div class="ops-cell"><small>Aufrufe heute</small><strong id="opsToday">–</strong><small id="opsTodayNote">Seit 00:00 Uhr (Berlin)</small></div>
-<div class="ops-cell"><small>Aufrufe gestern</small><strong id="opsYesterday">–</strong><small id="opsYesterdayNote">Kalendertag (Berlin)</small></div>
-<div class="ops-cell"><small>Aufrufe diesen Monat</small><strong id="opsMonth">–</strong><small id="opsMonthNote">Kalendermonat (Berlin)</small></div>
-<div class="ops-cell"><small>Aufrufe insgesamt</small><strong id="opsTotal">–</strong><small id="opsTotalNote">Seit Beginn der Speicherung</small></div>
+        <div class="ops-grid"><div class="ops-cell"><small>Besuche heute</small><strong id="opsToday">–</strong><small id="opsTodayNote">Seit 00:00 Uhr (Berlin)</small></div>
+<div class="ops-cell"><small>Besuche gestern</small><strong id="opsYesterday">–</strong><small id="opsYesterdayNote">Kalendertag (Berlin)</small></div>
+<div class="ops-cell"><small>Besuche diesen Monat</small><strong id="opsMonth">–</strong><small id="opsMonthNote">Kalendermonat (Berlin)</small></div>
+<div class="ops-cell"><small>Besuche insgesamt</small><strong id="opsTotal">–</strong><small id="opsTotalNote">Seit Beginn der Speicherung</small></div>
 <div class="ops-cell"><small>RAM (Node.js)</small><strong id="opsRam">–</strong><small>Prozessspeicher</small></div>
 <div class="ops-cell"><small>CPU (Node.js)</small><strong id="opsCpu">–</strong><small>100 % = ein CPU-Kern</small></div>
 <div class="ops-cell"><small>Server läuft seit</small><strong id="opsUptime">–</strong><small>Seit letztem Neustart</small></div>
@@ -409,7 +409,7 @@
 <div class="ops-cell ops-error"><small>Video-Verbindungsverluste</small><strong id="opsTimeout">–</strong><small>Heartbeat-Zeitüberschreitungen</small></div></div>
         <div class="notice" id="opsStatus" role="status">Statistik wird geladen.</div>
         <div class="notice" id="overviewError" hidden role="status"></div>
-        <div class="notice">Seitenaufrufe, keine eindeutigen Besucher. Besuchszahlen werden in Supabase gespeichert; Betriebswerte, Gastmeldungen und Sperren bleiben derzeit nur im Server-Arbeitsspeicher. Keine zusätzlichen Nutzerkennungen oder Gesprächsinhalte für diese Statistik.</div>
+        <div class="notice">Ein Besuch pro Browser-Tab-Sitzung, nicht pro Seitenwechsel. Adminbereich und Aktualisieren zählen nicht zusätzlich. Die früheren Seitenaufrufe bleiben getrennt gespeichert. Betriebswerte, Gastmeldungen und Sperren bleiben derzeit im Arbeitsspeicher.</div>
       </section>
       <section class="panel users-panel" id="live-users">
         <h3>Live-Nutzer</h3>
@@ -589,7 +589,7 @@
       put("opsTimeout",n(ops.errors?.videoTimeout));
       const fmt=d=>new Date(d).toLocaleString("de-DE",{timeZone:"Europe/Berlin"});
       const state=ops.pages?.storage, last=ops.pages?.lastSync;
-      const storage=state==="live"?"Supabase aktiv · zuletzt gespeichert "+fmt(last):state==="offline"?"Speicherung vorübergehend offline · neue Aufrufe warten":state==="pending"?"Supabase-Verbindung wird aufgebaut":"Speicherung noch nicht aktiv";
+      const storage=state==="live"?"Supabase aktiv · zuletzt gespeichert "+fmt(last):state==="offline"?"Speicherung vorübergehend offline · neue Besuche warten":state==="pending"?"Supabase-Verbindung wird aufgebaut":"Speicherung noch nicht aktiv";
       put("opsStatus",storage+" · Stand "+fmt(ops.sampledAt));
     }
 
