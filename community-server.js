@@ -166,7 +166,13 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport }) {
         ws.on("close",()=>{clearTimeout(timeout);unlink(ws);});
         ws.on("message",raw=>{
             let d;try{d=JSON.parse(raw.toString());}catch{return;}
-            if(!d||typeof d.type!=="string"||!allowed(ws,d.type)){send(ws,{type:"error",message:"Zu viele Anfragen. Bitte kurz warten."});return;}
+            if(!d||typeof d.type!=="string")return;
+            if(!allowed(ws,d.type)){
+                if(ws.rate.all>200){ws.terminate();return;}
+                const now=Date.now();
+                if(!ws.lastRateWarning||now-ws.lastRateWarning>=5000){ws.lastRateWarning=now;send(ws,{type:"error",message:"Zu viele Anfragen. Bitte kurz warten."});}
+                return;
+            }
             if(isBanned(ws.address)){ws.close(1008);return;}
             if(d.type==="join"&&!ws.communityUser){
                 if(!["m","f"].includes(d.gender)){send(ws,{type:"gender-required",message:"Bitte wähle Mann oder Frau, um den Textchat zu betreten."});ws.close(1008,"Geschlecht erforderlich");return;}

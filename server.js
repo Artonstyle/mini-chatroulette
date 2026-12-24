@@ -3,10 +3,12 @@ const https = require("https");
 const WebSocket = require("ws");
 const express = require("express");
 const crypto = require("crypto");
+const { createRateGuard } = require("./signal-rate-guard");
 
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ noServer: true });
+const wss = new WebSocket.Server({ noServer: true, maxPayload: 256 * 1024, perMessageDeflate: false });
+const MAX_SIGNAL_QUEUE = 512 * 1024;
 
 app.use(express.json({ limit: "15mb" }));
 // Anonymous browser identity survives refresh/reconnect; no message or media data.
@@ -241,6 +243,24 @@ const blockedAddresses = new Map();
 const adminSessions = new Map();
 const geoCache = new Map();
 const locationCache = new Map();
+const GEO_CACHE_LIMIT = 1024;
+const GEO_CACHE_TTL = 60 * 60 * 1000;
+function cacheRead(cache,key){
+    const entry=cache.get(key);
+    if(!entry)return undefined;
+    if(entry.until<=Date.now()){cache.delete(key);return undefined;}
+    return entry.value;
+}
+function cacheWrite(cache,key,value){
+    cache.delete(key);
+    while(cache.size>=GEO_CACHE_LIMIT)cache.delete(cache.keys().next().value);
+    cache.set(key,{value,until:Date.now()+GEO_CACHE_TTL});
+}
+const geoCleanup=setInterval(()=>{
+    const now=Date.now();
+    for(const cache of [geoCache,locationCache])for(const [key,entry] of cache)if(entry.until<=now)cache.delete(key);
+},60000);
+geoCleanup.unref?.();
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 const ADMIN_LOGIN_WINDOW_MS = 5 * 60 * 1000;
 const ADMIN_LOGIN_MAX_FAILURES = 8;
@@ -468,9 +488,8 @@ async function geocodeLocationText(rawLocation) {
     if (!location) return null;
 
     const cacheKey = location.toLowerCase();
-    if (locationCache.has(cacheKey)) {
-        return locationCache.get(cacheKey);
-    }
+    const cachedLocation = cacheRead(locationCache, cacheKey);
+    if (cachedLocation !== undefined) return cachedLocation;
 
     try {
         const results = await httpsJson(
@@ -479,7 +498,7 @@ async function geocodeLocationText(rawLocation) {
 
         const first = Array.isArray(results) ? results[0] : null;
         if (!first) {
-            locationCache.set(cacheKey, null);
+            cacheWrite(locationCache, cacheKey, null);
             return null;
         }
 
@@ -489,7 +508,7 @@ async function geocodeLocationText(rawLocation) {
             lon: Number(first.lon)
         };
 
-        locationCache.set(cacheKey, normalized);
+        cacheWrite(locationCache, cacheKey, normalized);
         return normalized;
     } catch (_) {
         return null;
@@ -499,9 +518,8 @@ async function geocodeLocationText(rawLocation) {
 async function lookupGeoInfo(address) {
     const ip = normalizeIp(address);
 
-    if (geoCache.has(ip)) {
-        return geoCache.get(ip);
-    }
+    const cachedGeo = cacheRead(geoCache, ip);
+    if (cachedGeo !== undefined) return cachedGeo;
 
     let info;
 
@@ -531,7 +549,7 @@ async function lookupGeoInfo(address) {
         }
     }
 
-    geoCache.set(ip, info);
+    cacheWrite(geoCache, ip, info);
     return info;
 }
 
@@ -545,8 +563,8 @@ function isOpen(ws) {
 
 function sendJson(ws, payload) {
     if (!isOpen(ws)) return false;
-    ws.send(JSON.stringify(payload));
-    return true;
+    if (ws.bufferedAmount > MAX_SIGNAL_QUEUE) { ws.terminate(); return false; }
+    try { ws.send(JSON.stringify(payload)); return true; } catch { ws.terminate(); return false; }
 }
 
 function parseIncomingMessage(rawMessage) {
@@ -850,13 +868,7 @@ function readVideoPresence(req, clientId) {
 
 function broadcastUserCount() {
     const count = countVideoBrowsers(wss.clients);
-    const message = JSON.stringify({ type: "user-count", count });
-
-    wss.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN) {
-            client.send(message);
-        }
-    });
+    wss.clients.forEach((client) => sendJson(client, { type: "user-count", count }));
 }
 
 function normalizeRouletteNickname(value) {
@@ -1371,8 +1383,13 @@ wss.on("connection", (ws, req) => {
     broadcastUserCount();
     sendQuota(ws);
 
+    const checkSignal = createRateGuard();
     ws.on("message", async (msg) => {
         const data = parseIncomingMessage(msg);
+        const rate = checkSignal(data?.type);
+        if (rate === "close") { ws.terminate(); return; }
+        if (rate === "warn") sendJson(ws, { type: "error", message: "Zu viele Anfragen. Bitte kurz warten." });
+        if (rate !== "allow") return;
 
         if (!data || typeof data.type !== "string") {
             sendJson(ws, { type: "error", message: "Ungültige Nachricht." });
