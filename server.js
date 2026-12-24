@@ -10,6 +10,61 @@ const server = http.createServer(app);
 const wss = new WebSocket.Server({ noServer: true, maxPayload: 256 * 1024, perMessageDeflate: false });
 const MAX_SIGNAL_QUEUE = 512 * 1024;
 
+// Anonymous aggregate operational counters. No visitor IDs, IPs, URLs, or message bodies are kept here.
+const statsStarted = Date.now();
+const statsDayFormat = new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Berlin", year:"numeric", month:"2-digit", day:"2-digit" });
+function statsDay(ts) {
+    const parts = Object.fromEntries(statsDayFormat.formatToParts(ts).map(p=>[p.type,p.value]));
+    return parts.year+"-"+parts.month+"-"+parts.day;
+}
+function previousStatsDay(day) {
+    const date = new Date(day+"T12:00:00Z");
+    date.setUTCDate(date.getUTCDate()-1);
+    return date.toISOString().slice(0,10);
+}
+const pageCounts = new Map();
+let totalPageViews = 0;
+const technicalCounts = { http5xx:0, videoSocket:0, textSocket:0, videoTimeout:0 };
+let cpuPercent = null, cpuPrevious = process.cpuUsage(), cpuTime = process.hrtime.bigint();
+const cpuSampler = setInterval(()=>{
+    const now = process.hrtime.bigint(), elapsed = Number(now-cpuTime)/1000;
+    const delta = process.cpuUsage(cpuPrevious);
+    cpuPrevious = process.cpuUsage(); cpuTime = now;
+    if (elapsed>0) cpuPercent = Math.round((delta.user+delta.system)/elapsed*1000)/10;
+},5000);
+cpuSampler.unref();
+function recordPageView(now=Date.now()) {
+    const day=statsDay(now), yesterday=previousStatsDay(day);
+    for(const key of pageCounts.keys()) if(key!==day && key!==yesterday) pageCounts.delete(key);
+    pageCounts.set(day,(pageCounts.get(day)||0)+1);
+    totalPageViews++;
+}
+function operationalStats(now=Date.now()) {
+    const today=statsDay(now), yesterday=previousStatsDay(today), startedDay=statsDay(statsStarted);
+    const mem=process.memoryUsage();
+    return {
+        startedAt:new Date(statsStarted).toISOString(),
+        sampledAt:new Date(now).toISOString(),
+        pages:{ today:pageCounts.get(today)||0, yesterday:startedDay>yesterday?null:(pageCounts.get(yesterday)||0), total:totalPageViews, todayPartial:startedDay===today, yesterdayPartial:startedDay===yesterday },
+        memoryMb:Math.round(mem.rss/1048576*10)/10, heapMb:Math.round(mem.heapUsed/1048576*10)/10,
+        cpuPercent, uptimeSeconds:Math.floor(process.uptime()),
+        errors:{...technicalCounts}
+    };
+}
+app.use((req,res,next)=>{
+    res.on("finish",()=>{
+        if(res.statusCode>=500 && res.statusCode<600)technicalCounts.http5xx++;
+        if(req.method!=="GET" || ![200,304].includes(res.statusCode))return;
+        if(!["/","/index.html","/community.html"].includes(req.path))return;
+        // Count HTML navigations (including reloads), not unique people.
+        if(req.headers["sec-fetch-dest"] && req.headers["sec-fetch-dest"]!=="document")return;
+        if(req.headers.purpose==="prefetch" || req.headers["sec-purpose"]?.includes("prefetch"))return;
+        if(!String(req.headers.accept||"").includes("text/html"))return;
+        recordPageView();
+    });
+    next();
+});
+
 app.use(express.json({ limit: "15mb" }));
 // Anonymous browser identity survives refresh/reconnect; no message or media data.
 const QUOTA_MAX = 10;
@@ -304,6 +359,7 @@ const community = require("./community-server")({
         });
     }
 });
+community.wss.on("connection",ws=>ws.on("error",()=>{technicalCounts.textSocket++;}));
 server.on("upgrade", (req, socket, head) => {
     const path = String(req.url || "").split("?")[0];
     if (path === "/community-ws") {
@@ -836,11 +892,13 @@ function collectAdminOverview() {
     return {
         stats: {
             online: countVideoBrowsers(wss.clients),
+            textOnline: community.count(),
             waiting: waitingClients.filter((client) => client.readyState === WebSocket.OPEN).length,
             connectedPairs: uniquePairs.length,
             reports: reports.length,
             bans: bannedAddresses.size
         },
+        operations: operationalStats(),
         users,
         pairs: uniquePairs,
         reports: reports.slice().reverse(),
@@ -1378,7 +1436,7 @@ wss.on("connection", (ws, req) => {
 
     ws.isAlive = true;
     ws.on("pong", () => { ws.isAlive = true; });
-    ws.on("error", () => ws.terminate());
+    ws.on("error", () => { technicalCounts.videoSocket++; ws.terminate(); });
     console.log("Neuer Client verbunden");
     broadcastUserCount();
     sendQuota(ws);
@@ -1517,6 +1575,7 @@ const presenceHeartbeat = setInterval(() => {
     for (const client of wss.clients) {
         if (!isOpen(client)) continue;
         if (client.isAlive === false) {
+            technicalCounts.videoTimeout++;
             client.terminate();
             continue;
         }
