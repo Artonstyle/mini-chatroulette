@@ -292,3 +292,7 @@
 .blocked-unblock{min-height:44px;flex:none;border:1px solid var(--line);background:#19384b;color:var(--ice);border-radius:8px;padding:7px 10px;font-size:12px;font-weight:650}
 #inboxBlockedButton{margin:5px 0 0;font-size:12px;padding:8px}
 #profileBlockedButton{margin-top:12px}
+
+/* Keep blocked conversations accessible without enabling contact. */
+.presence-label.blocked{color:#f5a2ad}.status-dot.blocked{background:#e78b9d;box-shadow:none}.inbox .thread-row.thread-blocked .thread-preview{color:var(--muted)}
+.chat-unblock-panel{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel);color:var(--text);font-size:13px;flex-shrink:0}.chat-unblock-panel span{flex:1;min-width:0}.chat-unblock-panel .secondary{width:auto;min-height:44px;padding:8px 14px;flex-shrink:0;color:var(--ice);font-weight:700}
