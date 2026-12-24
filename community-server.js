@@ -4,12 +4,20 @@ const { WebSocketServer, WebSocket } = require("ws");
 
 // Community messages are relayed directly; no server-side conversation storage.
 module.exports = function createCommunity({ addressOf, isBanned, onReport, onCountChange = () => {} }) {
-    const wss = new WebSocketServer({ noServer: true, maxPayload: 16384, perMessageDeflate: false });
+    const wss = new WebSocketServer({ noServer: true, maxPayload: 136 * 1024, perMessageDeflate: false });
     const users = new Map(), names = new Map(), calls=new Map();
     const reactions=new Set(["❤️","😂","👍","😮","😢","🔥",""]);
     const gifts=new Map([["heart","Ein Herz für dich ❤️"],["rose","Eine Rose für dich 🌹"],["star","Ein Stern für dich ⭐"]]);
     const MAX_USERS = 500;
     const MAX_QUEUE = 128 * 1024;
+    const VOICE_MAX = 96 * 1024;
+    const voiceMimes = new Set(["audio/webm","audio/ogg","audio/mp4"]);
+    function validVoice(v){
+        if(!v||!voiceMimes.has(v.mime)||!Number.isInteger(v.seconds)||v.seconds<1||v.seconds>15||typeof v.data!=="string"||v.data.length<16||v.data.length>VOICE_MAX*4/3||v.data.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(v.data))return null;
+        const bytes=Buffer.from(v.data,"base64");if(bytes.length<12||bytes.length>VOICE_MAX||bytes.toString("base64")!==v.data)return null;
+        const magic=v.mime==="audio/webm"?bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3])):v.mime==="audio/ogg"?bytes.toString("ascii",0,4)==="OggS":bytes.toString("ascii",4,8)==="ftyp";
+        return magic?{mime:v.mime,seconds:v.seconds,data:v.data}:null;
+    }
     const safeText = (v, max) => typeof v === "string" ? Array.from(v.normalize("NFC").replace(/[\p{Cc}\p{Cf}<>]/gu, "").replace(/\s+/gu, " ").trim()).slice(0, max).join("") : "";
     const key = name => name.normalize("NFKC").toLowerCase();
     const send = (ws, payload) => {
@@ -150,7 +158,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
     }
     function allowed(ws, type) {
         const now=Date.now();
-        if(now-ws.rate.at>=60000)ws.rate={at:now,all:0,msg:0,report:0};
+        if(now-ws.rate.at>=60000)ws.rate={at:now,all:0,msg:0,report:0,voice:0};
         ws.rate.all++;
         if(type==="message")ws.rate.msg++;
         if(type==="report")ws.rate.report++;
@@ -159,7 +167,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
     wss.on("connection",(ws,req)=>{
         ws.address=addressOf(req);
         ws.isAlive=true;
-        ws.rate={at:Date.now(),all:0,msg:0,report:0};
+        ws.rate={at:Date.now(),all:0,msg:0,report:0,voice:0};
         if(isBanned(ws.address)){send(ws,{type:"error",message:"Dieser Zugang ist gesperrt."});ws.close(1008);return;}
         const timeout=setTimeout(()=>{if(!ws.communityUser)ws.close(1008,"Anmeldung erforderlich");},10000);
         timeout.unref?.();
@@ -168,6 +176,8 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
         ws.on("close",()=>{clearTimeout(timeout);unlink(ws);});
         ws.on("message",raw=>{
             let d;try{d=JSON.parse(raw.toString());}catch{return;}
+            // Preserve the smaller limit for every non-voice request.
+            if(raw.length>16384&&!(d?.type==="message"&&d.voice)){ws.close(1009,"Nachricht zu groß");return;}
             if(!d||typeof d.type!=="string")return;
             if(!allowed(ws,d.type)){
                 if(ws.rate.all>200){ws.terminate();return;}
@@ -258,14 +268,17 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
                 }else send(ws,{type:"error",message:"Nutzer ist nicht erreichbar."});
             } else if(d.type==="message"){
                 const gift=d.gift===undefined?null:d.gift;
+                const voice=d.voice===undefined?null:validVoice(d.voice);
+                if(d.voice!==undefined&&(!voice||gift!==null)){send(ws,{type:"failed",id:d.id,message:"Sprachnachricht ungültig oder zu groß."});return;}
+                if(voice){const now=Date.now();if(now-(ws.lastVoiceAt||0)<5000||ws.rate.voice>=10){send(ws,{type:"failed",id:d.id,message:"Bitte warte einen Moment bis zur nächsten Sprachnachricht."});return;}if(target.ws.bufferedAmount>16384){send(ws,{type:"failed",id:d.id,message:"Verbindung gerade zu langsam. Bitte erneut versuchen."});return;}}
                 if(gift!==null&&!gifts.has(gift)){send(ws,{type:"failed",id:d.id,message:"Unbekanntes Geschenk."});return;}
-                const text=gift?gifts.get(gift):typeof d.text==="string"?d.text.trim().slice(0,2000):"";
+                const text=voice?"🎙️ Sprachnachricht":gift?gifts.get(gift):typeof d.text==="string"?d.text.trim().slice(0,2000):"";
                 if(!text||typeof d.id!=="string"||!/^[a-zA-Z0-9-]{16,64}$/.test(d.id)){send(ws,{type:"failed",id:d.id,message:"Ungültige Nachricht."});return;}
                 if(gift&&Date.now()-(ws.lastGiftAt||0)<10000){send(ws,{type:"failed",id:d.id,message:"Bitte warte 10 Sekunden bis zum nächsten Geschenk."});return;}
-                const message={type:"message",id:d.id,from:publicUser(self),text,at:Date.now(),...(gift?{gift}:{})};
+                const message={type:"message",id:d.id,from:publicUser(self),text,at:Date.now(),...(gift?{gift}:{}),...(voice?{voice}:{})};
                 // Relay only a validated opaque reply reference, never a copy of the quoted message.
                 if(typeof d.replyTo==="string"&&/^[a-zA-Z0-9-]{16,64}$/.test(d.replyTo)&&d.replyTo!==d.id)message.replyTo=d.replyTo;
-                if(send(target.ws,message)){if(gift)ws.lastGiftAt=message.at;send(ws,{type:"sent",id:d.id,to:target.id,at:message.at});}
+                if(send(target.ws,message)){if(gift)ws.lastGiftAt=message.at;if(voice){ws.lastVoiceAt=message.at;ws.rate.voice=(ws.rate.voice||0)+1;}send(ws,{type:"sent",id:d.id,to:target.id,at:message.at});}
                 else send(ws,{type:"failed",id:d.id,message:"Nutzer ist nicht erreichbar."});
             } else if(d.type==="typing"){
                 send(target.ws,{type:"typing",from:self.id});
