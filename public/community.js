@@ -121,6 +121,74 @@ $("voiceStop").onclick=stopRecording;
 $("voiceCancel").onclick=()=>cancelVoice();
 $("voiceSend").onclick=sendVoice;
 
+
+/* Tic-tac-toe: only the server determines legal moves and the result. */
+let gameState=null,gameCollapsed=false;
+const validGameState=g=>g&&typeof g.id==="string"&&g.peer&&/^[a-f0-9]{40}$/.test(g.peer.id)&&typeof g.peer.name==="string"&&["X","O"].includes(g.mark)&&["invite","active","finished"].includes(g.phase)&&Array.isArray(g.board)&&g.board.length===9&&g.board.every(x=>["","X","O"].includes(x))&&["","X","O"].includes(g.turn)&&["","X","O","draw"].includes(g.result);
+function gameStatus(g){
+    if(g.phase==="invite")return g.mark==="X"?"Einladung gesendet …":g.peer.name+" möchte mit dir spielen.";
+    if(g.phase==="finished")return g.result==="draw"?"Unentschieden!":g.result===g.mark?"Du hast gewonnen! 🎉":"Dein Spielpartner hat gewonnen.";
+    return g.turn===g.mark?"Du bist dran":"Dein Spielpartner ist dran";
+}
+function renderGame(){
+    const g=gameState,selectedGame=g&&g.peer.id===selected&&!prefs.blocks.includes(g.peer.id);
+    const visible=!!selectedGame&&!gameCollapsed&&(!matchMedia("(max-width:730px)").matches||$("workspace").dataset.mobile==="chat");
+    $("gamePanel").hidden=!visible;
+    $("gameBanner").hidden=!g||visible||prefs.blocks.includes(g.peer.id)||!self;
+    $("gameMenuButton").disabled=!canSend(selected)||!!(g&&g.phase!=="finished"&&g.peer.id!==selected);
+    $("gameMenuButton").textContent=selectedGame?"🎮 Tic-Tac-Toe öffnen":"🎮 Tic-Tac-Toe spielen";
+    if(!g)return;
+    const status=gameStatus(g);
+    $("gameBannerText").textContent=g.peer.name+" · "+(g.phase==="invite"?"Spieleinladung":g.phase==="finished"?"Spiel beendet":"Tic-Tac-Toe");
+    $("gameStatus").textContent=status;
+    $("gameSymbol").textContent=g.phase==="invite"?"": "Du spielst "+g.mark;
+    $("gameBoard").hidden=g.phase==="invite";
+    $("gameAccept").hidden=g.phase!=="invite"||g.mark!=="O";
+    $("gameDecline").hidden=g.phase!=="invite"||g.mark!=="O";
+    $("gameEnd").hidden=g.phase==="invite"&&g.mark==="O";
+    $("gameEnd").textContent=g.phase==="finished"?"Schließen":g.phase==="invite"?"Abbrechen":"Beenden";
+    $("gameReplay").hidden=g.phase!=="finished";
+    $("gameReplay").disabled=!canSend(g.peer.id);
+    for(const [i,b] of Array.from($("gameBoard").children).entries()){
+        b.textContent=g.board[i];b.dataset.mark=g.board[i];
+        b.disabled=g.phase!=="active"||g.turn!==g.mark||!!g.board[i]||!canSend(g.peer.id);
+        b.setAttribute("aria-label","Feld "+(i+1)+(g.board[i]?", "+g.board[i]:", frei"));
+    }
+}
+function gameInvite(peer){
+    if(!canSend(peer)){notify("Spielpartner ist nicht erreichbar.");return;}
+    if(gameState&&gameState.phase!=="finished"){notify("Beende zuerst dein aktuelles Spiel.");return;}
+    if(send({type:"game-invite",to:peer}))notify("Spieleinladung wird gesendet …");
+    else notify("Keine Verbindung.");
+}
+function openGame(){
+    const g=gameState;if(!g||prefs.blocks.includes(g.peer.id))return;
+    gameCollapsed=false;openChat(users.get(g.peer.id)||threads.get(g.peer.id)?.user||g.peer);renderGame();
+}
+function resetGame(message=""){
+    gameState=null;gameCollapsed=false;renderGame();if(message)notify(message);
+}
+function handleGameEvent(d){
+    if(d.type==="game-error"){notify(d.message||"Spiel nicht verfügbar.");return;}
+    if(d.type==="game-ended"){if(gameState?.id===d.id)resetGame(d.message);return;}
+    if(d.type!=="game-state"||!validGameState(d)||prefs.blocks.includes(d.peer.id))return;
+    const fresh=gameState?.id!==d.id;
+    gameState=d;if(fresh){gameCollapsed=false;if(d.phase==="invite"&&d.mark==="O"){playNotice();notify(d.peer.name+" lädt dich zu Tic-Tac-Toe ein.");}}
+    renderGame();
+}
+for(let i=0;i<9;i++){
+    const b=node("button","game-cell");b.type="button";b.setAttribute("aria-label","Feld "+(i+1));b.onclick=()=>{
+        const g=gameState;if(g?.phase==="active"&&g.turn===g.mark&&!g.board[i]&&canSend(g.peer.id))send({type:"game-move",id:g.id,cell:i});
+    };$("gameBoard").append(b);
+}
+$("gameMenuButton").onclick=()=>{$("optionsDialog").close();if(gameState?.peer.id===selected)openGame();else gameInvite(selected)};
+$("gameBannerOpen").onclick=openGame;
+$("gameMinimize").onclick=()=>{gameCollapsed=true;renderGame()};
+$("gameAccept").onclick=()=>{const g=gameState;if(g?.phase==="invite"&&g.mark==="O")send({type:"game-response",id:g.id,accept:true})};
+$("gameDecline").onclick=()=>{const g=gameState;if(g?.phase==="invite"&&g.mark==="O")send({type:"game-response",id:g.id,accept:false})};
+$("gameEnd").onclick=()=>{const g=gameState;if(!g)return;if(g.phase==="finished")resetGame();else send({type:"game-end",id:g.id})};
+$("gameReplay").onclick=()=>{const g=gameState;if(g?.phase==="finished")gameInvite(g.peer.id)};
+
 // Gifts use the normal private message transport, so older clients receive readable text.
 const giftCatalog=Object.freeze({
     heart:{emoji:"❤️",text:"Ein Herz für dich ❤️",glow:"#ff8bb9"},
@@ -360,7 +428,7 @@ function deleteThread(id){if(db&&self){try{db.transaction("threads","readwrite")
 function getThread(u){let t=threads.get(u.id);if(!t){t={user:u,messages:[],unread:0};threads.set(u.id,t)}else t.user=u;return t}
 function send(d){if(ws?.readyState!==WebSocket.OPEN)return false;try{ws.send(JSON.stringify(d));return true}catch{return false}}
 function setConnection(s,online=false){$("connection").textContent=s;$("connection").classList.toggle("online",online)}
-function mobile(screen){if(screen!=="chat"){cancelVoice();stopVoicePlayback();setGiftPanel(false);clearGiftEffect()}$("inboxMenu").open=false;if(screen!=="people"&&!$("peopleSearchWrap").hidden)setPeopleSearch(false);$("workspace").dataset.mobile=screen;schedulePhotos();document.querySelectorAll("[data-screen]").forEach(b=>b.classList.toggle("active",b.dataset.screen===screen))}
+function mobile(screen){if(screen!=="chat"){cancelVoice();stopVoicePlayback();setGiftPanel(false);clearGiftEffect()}$("inboxMenu").open=false;if(screen!=="people"&&!$("peopleSearchWrap").hidden)setPeopleSearch(false);$("workspace").dataset.mobile=screen;renderGame();schedulePhotos();document.querySelectorAll("[data-screen]").forEach(b=>b.classList.toggle("active",b.dataset.screen===screen))}
 function activeConversation(id){return selected===id&&!document.hidden&&(!matchMedia("(max-width:730px)").matches||$("workspace").dataset.mobile==="chat")}
 function readThread(t){if(!activeConversation(t.user.id)||prefs.blocks.includes(t.user.id))return;t.unread=0;for(const m of t.messages.filter(m=>!m.mine&&!m.read).slice(-30))if(send({type:"read",to:t.user.id,id:m.id}))m.read=true;persist(t)}
 function inboxStamp(at,now=new Date()){
@@ -468,7 +536,7 @@ function renderMessages(){
 }
 function openChat(u){if(selected!==u.id){cancelVoice();stopVoicePlayback();}saveDraft();const t=getThread(u);selected=u.id;setGiftPanel(false);clearGiftEffect();$("messageInput").value=drafts.get(u.id)||"";$("empty").hidden=true;$("chat").hidden=false;$("typing").textContent="";$("emojiPanel").hidden=true;mobile("chat");renderHeader();renderMessages();readThread(t);renderLists()}
 function hideChat(){cancelVoice();stopVoicePlayback();saveDraft();setGiftPanel(false);clearGiftEffect();selected=null;renderReplyDraft();$("messageInput").value="";$("chat").hidden=true;$("empty").hidden=false;mobile("people");renderLists()}
-function refresh(){renderLists();if(selected)renderHeader();renderBlocked()}
+function refresh(){renderLists();if(selected)renderHeader();renderBlocked();renderGame()}
 function profileSelf(){if(!self)return;$("selfName").textContent=self.name;avatar($("selfAvatar"),self);prefs.name=self.name;prefs.gender=self.gender;prefs.city=self.city;prefs.status=self.status;for(const k of ["age","interests","bio"])if(typeof self[k]==="string")prefs[k]=self[k];savePrefs()}
 let pendingLoad=Promise.resolve();
 let joinTimer=0,joinGeneration=0,manualJoinPending=false,joinInProgress=false,dbReady=null;
@@ -482,7 +550,7 @@ function finishJoinUI(){
     clearTimeout(joinTimer);joinTimer=0;joinInProgress=false;$("joinSubmit").disabled=false;$("joinResume").hidden=true;$("joinForm").hidden=false;
 }
 function stopJoinAttempt(message="",forget=false){
-    cancelVoice();stopVoicePlayback();++joinGeneration;desired=false;manualJoinPending=false;clearTimeout(retryTimer);finishJoinUI();
+    resetGame();cancelVoice();stopVoicePlayback();++joinGeneration;desired=false;manualJoinPending=false;clearTimeout(retryTimer);finishJoinUI();
     const socket=ws;ws=null;try{socket?.close()}catch{}
     if(forget)forgetJoin();
     $("workspace").hidden=true;$("joinView").hidden=false;$("joinError").textContent=message;
@@ -503,6 +571,7 @@ function handle(d){
     // The total includes this session; the list intentionally excludes it and blocked contacts.
     if(Number.isInteger(d.count)&&d.count>=0) onlineCount=d.count;
     if(d.type==="count"){renderLists();return;}
+    if(typeof d.type==="string"&&d.type.startsWith("game-")){handleGameEvent(d);return;}
     if(typeof d.type==="string"&&d.type.startsWith("call-")){handleCallEvent(d);return;}
     if(d.type==="welcome"){
         const previous=self?.id,requested=prefs.name;self=d.self;users.clear();visitors.clear();renderVisitors();photoCache.clear();photoRequested.clear();for(const u of d.users)users.set(u.id,u);profileSelf();if(manualJoinPending){rememberJoin();manualJoinPending=false}finishJoinUI();if(prefs.photo)submitPhoto(prefs.photo);if(requested&&requested!==self.name)notify("Dein Nutzername: "+self.name);retry=0;setConnection("Textchat online",true);$("joinView").hidden=true;$("workspace").hidden=false;
@@ -546,7 +615,7 @@ function connect(){
     socket.onopen=()=>{if(ws===socket)send({type:"join",secret,name:prefs.name,gender:prefs.gender,city:prefs.city,status:prefs.status,age:prefs.age,interests:prefs.interests,bio:prefs.bio,blocks:prefs.blocks})};
     socket.onmessage=e=>{if(ws!==socket)return;try{handle(JSON.parse(e.data))}catch{notify("Eine Nachricht konnte nicht verarbeitet werden.")}};
     socket.onerror=()=>{};
-    socket.onclose=e=>{if(ws!==socket)return;cancelVoice();clearMessageActions();endCall(false,"Verbindung getrennt.");visitors.clear();renderVisitors();if(pendingPhoto!==null){pendingPhoto=null;clearTimeout(photoAckTimer);notify("Foto konnte nicht bestätigt werden. Bitte erneut versuchen.")}if($("contactDialog").open){$("contactNotice").textContent="Verbindung unterbrochen.";$("contactHeart").disabled=$("contactWink").disabled=true;$("contactInterestsBox").hidden=$("contactBioBox").hidden=true}users.clear();photoCache.clear();photoRequested.clear();paintAvatar($("contactAvatar"),"",$("contactAvatar").dataset.photoInitial||"?");onlineCount=0;setConnection("Offline");for(const t of threads.values()){let changed=false;for(const m of t.messages)if(m.mine&&m.state==="pending"){m.state="failed";changed=true}if(changed)persist(t)}refresh();if(selected)renderMessages();if(e.code===1008)desired=false;if(desired){clearTimeout(retryTimer);retryTimer=setTimeout(connect,Math.min(15000,1000*2**Math.min(retry++,4)))}else if(joinInProgress||!self)stopJoinAttempt($("joinError").textContent||"Verbindung nicht möglich. Bitte erneut versuchen.")};
+    socket.onclose=e=>{if(ws!==socket)return;resetGame(gameState&&gameState.phase!=="finished"?"Spiel wegen Verbindungsabbruch beendet.":"");cancelVoice();clearMessageActions();endCall(false,"Verbindung getrennt.");visitors.clear();renderVisitors();if(pendingPhoto!==null){pendingPhoto=null;clearTimeout(photoAckTimer);notify("Foto konnte nicht bestätigt werden. Bitte erneut versuchen.")}if($("contactDialog").open){$("contactNotice").textContent="Verbindung unterbrochen.";$("contactHeart").disabled=$("contactWink").disabled=true;$("contactInterestsBox").hidden=$("contactBioBox").hidden=true}users.clear();photoCache.clear();photoRequested.clear();paintAvatar($("contactAvatar"),"",$("contactAvatar").dataset.photoInitial||"?");onlineCount=0;setConnection("Offline");for(const t of threads.values()){let changed=false;for(const m of t.messages)if(m.mine&&m.state==="pending"){m.state="failed";changed=true}if(changed)persist(t)}refresh();if(selected)renderMessages();if(e.code===1008)desired=false;if(desired){clearTimeout(retryTimer);retryTimer=setTimeout(connect,Math.min(15000,1000*2**Math.min(retry++,4)))}else if(joinInProgress||!self)stopJoinAttempt($("joinError").textContent||"Verbindung nicht möglich. Bitte erneut versuchen.")};
 }
 $("joinName").value=prefs.name;$("joinGender").value=prefs.gender;$("joinCity").value=prefs.city;
 const ageCheckbox=$("ageConfirm");
@@ -644,7 +713,7 @@ function positionChatOptions(){
     menu.style.left=left+"px";menu.style.top=top+"px";menu.style.maxHeight=Math.max(0,viewportHeight-top-8)+"px";
 }
 $("moreButton").onclick=()=>{
-    const menu=$("optionsDialog");if(menu.open){menu.close();return}
+    renderGame();const menu=$("optionsDialog");if(menu.open){menu.close();return}
     $("reportDetails").open=false;positionChatOptions();menu.showModal();$("moreButton").setAttribute("aria-expanded","true");
 };
 $("optionsDialog").addEventListener("close",()=>{$("moreButton").setAttribute("aria-expanded","false");$("reportDetails").open=false});
@@ -660,7 +729,7 @@ $("starButton").onclick=()=>{if(selected)togglePref("favorites",selected)};
 $("pinButton").onclick=()=>{if(selected)togglePref("pins",selected);$("optionsDialog").close()};
 $("clearButton").onclick=()=>{if(!selected||!confirm("Diesen lokalen Nachrichtenverlauf löschen?"))return;const t=threads.get(selected);stopVoicePlayback();t.messages=[];t.unread=0;deleteThread(selected);renderMessages();renderLists();$("optionsDialog").close()};
 $("chatUnblockButton").onclick=()=>{if(selected)unblockUser(selected)};
-$("blockButton").onclick=()=>{if(!selected)return;if(prefs.blocks.includes(selected)){$("optionsDialog").close();unblockUser(selected);return;}if(!confirm("Diesen Nutzer blockieren?"))return;const id=selected;if(prefs.blocks.length>=200&&!prefs.blocks.includes(id)){notify("Blockierliste voll. Hebe zuerst eine Blockierung auf.");return;}const person=users.get(id)||threads.get(id)?.user;if(person?.name)prefs.blockNames[id]=person.name.slice(0,24);prefs.blocks=[...new Set([...prefs.blocks,id])];savePrefs();send({type:"block",to:id});users.delete(id);visitors.delete(id);renderVisitors();if(callState?.peer.id===id)endCall(true,"Anruf beendet.");clearPhoto(id);const t=threads.get(id);if(t){t.unread=0;persist(t)}saveDraft();setGiftPanel(false);clearGiftEffect();$("optionsDialog").close();refresh();notify("Nutzer blockiert. Du kannst ihn direkt im Chat wieder entblocken.")};
+$("blockButton").onclick=()=>{if(!selected)return;if(prefs.blocks.includes(selected)){$("optionsDialog").close();unblockUser(selected);return;}if(!confirm("Diesen Nutzer blockieren?"))return;const id=selected;if(prefs.blocks.length>=200&&!prefs.blocks.includes(id)){notify("Blockierliste voll. Hebe zuerst eine Blockierung auf.");return;}const person=users.get(id)||threads.get(id)?.user;if(person?.name)prefs.blockNames[id]=person.name.slice(0,24);prefs.blocks=[...new Set([...prefs.blocks,id])];if(gameState?.peer.id===id)resetGame();savePrefs();send({type:"block",to:id});users.delete(id);visitors.delete(id);renderVisitors();if(callState?.peer.id===id)endCall(true,"Anruf beendet.");clearPhoto(id);const t=threads.get(id);if(t){t.unread=0;persist(t)}saveDraft();setGiftPanel(false);clearGiftEffect();$("optionsDialog").close();refresh();notify("Nutzer blockiert. Du kannst ihn direkt im Chat wieder entblocken.")};
 $("reportButton").onclick=()=>{if(!selected)return;if(send({type:"report",to:selected,reason:$("reportReason").value}))$("optionsDialog").close();else notify("Keine Verbindung.")};
 for(const e of ["😊","😂","❤️","👍","👋","😄","😉","😍","🙌","😎","🎉","😅"]){const b=node("button","",e);b.type="button";b.onclick=()=>{const input=$("messageInput"),start=input.selectionStart??input.value.length,end=input.selectionEnd??start;if(input.value.length-(end-start)+e.length<=input.maxLength){input.setRangeText(e,start,end,"end");saveDraft()}input.focus();$("emojiPanel").hidden=true};$("emojiPanel").append(b)}
 $("emojiButton").onclick=()=>{setGiftPanel(false);$("emojiPanel").hidden=!$("emojiPanel").hidden};
@@ -911,7 +980,7 @@ $("callPlay").onclick=()=>{$("callRemote").play().then(()=>$("callPlay").hidden=
 $("callMute").onclick=()=>{const t=callState?.stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;syncPrivateMediaButtons()}};
 $("callLayout").onclick=()=>{if(callState?.phase!=="active")return;privateCallLayout=privateCallLayout==="split"?"overlay":"split";try{localStorage.setItem("mini-private-call-layout",privateCallLayout)}catch{}syncPrivateCallLayout()};
 $("callCamera").onclick=()=>{const t=callState?.stream?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;syncPrivateMediaButtons()}};
-window.addEventListener("pagehide",()=>{cancelVoice();stopVoicePlayback();endCall(true);++joinGeneration;desired=false;manualJoinPending=false;clearTimeout(retryTimer);finishJoinUI();const socket=ws;ws=null;try{socket?.close()}catch{}});
+window.addEventListener("pagehide",()=>{if(gameState&&gameState.phase!=="finished")send({type:"game-end",id:gameState.id});resetGame();cancelVoice();stopVoicePlayback();endCall(true);++joinGeneration;desired=false;manualJoinPending=false;clearTimeout(retryTimer);finishJoinUI();const socket=ws;ws=null;try{socket?.close()}catch{}});
 window.addEventListener("pageshow",e=>{if(e.persisted&&!desired){syncAgeConfirmation();if(canResumeJoin())resumeTextChat();else stopJoinAttempt()}});
 resumeTextChat();
 
