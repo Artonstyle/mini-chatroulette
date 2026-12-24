@@ -214,12 +214,27 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
                 send(ws,{type:"photo-saved",version:self.photoVersion});broadcastVisible("upsert",self);return;
             }
             if(d.type==="block"&&typeof d.to==="string"&&/^[a-f0-9]{40}$/.test(d.to)&&d.to!==self.id){
-                if(self.blocks.size>=200){send(ws,{type:"error",message:"Blockierliste voll."});return;}
+                if(self.blocks.size>=200&&!self.blocks.has(d.to)){send(ws,{type:"error",message:"Blockierliste voll."});return;}
                 self.blocks.add(d.to);
                 const call=calls.get(self.id);if(call&&(call.a.id===d.to||call.b.id===d.to))finishCall(call,"Anruf beendet.");
                 send(ws,{type:"leave",id:d.to});const other=users.get(d.to);
                 if(other)send(other.ws,{type:"leave",id:self.id});
                 send(ws,{type:"blocked",id:d.to});return;
+            }
+            if(d.type==="unblock"&&typeof d.to==="string"&&/^[a-f0-9]{40}$/.test(d.to)&&d.to!==self.id){
+                const wasBlocked=self.blocks.delete(d.to);
+                send(ws,{type:"unblocked",id:d.to});
+                const other=users.get(d.to);
+                if(wasBlocked&&other&&!blocked(self,other)){
+                    send(ws,{type:"upsert",user:publicUser(other),id:other.id,count:users.size});
+                    send(other.ws,{type:"upsert",user:publicUser(self),id:self.id,count:users.size});
+                }
+                return;
+            }
+            if(d.type==="blocked-list"){
+                // Only return names for the caller's own blocked IDs; do not reveal profiles of users who also block the caller.
+                const own=[...self.blocks].map(id=>{const other=users.get(id);return {id,name:other&&!other.blocks.has(self.id)?other.name:""};});
+                send(ws,{type:"blocked-list",users:own});return;
             }
             const target=targetFor(self,d.to);
             if(!target){if(d.type==="message")send(ws,{type:"failed",id:d.id,message:"Nutzer ist offline oder nicht erreichbar."});if(["profile-get","flirt","reaction"].includes(d.type))send(ws,{type:"error",message:"Nutzer ist offline oder nicht erreichbar."});return;}
