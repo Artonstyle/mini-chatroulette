@@ -23,6 +23,16 @@ function unlockSound(){try{const A=window.AudioContext||window.webkitAudioContex
 function playNotice(){if(prefs.sound!=="on"||!soundContext||soundContext.state!=="running"||Date.now()-lastSound<800)return;lastSound=Date.now();try{const t=soundContext.currentTime,o=soundContext.createOscillator(),g=soundContext.createGain();o.type="sine";o.frequency.setValueAtTime(660,t);o.frequency.setValueAtTime(880,t+.08);g.gain.setValueAtTime(.035,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g);g.connect(soundContext.destination);o.start(t);o.stop(t+.23)}catch{}}
 function notify(s){$("notice").textContent=s;$("notice").hidden=false;clearTimeout(notify.timer);notify.timer=setTimeout(()=>$("notice").hidden=true,4200)}
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
+let pendingReport=null;
+function reportFeedback(message){const el=$("reportFeedback");el.textContent=message;if(message&&$("optionsDialog").open){try{el.scrollIntoView({block:"nearest"});}catch(_){}}}
+function finishReport(message,success=false,requestId=""){
+ if(requestId&&pendingReport?.id!==requestId)return;
+ if(pendingReport)clearTimeout(pendingReport.timer);
+ pendingReport=null;$("reportButton").disabled=success;
+ $("reportButton").textContent=success?"✓ Gespeichert":"An Admin melden";
+ reportFeedback(message);notify(message);
+}
+
 
 /* Private voice notes: only microphone recordings deliberately sent by the user. */
 const VOICE_MAX=96*1024,VOICE_LIMIT=15,VOICE_LOCAL_LIMIT=80;
@@ -793,7 +803,8 @@ function handle(d){
             renderBlocked();
         }
     }
-    else if(d.type==="reported"){notify("Meldung an den Admin gesendet.")}
+    else if(d.type==="reported"){finishReport("✓ Meldung erfolgreich gespeichert und an den Admin übermittelt.",true,d.requestId)}
+    else if(d.type==="report-error"){finishReport(d.message||"Meldung konnte nicht gespeichert werden.",false,d.requestId)}
     else if(d.type==="replaced"){desired=false;notify("Textchat wurde auf einem anderen Tab geöffnet.")}
     else if(d.type==="gender-required"){self=null;selected=null;stopJoinAttempt(d.message,true);$("joinGender").value="";notify(d.message)}
     else if(d.type==="error"){if($("contactDialog").open)$("contactNotice").textContent=d.message;notify(d.message);$("joinError").textContent=d.message;if(joinInProgress||!self)stopJoinAttempt(d.message)}
@@ -806,7 +817,7 @@ function connect(){
     socket.onopen=()=>{if(ws===socket)send({type:"join",secret,name:prefs.name,gender:prefs.gender,city:prefs.city,status:prefs.status,age:prefs.age,interests:prefs.interests,bio:prefs.bio,blocks:prefs.blocks,gameVersion:2})};
     socket.onmessage=e=>{if(ws!==socket)return;try{handle(JSON.parse(e.data))}catch{notify("Eine Nachricht konnte nicht verarbeitet werden.")}};
     socket.onerror=()=>{};
-    socket.onclose=e=>{if(ws!==socket)return;resetGame(gameState&&gameState.phase!=="finished"?"Spiel wegen Verbindungsabbruch beendet.":"");cancelVoice();clearMessageActions();endCall(false,"Verbindung getrennt.");visitors.clear();renderVisitors();if(pendingPhoto!==null){pendingPhoto=null;clearTimeout(photoAckTimer);notify("Foto konnte nicht bestätigt werden. Bitte erneut versuchen.")}if($("contactDialog").open){$("contactNotice").textContent="Verbindung unterbrochen.";$("contactHeart").disabled=$("contactWink").disabled=true;$("contactInterestsBox").hidden=$("contactBioBox").hidden=true}users.clear();photoCache.clear();photoRequested.clear();paintAvatar($("contactAvatar"),"",$("contactAvatar").dataset.photoInitial||"?");onlineCount=0;setConnection("Offline");for(const t of threads.values()){let changed=false;for(const m of t.messages)if(m.mine&&m.state==="pending"){m.state="failed";changed=true}if(changed)persist(t)}refresh();if(selected)renderMessages();if(e.code===1008)desired=false;if(desired){clearTimeout(retryTimer);retryTimer=setTimeout(connect,Math.min(15000,1000*2**Math.min(retry++,4)))}else if(joinInProgress||!self)stopJoinAttempt($("joinError").textContent||"Verbindung nicht möglich. Bitte erneut versuchen.")};
+    socket.onclose=e=>{if(ws!==socket)return;if(pendingReport)finishReport("Verbindung getrennt. Speicherung nicht bestätigt.",false,pendingReport.id);resetGame(gameState&&gameState.phase!=="finished"?"Spiel wegen Verbindungsabbruch beendet.":"");cancelVoice();clearMessageActions();endCall(false,"Verbindung getrennt.");visitors.clear();renderVisitors();if(pendingPhoto!==null){pendingPhoto=null;clearTimeout(photoAckTimer);notify("Foto konnte nicht bestätigt werden. Bitte erneut versuchen.")}if($("contactDialog").open){$("contactNotice").textContent="Verbindung unterbrochen.";$("contactHeart").disabled=$("contactWink").disabled=true;$("contactInterestsBox").hidden=$("contactBioBox").hidden=true}users.clear();photoCache.clear();photoRequested.clear();paintAvatar($("contactAvatar"),"",$("contactAvatar").dataset.photoInitial||"?");onlineCount=0;setConnection("Offline");for(const t of threads.values()){let changed=false;for(const m of t.messages)if(m.mine&&m.state==="pending"){m.state="failed";changed=true}if(changed)persist(t)}refresh();if(selected)renderMessages();if(e.code===1008)desired=false;if(desired){clearTimeout(retryTimer);retryTimer=setTimeout(connect,Math.min(15000,1000*2**Math.min(retry++,4)))}else if(joinInProgress||!self)stopJoinAttempt($("joinError").textContent||"Verbindung nicht möglich. Bitte erneut versuchen.")};
 }
 $("joinName").value=prefs.name;$("joinGender").value=prefs.gender;$("joinCity").value=prefs.city;
 const ageCheckbox=$("ageConfirm");
@@ -905,7 +916,7 @@ function positionChatOptions(){
 }
 $("moreButton").onclick=()=>{
     renderGame();const menu=$("optionsDialog");if(menu.open){menu.close();return}
-    $("reportDetails").open=false;positionChatOptions();menu.showModal();$("moreButton").setAttribute("aria-expanded","true");
+    $("reportDetails").open=false;if(!pendingReport){reportFeedback("");$("reportButton").textContent="An Admin melden";$("reportButton").disabled=false;}positionChatOptions();menu.showModal();$("moreButton").setAttribute("aria-expanded","true");
 };
 $("optionsDialog").addEventListener("close",()=>{$("moreButton").setAttribute("aria-expanded","false");$("reportDetails").open=false});
 $("optionsDialog").addEventListener("click",e=>{
@@ -921,7 +932,16 @@ $("pinButton").onclick=()=>{if(selected)togglePref("pins",selected);$("optionsDi
 $("clearButton").onclick=()=>{if(!selected||!confirm("Diesen lokalen Nachrichtenverlauf löschen?"))return;const t=threads.get(selected);forgetThreadTranslations(t);stopVoicePlayback();t.messages=[];t.unread=0;deleteThread(selected);renderMessages();renderLists();$("optionsDialog").close()};
 $("chatUnblockButton").onclick=()=>{if(selected)unblockUser(selected)};
 $("blockButton").onclick=()=>{if(!selected)return;if(prefs.blocks.includes(selected)){$("optionsDialog").close();unblockUser(selected);return;}if(!confirm("Diesen Nutzer blockieren?"))return;const id=selected;if(prefs.blocks.length>=200&&!prefs.blocks.includes(id)){notify("Blockierliste voll. Hebe zuerst eine Blockierung auf.");return;}const person=users.get(id)||threads.get(id)?.user;if(person?.name)prefs.blockNames[id]=person.name.slice(0,24);prefs.blocks=[...new Set([...prefs.blocks,id])];if(gameState?.peer.id===id)resetGame();savePrefs();send({type:"block",to:id});users.delete(id);visitors.delete(id);renderVisitors();if(callState?.peer.id===id)endCall(true,"Anruf beendet.");clearPhoto(id);const t=threads.get(id);if(t){t.unread=0;persist(t)}saveDraft();setGiftPanel(false);clearGiftEffect();$("optionsDialog").close();refresh();notify("Nutzer blockiert. Du kannst ihn direkt im Chat wieder entblocken.")};
-$("reportButton").onclick=()=>{if(!selected)return;if(send({type:"report",to:selected,reason:$("reportReason").value}))$("optionsDialog").close();else notify("Keine Verbindung.")};
+$("reportButton").onclick=()=>{
+ if(pendingReport)return;
+ if(!selected){reportFeedback("Kein Nutzer ausgewählt.");return;}
+ if(ws?.readyState!==WebSocket.OPEN||!self){reportFeedback("Keine Verbindung zum Server. Bitte neu verbinden und erneut versuchen.");return;}
+ const id=crypto.randomUUID();
+ pendingReport={id,timer:setTimeout(()=>finishReport("Keine Speicherbestätigung erhalten. Bitte später erneut versuchen.",false,id),15000)};
+ $("reportButton").disabled=true;
+ reportFeedback("Meldung wird gespeichert …");
+ if(!send({type:"report",requestId:id,to:selected,reason:$("reportReason").value})){finishReport("Keine Verbindung zum Server. Meldung nicht gesendet.",false,id);}
+};
 for(const e of ["😊","😂","❤️","👍","👋","😄","😉","😍","🙌","😎","🎉","😅"]){const b=node("button","",e);b.type="button";b.onclick=()=>{const input=$("messageInput"),start=input.selectionStart??input.value.length,end=input.selectionEnd??start;if(input.value.length-(end-start)+e.length<=input.maxLength){input.setRangeText(e,start,end,"end");saveDraft()}input.focus();$("emojiPanel").hidden=true};$("emojiPanel").append(b)}
 $("emojiButton").onclick=()=>{setGiftPanel(false);$("emojiPanel").hidden=!$("emojiPanel").hidden};
 $("giftButton").onclick=()=>setGiftPanel($("giftPanel").hidden);

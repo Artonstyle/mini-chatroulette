@@ -7,6 +7,7 @@ const { createRateGuard } = require("./signal-rate-guard");
 const { createPersistentPages } = require("./page-stats");
 const { createAdminStore } = require("./admin-store");
 const { createLiveAdminDelivery } = require("./live-admin-delivery");
+const {createRecentReportTargets}=require("./recent-report-targets");
 const liveAdminDelivery=createLiveAdminDelivery({send:sendJson});
 
 const app = express();
@@ -404,8 +405,10 @@ const community = require("./community-server")({
     addressOf: req => normalizeIp(getClientAddress(req)),
     onCountChange: observeOnlineRecord,
     isBanned: address => isAddressBanned(address),
+    hashAddress: address=>adminStore.enabled?adminStore.addressHash(address):null,
     onReport: async (reporter,target,reason) => {
-        await adminStore.call("report",{id:crypto.randomUUID(),channel:"text",reason,hash:adminStore.addressHash(target.ws.address),details:""});
+        const details="Gastkennung: "+target.id+" · "+(target.offline?"Offline":"Online")+(target.verified?"":" · Zielkennung nicht mehr serverseitig überprüfbar; keine automatische Adresssperre möglich.");
+        await adminStore.call("report",{id:crypto.randomUUID(),channel:"text",reason,hash:target.hash,details});
     }
 });
 community.wss.on("connection",ws=>ws.on("error",()=>{technicalCounts.textSocket++;}));
@@ -1090,6 +1093,10 @@ function matchClients(firstWs, secondWs) {
     const matchId = crypto.randomUUID();
     firstWs.lastSkippedPartner = secondWs.lastSkippedPartner = null;
     firstWs.matchId = secondWs.matchId = matchId;
+    for(const [reporter,target] of [[firstWs,secondWs],[secondWs,firstWs]]){
+        if(!reporter.reportTargets)reporter.reportTargets=createRecentReportTargets({ttlMs:30*60*1000,max:10});
+        reporter.reportTargets.set(matchId,adminStore.enabled?adminStore.addressHash(target.clientAddress):null);
+    }
     reserveMatchQuota(firstWs, secondWs, matchId);
     removeFromWaiting(firstWs);
     removeFromWaiting(secondWs);
@@ -1517,6 +1524,7 @@ wss.on("connection", (ws, req) => {
         const data = parseIncomingMessage(msg);
         const rate = checkSignal(data?.type);
         if (rate === "close") { ws.terminate(); return; }
+        if(rate!=="allow"&&data?.type==="report"){sendJson(ws,{type:"report-error",requestId:typeof data.requestId==="string"?data.requestId.slice(0,64):"",message:"Zu viele Meldungen. Bitte kurz warten."});return;}
         if (rate === "warn") sendJson(ws, { type: "error", message: "Zu viele Anfragen. Bitte kurz warten." });
         if (rate !== "allow") return;
 
@@ -1583,14 +1591,17 @@ wss.on("connection", (ws, req) => {
                 removeFromWaiting(ws);
             }
         } else if (data.type === "report") {
-            const partner=pairs.get(ws);
-            if(!partner){sendJson(ws,{type:"report-error",message:"Kein aktueller Chatpartner zum Melden."});return;}
+            const requestId=typeof data.requestId==="string"?data.requestId.slice(0,64):"";
+            const matchId=typeof data.matchId==="string"?data.matchId:ws.matchId;
+            const target=ws.reportTargets?.get(matchId);
+            if(!target){sendJson(ws,{type:"report-error",requestId,message:"Dieser Videochatpartner ist nicht mehr sicher zuordenbar. Bitte nutze gegebenenfalls den Support."});return;}
             const reason=String(data.reason||"Sonstiges").trim().slice(0,120)||"Sonstiges";
-            const details=String(data.details||"").trim().slice(0,1000);
+            const offline=ws.matchId!==matchId||!pairs.has(ws);
+            const details=(offline?"Letzter/ früherer Videokontakt (nicht mehr verbunden). ":"")+String(data.details||"").trim().slice(0,930);
             try{
-                await adminStore.call("report",{id:crypto.randomUUID(),channel:"video",reason,details,hash:adminStore.addressHash(partner.clientAddress)});
-                sendJson(ws,{type:"report-saved"});
-            }catch{sendJson(ws,{type:"report-error",message:"Meldung konnte nicht gespeichert werden. Bitte erneut versuchen."});}
+                await adminStore.call("report",{id:crypto.randomUUID(),channel:"video",reason,details,hash:target.hash});
+                sendJson(ws,{type:"report-saved",requestId});
+            }catch{sendJson(ws,{type:"report-error",requestId,message:"Meldung konnte nicht gespeichert werden. Bitte erneut versuchen."});}
         } else if (data.type === "block") {
             const partner = pairs.get(ws);
 

@@ -2,12 +2,14 @@
 const crypto = require("crypto");
 const createPushPilot = require("./push-pilot");
 const { WebSocketServer, WebSocket } = require("ws");
+const { createRecentReportTargets }=require("./recent-report-targets");
 
 // Community messages are relayed directly; no server-side conversation storage.
-module.exports = function createCommunity({ addressOf, isBanned, onReport, onCountChange = () => {} }) {
+module.exports = function createCommunity({ addressOf, isBanned, onReport, hashAddress=()=>null, onCountChange = () => {} }) {
     const wss = new WebSocketServer({ noServer: true, maxPayload: 136 * 1024, perMessageDeflate: false });
     const pushPilot = createPushPilot();
     const users = new Map(), names = new Map(), calls=new Map(), games=new Map();
+    const offlineReports=createRecentReportTargets();
     const reactions=new Set(["❤️","😂","👍","😮","😢","🔥",""]);
     const gifts=new Map([["heart","Ein Herz für dich ❤️"],["rose","Eine Rose für dich 🌹"],["star","Ein Stern für dich ⭐"]]);
     const MAX_USERS = 500;
@@ -198,6 +200,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
         endGame(games.get(u.id),"Spielpartner hat die Verbindung getrennt.");
         for(const a of u.messageActions?.values()||[])clearTimeout(a.timer);
         u.messageActions?.clear();
+        try{offlineReports.set(u.id,hashAddress(ws.address));}catch(_){}
         users.delete(u.id);
         onCountChange();
         if (names.get(key(u.name))===u.id) names.delete(key(u.name));
@@ -268,6 +271,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
             if(!d||typeof d.type!=="string")return;
             if(!allowed(ws,d.type)){
                 if(ws.rate.all>200){ws.terminate();return;}
+                if(d.type==="report"){send(ws,{type:"report-error",requestId:typeof d.requestId==="string"?d.requestId.slice(0,64):"",message:"Zu viele Meldungen. Bitte kurz warten."});return;}
                 const now=Date.now();
                 if(!ws.lastRateWarning||now-ws.lastRateWarning>=5000){ws.lastRateWarning=now;send(ws,{type:"error",message:"Zu viele Anfragen. Bitte kurz warten."});}
                 return;
@@ -282,7 +286,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
                 if(old){send(old.ws,{type:"replaced"});old.ws.close(1000,"Neue Sitzung");unlink(old.ws);}
                 const u={id,ws,gameVersion:d.gameVersion===2?2:0,name:chooseName(d.name,id),gender:d.gender,city:safeText(d.city,40),status:["online","away","busy"].includes(d.status)?d.status:"online",blocks:new Set(Array.isArray(d.blocks)?d.blocks.filter(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x)).slice(0,200):[])};
                 updateDetails(u,d);
-                ws.communityUser=u;users.set(id,u);names.set(key(u.name),id);
+                ws.communityUser=u;users.set(id,u);offlineReports.delete(id);names.set(key(u.name),id);
                 onCountChange();
                 clearTimeout(timeout);
                 send(ws,{type:"welcome",pushKey:pushPilot.key,self:detailUser(u),users:[...users.values()].filter(x=>x!==u&&!blocked(u,x)).map(publicUser),count:users.size});
@@ -340,6 +344,19 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
                 const own=[...self.blocks].map(id=>{const other=users.get(id);return {id,name:other&&!other.blocks.has(self.id)?other.name:""};});
                 send(ws,{type:"blocked-list",users:own});return;
             }
+            if(d.type==="report"){
+                const requestId=typeof d.requestId==="string"?d.requestId.slice(0,64):"";
+                if(typeof d.to!=="string"||!(/^[a-f0-9]{40}$/.test(d.to))||d.to===self.id){send(ws,{type:"report-error",requestId,message:"Ungültiger Meldeempfänger."});return;}
+                const live=users.get(d.to),old=offlineReports.get(d.to);
+                const reasons=["Belästigung","Hassrede","Spam / Fake","Minderjährige Gefahr","Unangemessenes Profilfoto","Sonstiges"];
+                const reason=reasons.includes(d.reason)?d.reason:"Sonstiges";
+                try{
+                    const hash=live?hashAddress(live.ws.address):old?.hash||null;
+                    await onReport(self,{id:d.to,hash,offline:!live,verified:!!(live||old)},reason);
+                    send(ws,{type:"reported",requestId});
+                }catch{send(ws,{type:"report-error",requestId,message:"Meldung konnte nicht gespeichert werden. Bitte erneut versuchen."});}
+                return;
+            }
             const target=targetFor(self,d.to);
             if(!target){if(d.type==="message")send(ws,{type:"failed",id:d.id,message:"Nutzer ist offline oder nicht erreichbar."});if(["profile-get","flirt","reaction"].includes(d.type))send(ws,{type:"error",message:"Nutzer ist offline oder nicht erreichbar."});return;}
             if(d.type==="photo-get"){
@@ -378,10 +395,6 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
                 send(target.ws,{type:"typing",from:self.id});
             } else if(d.type==="read"&&typeof d.id==="string"&&/^[a-zA-Z0-9-]{16,64}$/.test(d.id)){
                 send(target.ws,{type:"read",from:self.id,id:d.id});
-            } else if(d.type==="report"){
-                const reasons=["Belästigung","Hassrede","Spam / Fake","Minderjährige Gefahr","Unangemessenes Profilfoto","Sonstiges"];
-                const reason=reasons.includes(d.reason)?d.reason:"Sonstiges";
-                try{await onReport(self,target,reason);send(ws,{type:"reported"});}catch{send(ws,{type:"error",message:"Meldung konnte nicht gespeichert werden. Bitte erneut versuchen."});}
             }
         });
     });

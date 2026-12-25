@@ -103,6 +103,7 @@ let mobileControlsRevealTimer = null;
 let matchMetaRevealTimer = null;
 let currentMatchMetaText = "";
 let currentMatchId = null;
+let lastReportMatchId=null,reportMatchId=null,pendingVideoReport=null;
 let currentPartnerNickname = "";
 
 function setPartnerNickname(value = "") {
@@ -1545,6 +1546,7 @@ function bindSignalingSocket(socket) {
 
     socket.onclose = () => {
         if (socket !== ws) return;
+        if(pendingVideoReport)finishVideoReport("Verbindung getrennt. Speicherung nicht bestätigt.",false,pendingVideoReport.id);
         stopPresenceMonitor();
         setOnlineCount();
         womenQuota = null;
@@ -1609,6 +1611,7 @@ socket.onmessage = async (event) => {
     if (data.type === "matched") {
         closePeerConnection(false);
         currentMatchId = data.matchId;
+        lastReportMatchId=data.matchId;
         setPartnerNickname(data.partner?.nickname);
         queuedIce = [];
         if (historyDialog?.open) historyDialog.close();
@@ -1700,11 +1703,9 @@ socket.onmessage = async (event) => {
     } else if (data.type === "user-count") {
         if (Number.isInteger(data.count) && data.count >= 0) setOnlineCount(data.count);
     } else if (data.type === "report-error") {
-        alert(data.message || "Meldung konnte nicht gespeichert werden.");
+        finishVideoReport(data.message || "Meldung konnte nicht gespeichert werden.",false,data.requestId);
     } else if (data.type === "report-saved") {
-        addMessage("System", "Meldung wurde gespeichert.", true);
-        setReportPanelOpen(false);
-        if (reportTextInput) reportTextInput.value = "";
+        finishVideoReport("✓ Meldung erfolgreich gespeichert und an den Admin übermittelt.",true,data.requestId);
     } else if (data.type === "blocked") {
         addMessage("System", "Nutzer wurde blockiert.", true);
         manualNextRequested = false;
@@ -1913,9 +1914,21 @@ stopBtn.onclick = () => {
     setRemoteButtonsVisible(true, false);
 };
 
+function videoReportFeedback(message){const el=document.getElementById("videoReportFeedback");if(el)el.textContent=message;}
+function finishVideoReport(message,success=false,requestId=""){
+    if(requestId&&pendingVideoReport?.id!==requestId)return;
+    if(pendingVideoReport)clearTimeout(pendingVideoReport.timer);
+    pendingVideoReport=null;
+    if(reportSendBtn)reportSendBtn.disabled=false;
+    videoReportFeedback(message);
+    if(success){if(reportTextInput)reportTextInput.value="";setReportPanelOpen(false);}
+    alert(message);
+}
 if (reportBtn) {
     reportBtn.onclick = () => {
+        if(!pendingVideoReport)reportMatchId=currentMatchId||lastReportMatchId;
         setReportPanelOpen(true);
+        if(!pendingVideoReport)videoReportFeedback(reportMatchId?(reportMatchId===currentMatchId?"Aktuellen Chatpartner melden.":"Letzten Chatpartner melden (nicht mehr verbunden)."):"Kein Chatpartner zum Melden vorhanden.");
     };
 }
 
@@ -1945,14 +1958,16 @@ if (reportCancelBtn) {
 
 if (reportSendBtn) {
     reportSendBtn.onclick = () => {
-        if (ws.readyState !== WebSocket.OPEN) return;
-        const reason = reportReasonSelect?.value || "Sonstiges";
-        const details = reportTextInput?.value?.trim() || "";
-        ws.send(JSON.stringify({
-            type: "report",
-            reason,
-            details
-        }));
+        if(pendingVideoReport)return;
+        if(!reportMatchId){finishVideoReport("Kein Chatpartner zum Melden vorhanden.");return;}
+        if(ws.readyState!==WebSocket.OPEN){finishVideoReport("Keine Verbindung zum Server. Meldung nicht gesendet.");return;}
+        const reason=reportReasonSelect?.value||"Sonstiges";
+        const details=reportTextInput?.value?.trim()||"";
+        const id=crypto.randomUUID();
+        pendingVideoReport={id,timer:setTimeout(()=>finishVideoReport("Keine Speicherbestätigung erhalten. Bitte später erneut versuchen.",false,id),15000)};
+        reportSendBtn.disabled=true;videoReportFeedback("Meldung wird gespeichert …");
+        try{ws.send(JSON.stringify({type:"report",requestId:id,matchId:reportMatchId,reason,details}));}
+        catch{finishVideoReport("Keine Verbindung zum Server. Meldung nicht gesendet.",false,id);}
     };
 }
 
