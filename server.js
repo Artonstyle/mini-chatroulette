@@ -8,6 +8,7 @@ const { createPersistentPages } = require("./page-stats");
 const { createAdminStore } = require("./admin-store");
 const { createLiveAdminDelivery } = require("./live-admin-delivery");
 const {createRecentReportTargets}=require("./recent-report-targets");
+const {reportEvidence,clean:reportClean}=require("./report-evidence");
 const liveAdminDelivery=createLiveAdminDelivery({send:sendJson});
 
 const app = express();
@@ -406,9 +407,9 @@ const community = require("./community-server")({
     onCountChange: observeOnlineRecord,
     isBanned: address => isAddressBanned(address),
     hashAddress: address=>adminStore.enabled?adminStore.addressHash(address):null,
-    onReport: async (reporter,target,reason) => {
+    onReport: async (reporter,target,reason,data) => {
         const details="Gastkennung: "+target.id+" · "+(target.offline?"Offline":"Online")+(target.verified?"":" · Zielkennung nicht mehr serverseitig überprüfbar; keine automatische Adresssperre möglich.");
-        await adminStore.call("report",{id:crypto.randomUUID(),channel:"text",reason,hash:target.hash,details});
+        await adminStore.call("report",{id:crypto.randomUUID(),channel:"text",reason,hash:target.hash,details,reporterName:reportClean(reporter.name,40),targetName:reportClean(target.name,40),nameSource:target.nameSource,...reportEvidence(data)});
     }
 });
 community.wss.on("connection",ws=>ws.on("error",()=>{technicalCounts.textSocket++;}));
@@ -1095,7 +1096,7 @@ function matchClients(firstWs, secondWs) {
     firstWs.matchId = secondWs.matchId = matchId;
     for(const [reporter,target] of [[firstWs,secondWs],[secondWs,firstWs]]){
         if(!reporter.reportTargets)reporter.reportTargets=createRecentReportTargets({ttlMs:30*60*1000,max:10});
-        reporter.reportTargets.set(matchId,adminStore.enabled?adminStore.addressHash(target.clientAddress):null);
+        reporter.reportTargets.set(matchId,adminStore.enabled?adminStore.addressHash(target.clientAddress):null,{targetName:profiles.get(target)?.nickname||'Gast',reporterName:profiles.get(reporter)?.nickname||'Gast'});
     }
     reserveMatchQuota(firstWs, secondWs, matchId);
     removeFromWaiting(firstWs);
@@ -1599,7 +1600,7 @@ wss.on("connection", (ws, req) => {
             const offline=ws.matchId!==matchId||!pairs.has(ws);
             const details=(offline?"Letzter/ früherer Videokontakt (nicht mehr verbunden). ":"")+String(data.details||"").trim().slice(0,930);
             try{
-                await adminStore.call("report",{id:crypto.randomUUID(),channel:"video",reason,details,hash:target.hash});
+                await adminStore.call("report",{id:crypto.randomUUID(),channel:"video",reason,details,hash:target.hash,reporterName:reportClean(target.reporterName,40),targetName:reportClean(target.targetName,40),nameSource:"server",...reportEvidence({...data,description:data.description??data.details})});
                 sendJson(ws,{type:"report-saved",requestId});
             }catch{sendJson(ws,{type:"report-error",requestId,message:"Meldung konnte nicht gespeichert werden. Bitte erneut versuchen."});}
         } else if (data.type === "block") {

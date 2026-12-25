@@ -23,7 +23,8 @@ function unlockSound(){try{const A=window.AudioContext||window.webkitAudioContex
 function playNotice(){if(prefs.sound!=="on"||!soundContext||soundContext.state!=="running"||Date.now()-lastSound<800)return;lastSound=Date.now();try{const t=soundContext.currentTime,o=soundContext.createOscillator(),g=soundContext.createGain();o.type="sine";o.frequency.setValueAtTime(660,t);o.frequency.setValueAtTime(880,t+.08);g.gain.setValueAtTime(.035,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g);g.connect(soundContext.destination);o.start(t);o.stop(t+.23)}catch{}}
 function notify(s){$("notice").textContent=s;$("notice").hidden=false;clearTimeout(notify.timer);notify.timer=setTimeout(()=>$("notice").hidden=true,4200)}
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
-let pendingReport=null;
+let pendingReport=null,reportWidget=null,reportTargetId=null;
+$("reportDetails").addEventListener("toggle",()=>{if(!$("reportDetails").open||pendingReport)return;reportTargetId=selected;const t=threads.get(reportTargetId);reportWidget=window.GalaxyReportEvidence.mount($("reportEvidence"),(t?.messages||[]).filter(m=>!m.deleted&&!m.voice&&!m.flirt&&!m.gift&&m.state!=="failed"&&m.state!=="pending").map(m=>({text:m.text,direction:m.mine?"sent":"received",at:m.at})));});
 function reportFeedback(message){const el=$("reportFeedback");el.textContent=message;if(message&&$("optionsDialog").open){try{el.scrollIntoView({block:"nearest"});}catch(_){}}}
 function finishReport(message,success=false,requestId=""){
  if(requestId&&pendingReport?.id!==requestId)return;
@@ -909,7 +910,7 @@ function positionChatOptions(){
     const menu=$("optionsDialog"),anchor=$("moreButton").getBoundingClientRect();
     const viewportWidth=document.documentElement.clientWidth||window.innerWidth;
     const viewportHeight=window.visualViewport?.height||window.innerHeight;
-    const width=Math.min(224,viewportWidth-16);
+    const width=Math.min(360,viewportWidth-16);
     const left=Math.max(8,Math.min(anchor.right-width,viewportWidth-width-8));
     const top=Math.max(8,Math.min(anchor.bottom+6,viewportHeight-160));
     menu.style.left=left+"px";menu.style.top=top+"px";menu.style.maxHeight=Math.max(0,viewportHeight-top-8)+"px";
@@ -936,11 +937,14 @@ $("reportButton").onclick=()=>{
  if(pendingReport)return;
  if(!selected){reportFeedback("Kein Nutzer ausgewählt.");return;}
  if(ws?.readyState!==WebSocket.OPEN||!self){reportFeedback("Keine Verbindung zum Server. Bitte neu verbinden und erneut versuchen.");return;}
+ if(reportTargetId!==selected||!reportWidget){reportFeedback("Bitte öffne das Meldeformular erneut.");return;}
+ let evidence;try{evidence=reportWidget.collect();}catch(e){reportFeedback(e.message);return;}
+ const targetName=(users.get(selected)||threads.get(selected)?.user)?.name||"";
  const id=crypto.randomUUID();
  pendingReport={id,timer:setTimeout(()=>finishReport("Keine Speicherbestätigung erhalten. Bitte später erneut versuchen.",false,id),15000)};
  $("reportButton").disabled=true;
  reportFeedback("Meldung wird gespeichert …");
- if(!send({type:"report",requestId:id,to:selected,reason:$("reportReason").value})){finishReport("Keine Verbindung zum Server. Meldung nicht gesendet.",false,id);}
+ if(!send({type:"report",requestId:id,to:selected,reason:$("reportReason").value,targetName,...evidence})){finishReport("Keine Verbindung zum Server. Meldung nicht gesendet.",false,id);}
 };
 for(const e of ["😊","😂","❤️","👍","👋","😄","😉","😍","🙌","😎","🎉","😅"]){const b=node("button","",e);b.type="button";b.onclick=()=>{const input=$("messageInput"),start=input.selectionStart??input.value.length,end=input.selectionEnd??start;if(input.value.length-(end-start)+e.length<=input.maxLength){input.setRangeText(e,start,end,"end");saveDraft()}input.focus();$("emojiPanel").hidden=true};$("emojiPanel").append(b)}
 $("emojiButton").onclick=()=>{setGiftPanel(false);$("emojiPanel").hidden=!$("emojiPanel").hidden};

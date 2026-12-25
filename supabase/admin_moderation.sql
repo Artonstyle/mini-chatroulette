@@ -23,13 +23,19 @@ alter table public.galaxy_support enable row level security;
 revoke all on public.galaxy_admin_bans, public.galaxy_support from anon,authenticated;
 grant select,insert,update,delete on public.galaxy_admin_bans,public.galaxy_support to service_role;
 create index if not exists galaxy_support_owner_idx on public.galaxy_support(owner_hash,created_at desc);
+alter table public.galaxy_moderation_reports
+ add column if not exists reporter_name text not null default '' check(char_length(reporter_name)<=40),
+ add column if not exists target_name text not null default '' check(char_length(target_name)<=40),
+ add column if not exists name_source text not null default '' check(name_source in ('','server','reported')),
+ add column if not exists description text not null default '' check(char_length(description)<=500),
+ add column if not exists evidence jsonb not null default '[]'::jsonb check(jsonb_typeof(evidence)='array' and jsonb_array_length(evidence)<=6 and octet_length(evidence::text)<=12000);
 create or replace function public.galaxy_admin_store(p_action text,p_data jsonb default '{}'::jsonb)
 returns jsonb language plpgsql security invoker set search_path = '' as $$
 declare result jsonb; tid uuid; h text; st text; affected int;
 begin
  if p_action='report' then
-   insert into public.galaxy_moderation_reports(id,channel,reason,details,reported_hmac,expires_at)
-   values((p_data->>'id')::uuid,p_data->>'channel',p_data->>'reason',coalesce(p_data->>'details',''),p_data->>'hash',now()+interval '30 days') on conflict(id) do nothing;
+   insert into public.galaxy_moderation_reports(id,channel,reason,details,reported_hmac,expires_at,reporter_name,target_name,name_source,description,evidence)
+   values((p_data->>'id')::uuid,p_data->>'channel',p_data->>'reason',coalesce(p_data->>'details',''),p_data->>'hash',now()+interval '30 days',coalesce(p_data->>'reporterName',''),coalesce(p_data->>'targetName',''),coalesce(p_data->>'nameSource',''),coalesce(p_data->>'description',''),coalesce(p_data->'evidence','[]'::jsonb)) on conflict(id) do nothing;
  elsif p_action='overview' then
    delete from public.galaxy_moderation_reports where expires_at<=now();
    delete from public.galaxy_admin_bans where expires_at<=now();

@@ -103,7 +103,8 @@ let mobileControlsRevealTimer = null;
 let matchMetaRevealTimer = null;
 let currentMatchMetaText = "";
 let currentMatchId = null;
-let lastReportMatchId=null,reportMatchId=null,pendingVideoReport=null;
+let lastReportMatchId=null,reportMatchId=null,pendingVideoReport=null,videoReportWidget=null;
+const reportChatByMatch=new Map();
 let currentPartnerNickname = "";
 
 function setPartnerNickname(value = "") {
@@ -843,6 +844,11 @@ function renderGalaxyAdminNotice(){
 }
 
 function addMessage(sender, text, isSystem = false) {
+    if(!isSystem&&currentMatchId&&typeof text==="string"&&(sender==="Ich"||sender==="Partner")){
+        let items=reportChatByMatch.get(currentMatchId)||[];
+        items.push({direction:sender==="Ich"?"sent":"received",text:text.slice(0,350),at:Date.now()});if(items.length>25)items.shift();
+        reportChatByMatch.set(currentMatchId,items);while(reportChatByMatch.size>3)reportChatByMatch.delete(reportChatByMatch.keys().next().value);
+    }
     const wrapper = document.createElement("div");
     wrapper.classList.add("chat-message");
 
@@ -1926,7 +1932,7 @@ function finishVideoReport(message,success=false,requestId=""){
 }
 if (reportBtn) {
     reportBtn.onclick = () => {
-        if(!pendingVideoReport)reportMatchId=currentMatchId||lastReportMatchId;
+        if(!pendingVideoReport){reportMatchId=currentMatchId||lastReportMatchId;videoReportWidget=window.GalaxyReportEvidence.mount(document.getElementById('videoReportEvidence'),reportChatByMatch.get(reportMatchId)||[],{description:reportTextInput});}
         setReportPanelOpen(true);
         if(!pendingVideoReport)videoReportFeedback(reportMatchId?(reportMatchId===currentMatchId?"Aktuellen Chatpartner melden.":"Letzten Chatpartner melden (nicht mehr verbunden)."):"Kein Chatpartner zum Melden vorhanden.");
     };
@@ -1962,11 +1968,11 @@ if (reportSendBtn) {
         if(!reportMatchId){finishVideoReport("Kein Chatpartner zum Melden vorhanden.");return;}
         if(ws.readyState!==WebSocket.OPEN){finishVideoReport("Keine Verbindung zum Server. Meldung nicht gesendet.");return;}
         const reason=reportReasonSelect?.value||"Sonstiges";
-        const details=reportTextInput?.value?.trim()||"";
+        let evidence;try{evidence=videoReportWidget.collect();}catch(e){videoReportFeedback(e.message);return;}
         const id=crypto.randomUUID();
         pendingVideoReport={id,timer:setTimeout(()=>finishVideoReport("Keine Speicherbestätigung erhalten. Bitte später erneut versuchen.",false,id),15000)};
         reportSendBtn.disabled=true;videoReportFeedback("Meldung wird gespeichert …");
-        try{ws.send(JSON.stringify({type:"report",requestId:id,matchId:reportMatchId,reason,details}));}
+        try{ws.send(JSON.stringify({type:"report",requestId:id,matchId:reportMatchId,reason,...evidence}));}
         catch{finishVideoReport("Keine Verbindung zum Server. Meldung nicht gesendet.",false,id);}
     };
 }

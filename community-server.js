@@ -200,7 +200,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, hashA
         endGame(games.get(u.id),"Spielpartner hat die Verbindung getrennt.");
         for(const a of u.messageActions?.values()||[])clearTimeout(a.timer);
         u.messageActions?.clear();
-        try{offlineReports.set(u.id,hashAddress(ws.address));}catch(_){}
+        try{offlineReports.set(u.id,hashAddress(ws.address),{targetName:u.name});}catch(_){}
         users.delete(u.id);
         onCountChange();
         if (names.get(key(u.name))===u.id) names.delete(key(u.name));
@@ -352,7 +352,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, hashA
                 const reason=reasons.includes(d.reason)?d.reason:"Sonstiges";
                 try{
                     const hash=live?hashAddress(live.ws.address):old?.hash||null;
-                    await onReport(self,{id:d.to,hash,offline:!live,verified:!!(live||old)},reason);
+                    await onReport(self,{id:d.to,hash,offline:!live,verified:!!(live||old),name:live?.name||old?.targetName||d.targetName,nameSource:live||old?.targetName?"server":"reported"},reason,d);
                     send(ws,{type:"reported",requestId});
                 }catch{send(ws,{type:"report-error",requestId,message:"Meldung konnte nicht gespeichert werden. Bitte erneut versuchen."});}
                 return;

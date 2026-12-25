@@ -1004,7 +1004,7 @@
             <option value="Minderjährige Gefahr">Minderjährige Gefahr</option>
             <option value="Sonstiges">Sonstiges</option>
           </select>
-          <textarea id="reportText" rows="3" placeholder="Zusätzliche Details für den Admin..."></textarea><p style="font-size:12px">Meldegrund, freiwillige Details und pseudonyme Adresskennung werden zur Moderation für 30 Tage gespeichert. Bitte keine vertraulichen Chatverläufe eintragen.</p>
+          <textarea id="reportText" rows="3" placeholder="Zusätzliche Details für den Admin..."></textarea><p style="font-size:12px">Meldegrund, freiwillige Details und pseudonyme Adresskennung werden zur Moderation für 30 Tage gespeichert. Nur freiwillig ausgewählte Nachrichten werden dem Admin übermittelt.</p><div id="videoReportEvidence"></div>
           <div id="videoReportFeedback" role="status" aria-live="polite" style="font-size:12px;white-space:normal;overflow-wrap:anywhere"></div><div class="report-panel-actions">
             <button class="btn-report-send" type="button">An Admin melden</button>
             <button class="btn-report-cancel" type="button">Abbrechen</button>
@@ -1976,7 +1976,7 @@
     </form>
   </dialog>
   <script src="age-consent.js?v=1"></script>
-  <script src="client.js?v=20261225-offline-report"></script>
+  <script src="report-evidence.js?v=1"></script><script src="client.js?v=20261225-report-evidence"></script>
   <script src="meeting-layout.js?v=20261001-09"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=20260408-01"></script>
