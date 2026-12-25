@@ -789,6 +789,58 @@ function initTitleDrag() {
     titleEl.addEventListener("pointercancel", stopDrag);
 }
 
+// Admin notices are separate from the partner chat and stay visible until dismissed.
+const galaxyAdminNotices=[];
+let galaxyAdminNoticePanel=null;
+let galaxyAdminNoticeMessage=null;
+let galaxyAdminNoticeTitle=null;
+function showGalaxyAdminNotice(text){
+    if(typeof text!=="string"||!text.trim())return false;
+    if(!galaxyAdminNoticePanel){
+        const panel=document.createElement("section");
+        panel.id="galaxyAdminNotice";
+        panel.setAttribute("role","region");
+        panel.setAttribute("aria-label","Nachricht von Galaxy Admin");
+        panel.style.cssText="position:fixed;top:max(12px,env(safe-area-inset-top));right:12px;left:auto;bottom:auto;margin:0;width:min(410px,calc(100vw - 24px));max-width:calc(100vw - 24px);z-index:2147483647;box-sizing:border-box;padding:16px;background:#17283e;color:#f5f8ff;border:2px solid #78c9f8;border-radius:14px;box-shadow:0 12px 40px #000b;font:16px/1.45 system-ui,sans-serif;visibility:visible !important;text-align:left";
+        const heading=document.createElement("strong");
+        heading.textContent="Nachricht vom Galaxy Admin";
+        heading.style.cssText="display:block;color:#9be0ff;font-size:17px;margin-bottom:8px";
+        const message=document.createElement("div");
+        message.setAttribute("role","alert");
+        message.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:42vh;overflow:auto;color:#fff";
+        const close=document.createElement("button");
+        close.type="button";close.textContent="OK · Schließen";
+        close.style.cssText="display:block;margin:14px 0 0 auto;padding:10px 18px;font:inherit;font-weight:bold;border:1px solid #9be0ff;border-radius:9px;color:#0b1a2c;background:#9be0ff;cursor:pointer";
+        close.addEventListener("click",()=>{
+            galaxyAdminNotices.shift();
+            if(galaxyAdminNotices.length){renderGalaxyAdminNotice();return;}
+            if(typeof panel.hidePopover==="function"){try{panel.hidePopover();}catch(_){}}
+            panel.hidden=true;
+            panel.style.display="none";
+        });
+        panel.append(heading,message,close);
+        document.body.appendChild(panel);
+        galaxyAdminNoticePanel=panel;galaxyAdminNoticeMessage=message;galaxyAdminNoticeTitle=heading;
+    }
+    galaxyAdminNotices.push(text.slice(0,2000));
+    // Keep an explicit bounded queue; the partner chat also retains received messages.
+    if(galaxyAdminNotices.length>20)galaxyAdminNotices.splice(1,1);
+    renderGalaxyAdminNotice();
+    return true;
+}
+function renderGalaxyAdminNotice(){
+    const panel=galaxyAdminNoticePanel;
+    galaxyAdminNoticeTitle.textContent="Nachricht vom Galaxy Admin"+(galaxyAdminNotices.length>1?" · "+galaxyAdminNotices.length+" Nachrichten":"");
+    galaxyAdminNoticeMessage.textContent=galaxyAdminNotices[0];
+    panel.hidden=false;panel.style.display="block";
+    if(typeof panel.showPopover==="function"){
+        try{
+            panel.setAttribute("popover","manual");
+            if(!panel.matches(":popover-open"))panel.showPopover();
+        }catch(_){panel.removeAttribute("popover");}
+    }
+}
+
 function addMessage(sender, text, isSystem = false) {
     const wrapper = document.createElement("div");
     wrapper.classList.add("chat-message");
@@ -1669,7 +1721,11 @@ socket.onmessage = async (event) => {
         setRemoteStatus("Gerät gesperrt", "Dieses Gerät wurde gesperrt.", true, false);
         addMessage("System", "Dieses Gerät wurde gesperrt.", true);
     } else if (data.type === "admin-message") {
-        addMessage("Admin", data.text || "", false);
+        const shown=showGalaxyAdminNotice(data.text);
+        if(shown){
+            try{addMessage("Admin",data.text,false);}catch(_){}
+            if(typeof data.id==="string"&&socket.readyState===WebSocket.OPEN){try{socket.send(JSON.stringify({type:"admin-message-received",id:data.id}));}catch(_){}}
+        }
     }
 };
 

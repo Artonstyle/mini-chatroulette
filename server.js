@@ -6,6 +6,8 @@ const crypto = require("crypto");
 const { createRateGuard } = require("./signal-rate-guard");
 const { createPersistentPages } = require("./page-stats");
 const { createAdminStore } = require("./admin-store");
+const { createLiveAdminDelivery } = require("./live-admin-delivery");
+const liveAdminDelivery=createLiveAdminDelivery({send:sendJson});
 
 const app = express();
 const server = http.createServer(app);
@@ -905,6 +907,8 @@ function collectAdminOverview() {
 
             return {
                 id: client.clientId,
+                messageTarget: client.historySession,
+                view: client.presenceMode==="landing"?"Startseite":"Videochat",
                 address: client.clientAddress,
                 geo: client.geo || {
                     country: "Lädt...",
@@ -1281,9 +1285,9 @@ app.post("/admin/disconnect", requireAdmin, (req, res) => {
     res.json({ ok: true });
 });
 
-app.post("/admin/message", requireAdmin, (req, res) => {
-    const { clientId, text } = req.body || {};
-    const targetClient = Array.from(wss.clients).find((client) => client.clientId === Number(clientId));
+app.post("/admin/message", requireAdmin, async (req, res) => {
+    const { clientId, text, messageTarget } = req.body || {};
+    const targetClient = Array.from(wss.clients).find((client) => client.clientId === Number(clientId) && client.historySession===messageTarget);
     const messageText = String(text || "").trim();
 
     if (!targetClient || !isOpen(targetClient)) {
@@ -1302,11 +1306,13 @@ app.post("/admin/message", requireAdmin, (req, res) => {
         text: messageText
     };
 
-    if(!sendJson(targetClient,{type:"admin-message",text:messageText}))return res.status(503).json({error:"Live-Nachricht nicht zugestellt"});
+    const receipt=await liveAdminDelivery.deliver(targetClient,messageText);
+    if(receipt.status==="failed"||receipt.status==="busy")return res.status(503).json({error:receipt.status==="busy"?"Zu viele Nachrichten gleichzeitig. Bitte erneut versuchen.":"Verbindung zum Nutzer unterbrochen. Zustellung nicht bestätigt."});
+    adminMessage.delivery=receipt.status;
     adminMessages.push(adminMessage);
     if(adminMessages.length>50)adminMessages.shift();
 
-    res.json({ ok: true, message: adminMessage });
+    res.json({ ok: true, delivery:receipt.status, message:adminMessage });
 });
 
 app.get("/admin/supabase/overview", requireAdmin, async (req, res) => {
@@ -1519,7 +1525,9 @@ wss.on("connection", (ws, req) => {
             return;
         }
 
-        if (data.type === "presence-ping") {
+        if (data.type === "admin-message-received") {
+            liveAdminDelivery.acknowledge(ws,data.id);
+        } else if (data.type === "presence-ping") {
             if (["video","landing"].includes(data.view)) {
                 const mode=ws.chatActive||pairs.has(ws)?"video":data.view;
                 if(ws.presenceMode!==mode){ws.presenceMode=mode;broadcastUserCount();}
@@ -1608,6 +1616,7 @@ wss.on("connection", (ws, req) => {
     });
 
     ws.on("close", () => {
+        liveAdminDelivery.disconnect(ws);
         console.log("Client getrennt");
         ws.chatActive = false;
         ws.startRevision++;

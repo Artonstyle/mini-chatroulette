@@ -873,6 +873,7 @@
               <div><dt>Suche</dt><dd>${escapeHtml(gender)} sucht ${escapeHtml(liveGender(user.search))}</dd></div>
               <div><dt>Land / Region / Stadt</dt><dd>${escapeHtml([country,region,city].filter(Boolean).join(" · ") || "Unbekannt")}</dd></div>
               <div class="live-wide"><dt>IP / Adresse</dt><dd>${escapeHtml(liveValue(user.address) || "Unbekannt")}</dd></div>
+              <div><dt>Seite</dt><dd>${escapeHtml(user.view || "Videochat")}</dd></div>
               <div><dt>Partner</dt><dd>${user.partnerId ? "#" + escapeHtml(user.partnerId) : "–"}</dd></div>
               <div><dt>Frauen-Tokens</dt><dd>${escapeHtml(user.quota?.remaining ?? "–")}/${escapeHtml(user.quota?.max ?? 10)}${escapeHtml(reset)}</dd></div>
             </dl>
@@ -927,7 +928,7 @@
           if (window.confirm("Diese IP-Adresse wirklich sperren? Das kann mehrere Nutzer betreffen.")) await banUser(user.address);
         } else if (button.dataset.action === "disconnect") {
           if (window.confirm("Diesen Nutzer wirklich trennen?")) await disconnectUser(user.id);
-        } else if (button.dataset.action === "message") await messageUser(user.id);
+        } else if (button.dataset.action === "message") await messageUser(user.id,user.messageTarget);
         else if (button.dataset.action === "quota") await window.manageQuota(user.id,"refill");
       } catch (error) {
         window.alert(error.message || "Aktion fehlgeschlagen.");
@@ -1122,13 +1123,15 @@
       await handleRefresh();
     }
 
-    async function messageUser(clientId) {
-      const text = window.prompt("Nachricht an Nutzer eingeben:");
-      if (!text || !text.trim()) return;
-      await api("/admin/message", {
-        method: "POST",
-        body: JSON.stringify({ clientId, text })
-      });
+    async function messageUser(clientId,messageTarget) {
+      if(!messageTarget)messageTarget=liveUsers.find(u=>String(u.id)===String(clientId))?.messageTarget;
+      if(!messageTarget){alert("Nutzer ist nicht mehr erreichbar. Bitte aktualisieren.");return;}
+      const text=window.prompt("Nachricht an Nutzer eingeben (max. 2000 Zeichen):");
+      if(!text?.trim())return;
+      if(text.trim().length>2000){alert("Maximal 2000 Zeichen erlaubt.");return;}
+      const result=await api("/admin/message",{method:"POST",body:JSON.stringify({clientId,messageTarget,text:text.trim()})});
+      if(result.delivery==="confirmed")alert("Zugestellt: Der Browser hat den Empfang der Admin-Nachricht bestätigt.");
+      else alert("Gesendet, aber der Browser hat den Empfang nicht bestätigt. Der Nutzer ist möglicherweise offline oder hat noch die alte App-Version geöffnet.");
       await handleRefresh();
     }
 
