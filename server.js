@@ -373,8 +373,10 @@ const ADMIN_SESSION_TTL_MS = 1000 * 60 * 60 * 12;
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://zwiasfpcqfvrzaoqpaky.supabase.co";
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "sb_publishable_wmBkxyoqQk8ySg6K2tQ7pw_3tkYS7Pw";
 const adminStore=createAdminStore({url:SUPABASE_URL+"/functions/v1/galaxy-admin-store", token:process.env.GALAXY_PAGE_STATS_TOKEN||"", apikey:SUPABASE_ANON_KEY});
+const guestSuspensions=new Map();
+const contactProof=require("./moderation-contact").createContactProof((kind,value)=>adminStore.hash(kind,value));
 let bansReady=false;
-async function syncBans(){try{const rows=await adminStore.call("bans");bannedAddresses.clear();for(const b of rows)bannedAddresses.set(b.address_hash,Date.parse(b.expires_at));bansReady=true;}catch{bansReady=false;console.warn("Moderation ban storage unavailable");}}
+async function syncBans(){try{const [rows,guests]=await Promise.all([adminStore.call("bans"),adminStore.call("guestBans")]);guestSuspensions.clear();for(const g of guests)guestSuspensions.set(g.guest_id,g);bannedAddresses.clear();for(const b of rows)bannedAddresses.set(b.address_hash,Date.parse(b.expires_at));bansReady=true;}catch{bansReady=false;console.warn("Moderation ban storage unavailable");}}
 const persistentPages = createPersistentPages({
     url:"https://zwiasfpcqfvrzaoqpaky.supabase.co/functions/v1/galaxy-visit-stats",
     token:process.env.GALAXY_PAGE_STATS_TOKEN || "",
@@ -407,10 +409,14 @@ const community = require("./community-server")({
     addressOf: req => normalizeIp(getClientAddress(req)),
     onCountChange: observeOnlineRecord,
     isBanned: address => isAddressBanned(address),
+    guestBan: id=>{const b=guestSuspensions.get(id);return b&&Date.parse(b.expires_at)>Date.now()?b:null;},
+    contactProof,
+    warnings: id=>adminStore.call("guestWarnings",{ref:id}),
+    warningAck: (id,noticeId)=>adminStore.call("guestWarningAck",{ref:id,id:noticeId}),
     hashAddress: address=>adminStore.enabled?adminStore.addressHash(address):null,
     onReport: async (reporter,target,reason,data) => {
         const details="Gastkennung: "+target.id+" · "+(target.offline?"Offline":"Online")+(target.verified?"":" · Zielkennung nicht mehr serverseitig überprüfbar; keine automatische Adresssperre möglich.");
-        await adminStore.call("report",{id:crypto.randomUUID(),channel:"text",reason,hash:target.hash,details,reporterName:reportClean(reporter.name,40),targetName:reportClean(target.name,40),nameSource:target.nameSource,caseOwnerHash:caseOwnerHash(adminStore,data.caseToken),reporterRef:reporter.id,targetRef:target.id,targetResolved:target.verified,...reportEvidence(data)});
+        await adminStore.call("report",{id:crypto.randomUUID(),channel:"text",reason,hash:target.hash,details,reporterName:reportClean(reporter.name,40),targetName:reportClean(target.name,40),nameSource:target.nameSource,caseOwnerHash:caseOwnerHash(adminStore,data.caseToken),reporterRef:reporter.id,targetRef:target.id,targetResolved:target.verified,targetSnapshot:target.profile||{},...reportEvidence(data)});
     }
 });
 community.wss.on("connection",ws=>ws.on("error",()=>{technicalCounts.textSocket++;}));
@@ -1238,6 +1244,10 @@ app.post("/admin/ban",requireAdmin,async(req,res)=>{
  broadcastUserCount();res.json({ok:true});
  }catch{res.status(503).json({error:"Sperre konnte nicht dauerhaft gespeichert werden"});}
 });
+app.post("/admin/guest-unban",requireAdmin,async(req,res)=>{
+ const ref=req.body?.ref;if(!guestRef(ref))return res.status(400).json({error:"Ungültige Gastkennung"});
+ try{await adminStore.call("guestLift",{ref});guestSuspensions.delete(ref);res.json({ok:true});}catch{res.status(503).json({error:"Entsperren fehlgeschlagen"});}
+});
 app.post("/admin/unban",requireAdmin,async(req,res)=>{
  try{const h=req.body?.hash||adminStore.addressHash(req.body?.address);
  if(!/^[a-f0-9]{64}$/.test(h||""))return res.status(400).json({error:"Ungültige Sperre"});
@@ -1271,7 +1281,22 @@ app.post("/admin/cases",requireAdmin,async(req,res)=>{
    const legacy=legacyTarget(c),targetRef=c.target_ref||legacy;
    const target=caseLiveParticipant(c.channel,targetRef);
    const reporter=caseLiveParticipant(c.channel,c.reporter_ref);
-   return res.json({case:{...c,target_profile:target,reporter_profile:reporter,legacy_ref:!c.target_ref?legacy:null}});
+   return res.json({case:{...c,target_profile:target|| (c.target_snapshot?.name?{...c.target_snapshot,online:false}:null),reporter_profile:reporter,legacy_ref:!c.target_ref?legacy:null}});
+  }
+  if(["suspend","lift","warn"].includes(action)&&account!==true){
+   const {minutes,reason}=req.body;
+   if(action==="suspend"&&![60,1440,10080,43200,129600].includes(minutes))return res.status(400).json({error:"Ungültige Sperrfrist"});
+   if(action!=="lift"&&(typeof reason!=="string"||!reason.trim()||reason.length>500))return res.status(400).json({error:"Bitte einen Grund eingeben"});
+   const b=await adminStore.call("caseSanction",{id,action,minutes,reason});
+   if(b.scope==="text"){
+    if(action==="suspend"){guestSuspensions.set(b.ref,{expires_at:b.expires_at,reason});community.suspendGuest(b.ref);}
+    else if(action==="lift")guestSuspensions.delete(b.ref);
+    else community.deliverWarnings(b.ref);
+   }else if(b.scope==="address"){
+    if(action==="suspend"){bannedAddresses.set(b.ref,Date.parse(b.expires_at));const addresses=new Set([...wss.clients].map(c=>c.clientAddress).concat([...community.wss.clients].map(c=>c.address)));for(const a of addresses)if(adminStore.addressHash(a)===b.ref)banClientByAddress(a);}
+    else if(action==="lift")bannedAddresses.delete(b.ref);
+   }
+   broadcastUserCount();return res.json({ok:true});
   }
   if(action==="reply"&&caseTextOk(message)){
    await adminStore.call("caseReplyAdmin",{id,message:message.trim()});
@@ -1716,4 +1741,4 @@ wss.on("close", () => clearInterval(presenceHeartbeat));
 const PORT = process.env.PORT || 3000;
 syncBans().finally(()=>{server.listen(PORT, () => console.log(`Signalisierungsserver läuft auf Port ${PORT}`));});
 const banRetry=setInterval(()=>{if(!bansReady)void syncBans();},30000);banRetry.unref();
-const expiryTimer=setInterval(()=>{if(bansReady)void adminStore.call("bans").catch(()=>{});},3600000);expiryTimer.unref();
+const expiryTimer=setInterval(()=>{if(bansReady){void adminStore.call("bans").catch(()=>{});void adminStore.call("guestBans").catch(()=>{});}},3600000);expiryTimer.unref();
