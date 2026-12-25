@@ -408,6 +408,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, hashA
     wss.on("close",()=>{clearInterval(heartbeat);pushPilot.close();for(const g of new Set(games.values()))clearGame(g)});
     return {
         wss,count:()=>users.size,
+        moderationUser(id){const u=users.get(id);if(!u||u.ws.readyState!==1)return null;return {name:u.name,status:u.status,online:true,gender:u.gender,city:u.city,kind:'Textchat-Gast'};},
         ban(address){for(const ws of wss.clients)if(ws.address===address)ws.close(1008,"Gesperrt");}
     };
 };

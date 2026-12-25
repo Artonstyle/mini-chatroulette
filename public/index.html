@@ -916,7 +916,7 @@
       <a class="cl-mode" data-world="video" href="/?mode=video"><span class="cl-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3"/></svg></span><span class="cl-mode-copy"><strong>Videochat</strong><small>Zufällige Personen per Kamera kennenlernen.</small></span><span class="cl-arrow">›</span></a>
       <a class="cl-mode cl-text" data-world="text" href="/community.html"><span class="cl-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.6 8.6 0 0 1-9 8.5 9.7 9.7 0 0 1-3.8-.8L3 21l1.8-4.9A8 8 0 0 1 3 11.5 8.6 8.6 0 0 1 12 3a8.6 8.6 0 0 1 9 8.5Z"/><path d="M8 12h.01M12 12h.01M16 12h.01" stroke-width="2.6"/></svg></span><span class="cl-mode-copy"><strong>Textchat</strong><small>Online-Nutzer auswählen und privat schreiben.</small></span><span class="cl-arrow">›</span></a>
       </div>
-      <div class="cl-footer-links"><a class="cl-account" href="/?mode=video">Konto &amp; Einstellungen</a><a class="cl-account" href="/regeln.html" target="_blank" rel="noopener">Chatregeln</a><a class="cl-account" href="/impressum.html" target="_blank" rel="noopener">Impressum</a><a class="cl-account" href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a><a class="cl-account" href="/support.html">Support</a><a class="cl-account" id="galaxyInstall" href="/install.html">App installieren</a></div>
+      <div class="cl-footer-links"><a class="cl-account" href="/?mode=video">Konto &amp; Einstellungen</a><a class="cl-account" href="/regeln.html" target="_blank" rel="noopener">Chatregeln</a><a class="cl-account" href="/impressum.html" target="_blank" rel="noopener">Impressum</a><a class="cl-account" href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a><a class="cl-account" href="/support.html">Support</a><a class="cl-account" href="/report-cases.html" data-case-inbox>Meine Meldungen</a><a class="cl-account" id="galaxyInstall" href="/install.html">App installieren</a></div>
     </div>
   </section>
   <script>
@@ -1143,7 +1143,7 @@
               <button class="btn-start" disabled>Start</button>
               <p id="cameraStartNotice" role="alert" hidden style="margin:3px 0;color:#ffb5ad;font:500 13px/1.35 system-ui,sans-serif;overflow-wrap:anywhere"></p>
               <a class="community-switch-link" href="/community.html">Lieber schreiben? Zum Textchat →</a>
-              <div class="legal-inline"><a href="/regeln.html" target="_blank" rel="noopener" class="rules-link">Chatregeln</a><a href="/impressum.html" target="_blank" rel="noopener" class="rules-link">Impressum</a><a href="/datenschutz.html" target="_blank" rel="noopener" class="rules-link">Datenschutz</a><a href="/support.html" class="rules-link">Support</a></div>
+              <div class="legal-inline"><a href="/regeln.html" target="_blank" rel="noopener" class="rules-link">Chatregeln</a><a href="/impressum.html" target="_blank" rel="noopener" class="rules-link">Impressum</a><a href="/datenschutz.html" target="_blank" rel="noopener" class="rules-link">Datenschutz</a><a href="/support.html" class="rules-link">Support</a><a href="/report-cases.html" class="rules-link" data-case-inbox>Meine Meldungen</a></div>
             </div>
 
             
@@ -1798,7 +1798,7 @@
                   <span class="mobile-settings-item-meta">Öffnen</span>
                 </button>
 
-                <button id="helpFaqBtn" class="mobile-settings-item" type="button">
+                <a href="/report-cases.html" class="mobile-settings-item" style="text-decoration:none;color:inherit"><span class="mobile-settings-item-copy"><strong data-case-inbox>Meine Meldungen</strong><span>Antworten des Admins und eigene Meldungen.</span></span><span class="mobile-settings-item-meta">Öffnen</span></a><button id="helpFaqBtn" class="mobile-settings-item" type="button">
                   <span class="mobile-settings-item-copy">
                     <strong>FAQ</strong>
                     <span>Kurze Antworten auf typische Fragen rund um Chat, Status und Anrufe.</span>
@@ -1976,7 +1976,7 @@
     </form>
   </dialog>
   <script src="age-consent.js?v=1"></script>
-  <script src="report-evidence.js?v=1"></script><script src="client.js?v=20261225-report-evidence"></script>
+  <script src="report-evidence.js?v=2"></script><script src="client.js?v=20261225-case-center"></script>
   <script src="meeting-layout.js?v=20261001-09"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=20260408-01"></script>

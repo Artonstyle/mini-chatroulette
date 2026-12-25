@@ -29,22 +29,38 @@ alter table public.galaxy_moderation_reports
  add column if not exists name_source text not null default '' check(name_source in ('','server','reported')),
  add column if not exists description text not null default '' check(char_length(description)<=500),
  add column if not exists evidence jsonb not null default '[]'::jsonb check(jsonb_typeof(evidence)='array' and jsonb_array_length(evidence)<=6 and octet_length(evidence::text)<=12000);
-create or replace function public.galaxy_admin_store(p_action text,p_data jsonb default '{}'::jsonb)
-returns jsonb language plpgsql security invoker set search_path = '' as $$
+alter table public.galaxy_moderation_reports
+ add column if not exists case_owner_hash text check(case_owner_hash is null or case_owner_hash ~ '^[0-9a-f]{64}$'),
+ add column if not exists reporter_ref text check(reporter_ref is null or char_length(reporter_ref)<=64),
+ add column if not exists target_ref text check(target_ref is null or char_length(target_ref)<=64),
+ add column if not exists target_resolved boolean not null default false,
+ add column if not exists case_priority text not null default 'normal' check(case_priority in ('normal','high','urgent')),
+ add column if not exists case_note text not null default '' check(char_length(case_note)<=1000),
+ add column if not exists case_messages jsonb not null default '[]'::jsonb check(jsonb_typeof(case_messages)='array' and jsonb_array_length(case_messages)<=30 and octet_length(case_messages::text)<=140000),
+ add column if not exists case_admin_unread boolean not null default false,
+ add column if not exists case_reporter_seen_at timestamptz,
+ add column if not exists case_updated_at timestamptz not null default now();
+create index if not exists galaxy_case_owner_idx on public.galaxy_moderation_reports(case_owner_hash,created_at desc) where case_owner_hash is not null;
+create index if not exists galaxy_case_target_idx on public.galaxy_moderation_reports(channel,target_ref) where target_ref is not null;
+CREATE OR REPLACE FUNCTION public.galaxy_admin_store(p_action text, p_data jsonb DEFAULT '{}'::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
 declare result jsonb; tid uuid; h text; st text; affected int;
 begin
  if p_action='report' then
-   insert into public.galaxy_moderation_reports(id,channel,reason,details,reported_hmac,expires_at,reporter_name,target_name,name_source,description,evidence)
-   values((p_data->>'id')::uuid,p_data->>'channel',p_data->>'reason',coalesce(p_data->>'details',''),p_data->>'hash',now()+interval '30 days',coalesce(p_data->>'reporterName',''),coalesce(p_data->>'targetName',''),coalesce(p_data->>'nameSource',''),coalesce(p_data->>'description',''),coalesce(p_data->'evidence','[]'::jsonb)) on conflict(id) do nothing;
+   insert into public.galaxy_moderation_reports(id,channel,reason,details,reported_hmac,expires_at,reporter_name,target_name,name_source,description,evidence,case_owner_hash,reporter_ref,target_ref,target_resolved)
+   values((p_data->>'id')::uuid,p_data->>'channel',p_data->>'reason',coalesce(p_data->>'details',''),p_data->>'hash',now()+interval '30 days',coalesce(p_data->>'reporterName',''),coalesce(p_data->>'targetName',''),coalesce(p_data->>'nameSource',''),coalesce(p_data->>'description',''),coalesce(p_data->'evidence','[]'::jsonb),p_data->>'caseOwnerHash',p_data->>'reporterRef',p_data->>'targetRef',coalesce((p_data->>'targetResolved')::boolean,false)) on conflict(id) do nothing;
  elsif p_action='overview' then
    delete from public.galaxy_moderation_reports where expires_at<=now();
    delete from public.galaxy_admin_bans where expires_at<=now();
    delete from public.galaxy_support where expires_at<=now();
    return jsonb_build_object(
-    'reports',coalesce((select jsonb_agg(to_jsonb(r) order by r.created_at desc) from (select * from public.galaxy_moderation_reports order by (status='open') desc, created_at desc limit 200) r),'[]'::jsonb),
-    'reportCount',(select count(*) from public.galaxy_moderation_reports where status='open'),
-    'accountReports',coalesce((select jsonb_agg(to_jsonb(r) order by r.created_at desc) from (select id,reason,details,status,created_at from public.reports order by (status='open') desc, created_at desc limit 200) r),'[]'::jsonb),
-    'accountReportCount',(select count(*) from public.reports where status='open'),
+    'reports',coalesce((select jsonb_agg((to_jsonb(r)-'case_owner_hash'-'case_messages'-'case_note')||jsonb_build_object('case_has_mailbox',r.case_owner_hash is not null,'evidence_count',jsonb_array_length(r.evidence),'case_message_count',jsonb_array_length(r.case_messages)) order by r.created_at desc) from (select * from public.galaxy_moderation_reports order by (status='open') desc, created_at desc limit 200) r),'[]'::jsonb),
+    'reportCount',(select count(*) from public.galaxy_moderation_reports where status in ('open','reviewed')),
+    'accountReports',coalesce((select jsonb_agg(to_jsonb(r) order by r.created_at desc) from (select q.id,q.reason,q.details,q.status,q.created_at,coalesce(nullif(a.display_name,''),a.username,'Unbekannt') as reporter_name,coalesce(nullif(b.display_name,''),b.username,'Unbekannt') as target_name from public.reports q left join public.profiles a on a.id=q.reporter_id left join public.profiles b on b.id=q.target_id order by (q.status='open') desc,q.created_at desc limit 200) r),'[]'::jsonb),
+    'accountReportCount',(select count(*) from public.reports where status in ('open','reviewing')),
     'bans',coalesce((select jsonb_agg(to_jsonb(b)) from public.galaxy_admin_bans b),'[]'::jsonb),
     'support',coalesce((select jsonb_agg(to_jsonb(s)-'owner_hash' order by s.created_at desc) from (select * from public.galaxy_support order by (status='open') desc, created_at desc limit 200) s),'[]'::jsonb),
     'supportCount',(select count(*) from public.galaxy_support where status='open'),
@@ -60,8 +76,38 @@ begin
    insert into public.galaxy_admin_bans(address_hash) values(p_data->>'hash') on conflict(address_hash) do update set expires_at=now()+interval '30 days';
  elsif p_action='unban' then
    delete from public.galaxy_admin_bans where address_hash=p_data->>'hash';
+ 
+ elsif p_action='caseGet' then
+   select (to_jsonb(r)-'case_owner_hash') || jsonb_build_object('case_has_mailbox',r.case_owner_hash is not null,'related_count',case when r.target_ref is not null and r.target_resolved then (select count(*) from public.galaxy_moderation_reports x where x.channel=r.channel and x.target_ref=r.target_ref and x.target_resolved and x.id<>r.id and x.expires_at>now()) else 0 end) into result from public.galaxy_moderation_reports r where r.id=(p_data->>'id')::uuid and r.expires_at>now();
+   if result is null then raise exception 'not found'; end if;
+   return result;
+ elsif p_action='accountCaseGet' then
+   select jsonb_build_object('id',r.id,'reason',r.reason,'details',r.details,'status',r.status,'created_at',r.created_at,'reporter_ref',r.reporter_id,'target_ref',r.target_id,'reporter_name',coalesce(nullif(a.display_name,''),a.username,'Unbekannt'),'target_name',coalesce(nullif(b.display_name,''),b.username,'Unbekannt'),'reporter_online',coalesce(u.is_online and u.last_seen_at>now()-interval '2 minutes',false),'target_online',coalesce(v.is_online and v.last_seen_at>now()-interval '2 minutes',false),'related_count',(select count(*) from public.reports x where x.target_id=r.target_id and x.id<>r.id))
+   into result from public.reports r left join public.profiles a on a.id=r.reporter_id left join public.profiles b on b.id=r.target_id left join public.user_presence u on u.user_id=r.reporter_id left join public.user_presence v on v.user_id=r.target_id where r.id=(p_data->>'id')::uuid;
+   if result is null then raise exception 'not found'; end if; return result;
+ elsif p_action='caseMine' then
+   return coalesce((select jsonb_agg(to_jsonb(r) order by r.created_at desc) from (select id,channel,reason,status,created_at,expires_at,description,target_name,case_messages,case_reporter_seen_at,case_updated_at from public.galaxy_moderation_reports where case_owner_hash=p_data->>'hash' and expires_at>now() order by created_at desc limit 50) r),'[]'::jsonb);
+ elsif p_action='caseUnread' then
+   return jsonb_build_object('count',(select count(*) from public.galaxy_moderation_reports r where case_owner_hash=p_data->>'hash' and expires_at>now() and exists(select 1 from jsonb_array_elements(r.case_messages) m where m->>'from'='admin' and (r.case_reporter_seen_at is null or (m->>'at')::timestamptz>r.case_reporter_seen_at))));
+ elsif p_action='caseReplyAdmin' or p_action='caseReplyGuest' then
+   if char_length(coalesce(p_data->>'message','')) not between 1 and 1000 then raise exception 'invalid message'; end if;
+   update public.galaxy_moderation_reports set
+     case_messages=case_messages||jsonb_build_array(jsonb_build_object('from',case when p_action='caseReplyAdmin' then 'admin' else 'reporter' end,'text',p_data->>'message','at',now(),'id',gen_random_uuid())),
+     case_admin_unread=case when p_action='caseReplyGuest' then true else case_admin_unread end,
+     status=case when p_action='caseReplyGuest' and status in ('dismissed','actioned') then 'open' else status end,
+     case_updated_at=now()
+   where id=(p_data->>'id')::uuid and expires_at>now() and case_owner_hash is not null and (p_action='caseReplyAdmin' or case_owner_hash=p_data->>'hash') and jsonb_array_length(case_messages)<30;
+   get diagnostics affected=row_count; if affected=0 then raise exception 'case unavailable or conversation full'; end if;
+ elsif p_action='caseGuestSeen' then
+   update public.galaxy_moderation_reports set case_reporter_seen_at=greatest(case_reporter_seen_at,least(now(),(p_data->>'seenAt')::timestamptz)) where id=(p_data->>'id')::uuid and case_owner_hash=p_data->>'hash' and expires_at>now();
+   get diagnostics affected=row_count; if affected=0 then raise exception 'not found'; end if;
+ elsif p_action='caseAdminSeen' then
+   update public.galaxy_moderation_reports set case_admin_unread=false where id=(p_data->>'id')::uuid and expires_at>now() and case_updated_at<=(p_data->>'seenAt')::timestamptz;
+ elsif p_action='caseNote' then
+   update public.galaxy_moderation_reports set case_note=coalesce(p_data->>'note',''),case_priority=p_data->>'priority',case_updated_at=now() where id=(p_data->>'id')::uuid and expires_at>now();
+   get diagnostics affected=row_count; if affected=0 then raise exception 'not found'; end if;
  elsif p_action='reportStatus' then
-   update public.galaxy_moderation_reports set status=p_data->>'status' where id=(p_data->>'id')::uuid and expires_at>now();
+   update public.galaxy_moderation_reports set status=p_data->>'status',case_updated_at=now() where id=(p_data->>'id')::uuid and expires_at>now();
    get diagnostics affected=row_count; if affected=0 then raise exception 'not found'; end if;
  elsif p_action='accountReportStatus' then
    update public.reports set status=p_data->>'status',reviewed_at=now() where id=(p_data->>'id')::uuid;
@@ -83,6 +129,7 @@ begin
  end if;
  return '{"ok":true}'::jsonb;
 end;
-$$;
-revoke all on function public.galaxy_admin_store(text,jsonb) from public,anon,authenticated;
+$function$
+;
+revoke execute on function public.galaxy_admin_store(text,jsonb) from PUBLIC,anon,authenticated;
 grant execute on function public.galaxy_admin_store(text,jsonb) to service_role;

@@ -9,6 +9,7 @@ const { createAdminStore } = require("./admin-store");
 const { createLiveAdminDelivery } = require("./live-admin-delivery");
 const {createRecentReportTargets}=require("./recent-report-targets");
 const {reportEvidence,clean:reportClean}=require("./report-evidence");
+const {uuid:caseUuid,guestRef,caseOwnerHash,caseRouteInput,textOk:caseTextOk,seenAtOk:caseSeenAtOk,legacyTarget}=require("./case-routing");
 const liveAdminDelivery=createLiveAdminDelivery({send:sendJson});
 
 const app = express();
@@ -409,7 +410,7 @@ const community = require("./community-server")({
     hashAddress: address=>adminStore.enabled?adminStore.addressHash(address):null,
     onReport: async (reporter,target,reason,data) => {
         const details="Gastkennung: "+target.id+" · "+(target.offline?"Offline":"Online")+(target.verified?"":" · Zielkennung nicht mehr serverseitig überprüfbar; keine automatische Adresssperre möglich.");
-        await adminStore.call("report",{id:crypto.randomUUID(),channel:"text",reason,hash:target.hash,details,reporterName:reportClean(reporter.name,40),targetName:reportClean(target.name,40),nameSource:target.nameSource,...reportEvidence(data)});
+        await adminStore.call("report",{id:crypto.randomUUID(),channel:"text",reason,hash:target.hash,details,reporterName:reportClean(reporter.name,40),targetName:reportClean(target.name,40),nameSource:target.nameSource,caseOwnerHash:caseOwnerHash(adminStore,data.caseToken),reporterRef:reporter.id,targetRef:target.id,targetResolved:target.verified,...reportEvidence(data)});
     }
 });
 community.wss.on("connection",ws=>ws.on("error",()=>{technicalCounts.textSocket++;}));
@@ -1096,7 +1097,7 @@ function matchClients(firstWs, secondWs) {
     firstWs.matchId = secondWs.matchId = matchId;
     for(const [reporter,target] of [[firstWs,secondWs],[secondWs,firstWs]]){
         if(!reporter.reportTargets)reporter.reportTargets=createRecentReportTargets({ttlMs:30*60*1000,max:10});
-        reporter.reportTargets.set(matchId,adminStore.enabled?adminStore.addressHash(target.clientAddress):null,{targetName:profiles.get(target)?.nickname||'Gast',reporterName:profiles.get(reporter)?.nickname||'Gast'});
+        reporter.reportTargets.set(matchId,adminStore.enabled?adminStore.addressHash(target.clientAddress):null,{targetName:profiles.get(target)?.nickname||'Gast',reporterName:profiles.get(reporter)?.nickname||'Gast',targetRef:target.historySession,reporterRef:reporter.historySession});
     }
     reserveMatchQuota(firstWs, secondWs, matchId);
     removeFromWaiting(firstWs);
@@ -1249,6 +1250,57 @@ app.post("/admin/moderation",requireAdmin,async(req,res)=>{
  if(!valid[action]?.includes(status)||!(/^[a-f0-9-]{36}$/i.test(id||""))||(reply!==undefined&&(!["supportUpdate","accountMessage"].includes(action)||typeof reply!=="string"||!reply.trim()||reply.length>2000)))return res.status(400).json({error:"Ungültige Aktion"});
  try{await adminStore.call(action,{id,status,...(reply!==undefined?{reply:reply.trim(),message:reply.trim()}:{})});res.json({ok:true});}
  catch{res.status(503).json({error:"Änderung konnte nicht gespeichert werden"});}
+});
+// A case mailbox uses a browser-generated secret, never a nickname or IP as identity.
+function caseLiveParticipant(channel,ref){
+ if(channel==="text"&&guestRef(ref))return community.moderationUser(ref);
+ if(channel==="video"&&caseUuid(ref)){
+  const client=[...wss.clients].find(c=>isOpen(c)&&c.historySession===ref);
+  if(client)return {name:profiles.get(client)?.nickname||"Gast",online:true,status:getClientState(client),gender:profiles.get(client)?.gender,kind:"Videochat-Gast",clientId:client.clientId};
+ }
+ return null;
+}
+app.post("/admin/cases",requireAdmin,async(req,res)=>{
+ res.set("Cache-Control","no-store");
+ const {action,id,account,note,priority,message,seenAt}=req.body||{};
+ if(!caseUuid(id))return res.status(400).json({error:"Ungültige Fallnummer"});
+ try{
+  if(action==="get"){
+   const c=await adminStore.call(account===true?"accountCaseGet":"caseGet",{id});
+   if(account===true)return res.json({case:c});
+   const legacy=legacyTarget(c),targetRef=c.target_ref||legacy;
+   const target=caseLiveParticipant(c.channel,targetRef);
+   const reporter=caseLiveParticipant(c.channel,c.reporter_ref);
+   return res.json({case:{...c,target_profile:target,reporter_profile:reporter,legacy_ref:!c.target_ref?legacy:null}});
+  }
+  if(action==="reply"&&caseTextOk(message)){
+   await adminStore.call("caseReplyAdmin",{id,message:message.trim()});
+  }else if(action==="note"&&typeof note==="string"&&note.length<=1000&&["normal","high","urgent"].includes(priority)){
+   await adminStore.call("caseNote",{id,note:note.trim(),priority});
+  }else if(action==="seen"&&caseSeenAtOk(seenAt)){
+   await adminStore.call("caseAdminSeen",{id,seenAt});
+  }else return res.status(400).json({error:"Ungültige Fallaktion"});
+  return res.json({ok:true});
+ }catch{return res.status(503).json({error:"Fall nicht verfügbar oder Änderung nicht gespeichert. Bei Antworten: maximal 30 Nachrichten je Fall."});}
+});
+const caseRate=new Map();
+app.post("/api/report-cases",async(req,res)=>{
+ res.set("Cache-Control","no-store");
+ let origin;try{origin=new URL(req.headers.origin);}catch{return res.sendStatus(403);}
+ if(origin.host!==req.headers.host||!["http:","https:"].includes(origin.protocol))return res.sendStatus(403);
+ const input=caseRouteInput(req.body);
+ if(!input)return res.status(400).json({error:"Ungültiger Zugang oder Nachricht"});
+ if(!adminStore.enabled)return res.status(503).json({error:"Meldungs-Postfach vorübergehend nicht verfügbar"});
+ const now=Date.now(),key=adminStore.hash("case-rate",normalizeIp(getClientAddress(req))||"unknown");
+ for(const [k,v] of caseRate)if(v.until<=now)caseRate.delete(k);
+ if(!caseRate.has(key)&&caseRate.size>=10000)return res.status(429).json({error:"Bitte später erneut versuchen"});
+ const b=caseRate.get(key)||{reads:0,writes:0,until:now+3600000};caseRate.set(key,b);
+ if(++b.reads>240||(input.action==="caseReplyGuest"&&++b.writes>20))return res.status(429).json({error:"Bitte später erneut versuchen"});
+ const {action,...data}=input;
+ try{
+  const result=await adminStore.call(action,{...data,hash:caseOwnerHash(adminStore,req.body.token)});
+  return res.json(action==="caseMine"?{items:result}:action==="caseUnread"?result:{ok:true});
+ }catch{return res.status(503).json({error:"Fall nicht verfügbar oder Nachricht nicht gespeichert. Bitte später prüfen."});}
 });
 const supportRate=new Map();
 app.post("/api/support",async(req,res)=>{
@@ -1600,7 +1652,7 @@ wss.on("connection", (ws, req) => {
             const offline=ws.matchId!==matchId||!pairs.has(ws);
             const details=(offline?"Letzter/ früherer Videokontakt (nicht mehr verbunden). ":"")+String(data.details||"").trim().slice(0,930);
             try{
-                await adminStore.call("report",{id:crypto.randomUUID(),channel:"video",reason,details,hash:target.hash,reporterName:reportClean(target.reporterName,40),targetName:reportClean(target.targetName,40),nameSource:"server",...reportEvidence({...data,description:data.description??data.details})});
+                await adminStore.call("report",{id:crypto.randomUUID(),channel:"video",reason,details,hash:target.hash,reporterName:reportClean(target.reporterName,40),targetName:reportClean(target.targetName,40),nameSource:"server",caseOwnerHash:caseOwnerHash(adminStore,data.caseToken),reporterRef:target.reporterRef||ws.historySession,targetRef:target.targetRef||null,targetResolved:!!target.targetRef,...reportEvidence({...data,description:data.description??data.details})});
                 sendJson(ws,{type:"report-saved",requestId});
             }catch{sendJson(ws,{type:"report-error",requestId,message:"Meldung konnte nicht gespeichert werden. Bitte erneut versuchen."});}
         } else if (data.type === "block") {

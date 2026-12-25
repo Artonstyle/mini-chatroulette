@@ -804,7 +804,7 @@ function handle(d){
             renderBlocked();
         }
     }
-    else if(d.type==="reported"){finishReport("✓ Meldung erfolgreich gespeichert und an den Admin übermittelt.",true,d.requestId)}
+    else if(d.type==="reported"){finishReport("✓ Meldung gespeichert. Antworten findest du unter Meine Meldungen.",true,d.requestId)}
     else if(d.type==="report-error"){finishReport(d.message||"Meldung konnte nicht gespeichert werden.",false,d.requestId)}
     else if(d.type==="replaced"){desired=false;notify("Textchat wurde auf einem anderen Tab geöffnet.")}
     else if(d.type==="gender-required"){self=null;selected=null;stopJoinAttempt(d.message,true);$("joinGender").value="";notify(d.message)}

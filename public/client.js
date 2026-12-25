@@ -1711,7 +1711,7 @@ socket.onmessage = async (event) => {
     } else if (data.type === "report-error") {
         finishVideoReport(data.message || "Meldung konnte nicht gespeichert werden.",false,data.requestId);
     } else if (data.type === "report-saved") {
-        finishVideoReport("✓ Meldung erfolgreich gespeichert und an den Admin übermittelt.",true,data.requestId);
+        finishVideoReport("✓ Meldung gespeichert. Antworten findest du unter Meine Meldungen (Support).",true,data.requestId);
     } else if (data.type === "blocked") {
         addMessage("System", "Nutzer wurde blockiert.", true);
         manualNextRequested = false;

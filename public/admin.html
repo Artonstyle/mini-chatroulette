@@ -223,7 +223,7 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="admin-design.css?v=20261004-02">
+  <link rel="stylesheet" href="admin-design.css?v=20261004-02"><link rel="stylesheet" href="report-cases-admin.css?v=1">
   <style>.dashboard>.ops-summary{order:3;grid-column:1/-1;display:grid;grid-template-columns:1fr;gap:12px;padding:20px}.ops-summary h3{margin:0}.ops-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.ops-cell{padding:13px;border:1px solid #253348;border-radius:12px;background:#0d1623;min-width:0}.ops-cell strong{display:block;color:#a8e7f7;font-size:24px;font-variant-numeric:tabular-nums;margin:4px 0}.ops-cell small{display:block;color:#a0afc4;font-size:12px;line-height:1.4}.ops-summary .notice{margin:0}.ops-summary .ops-error strong{color:#ffb1ba}.dashboard>.stats:not(.ops-summary){grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:900px){.ops-grid,.dashboard>.stats:not(.ops-summary){grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:640px){.ops-grid,.dashboard>.stats:not(.ops-summary){grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard>.ops-summary{padding:14px}.dashboard>.stats:not(.ops-summary) .stat:first-child{grid-column:auto}.ops-cell strong{font-size:21px}} </style>
 
   <style id="admin-mobile-layout">
@@ -550,8 +550,7 @@
       </section>
 
       <section class="panel reports-panel" id="moderation">
-        <h3>Meldungen</h3>
-        <div id="moderationStatus" class="notice" role="status">Wird geladen…</div><div id="reportsList" class="stack"></div>
+        <h3>Fallverwaltung</h3><div class="case-summary"><div><small>Aktiv</small><strong id="caseOpenCount">–</strong></div><div><small>Neue Antworten</small><strong id="caseUnreadCount">–</strong></div><div><small>Abgeschlossen</small><strong id="caseClosedCount">–</strong></div></div><div class="case-tools"><label>Fälle suchen<input id="caseSearch" type="search" placeholder="Name, Grund, Fallnummer"></label><label>Filter<select id="caseFilter"><option value="active">Aktive Fälle</option><option value="unread">Neue Antworten</option><option value="urgent">Hohe Priorität</option><option value="closed">Abgeschlossen</option><option value="all">Alle Fälle</option></select></label></div><div id="moderationStatus" class="notice" role="status">Wird geladen…</div><div id="caseResultCount" class="case-muted" style="margin-top:8px"></div><div id="reportsList" class="case-queue"></div>
       </section>
 
       <section class="panel reports-panel" id="support-inbox"><h3>Support-Postfach</h3><div id="supportStatus" class="notice" role="status">Wird geladen…</div><div id="supportList" class="stack"></div></section>
@@ -582,7 +581,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js"></script>
+  <script src="supabase-config.js"></script><dialog id="caseDialog" class="case-dialog" aria-labelledby="caseDialogTitle"><header class="case-dialog-head"><div><small id="caseDialogNumber"></small><h2 id="caseDialogTitle">Falldetails</h2></div><div class="case-facts"><button id="caseReload" class="case-btn" type="button" aria-label="Fall aktualisieren">↻</button><button id="caseClose" class="case-btn" type="button" aria-label="Fall schließen">✕</button></div></header><div id="caseStatusMessage" class="case-status-msg" role="status" style="padding:6px 16px 0"></div><div id="caseDialogBody" class="case-dialog-body"></div></dialog><script src="report-cases-admin.js?v=1"></script>
   <script>
     const API_BASE =
       window.location.protocol === "http:" || window.location.protocol === "https:"
@@ -617,7 +616,7 @@
 
     function setLoggedIn(loggedIn) {
       loginBox.style.display = loggedIn ? "none" : "block";
-      dashboard.classList.toggle("show", loggedIn);
+      dashboard.classList.toggle("show", loggedIn);if(!loggedIn)window.GalaxyCasesAdmin?.reset();
     }
 
     function stopRefreshTimer() {
@@ -998,19 +997,9 @@
       by("statReportsOpen").textContent=m.accountReportCount;
       by("navReports").textContent="("+ (m.reportCount+m.accountReportCount) +")";
       by("navSupport").textContent="("+m.supportCount+")";
-      by("moderationStatus").textContent="Dauerhaft gespeichert · "+(m.reportCount+m.accountReportCount)+" offen · bis zu 200 aktuelle Meldungen pro Bereich."+(!m.bansReady?" Warnung: Sperr-Synchronisierung fehlt.":"");
+      by("moderationStatus").textContent="Bis zu 200 aktuelle Fälle je Bereich · Details mit einem Klick öffnen."+(!m.bansReady?" Warnung: Sperr-Synchronisierung fehlt.":"");
       by("supportStatus").textContent=m.supportCount+" neue Anfragen · bis zu 200 aktuelle Vorgänge · "+m.accountMessages+" gespeicherte Konto-Admin-Nachrichten.";
-      const openedEvidence=new Set(Array.from(by('reportsList').querySelectorAll('details[data-report-evidence][open]')).map(d=>d.dataset.reportEvidence));
-      const reportEvidenceHtml=r=>{
-        const entries=Array.isArray(r.evidence)?r.evidence:[];
-        const safe=v=>escapeHtml(String(v||""));
-        const names=(r.reporter_name||r.target_name)?'<div style="overflow-wrap:anywhere"><strong>Gemeldet von:</strong> '+safe(r.reporter_name||"Unbekannt")+'<br><strong>Gemeldeter Nutzer:</strong> '+safe(r.target_name||"Unbekannt")+(r.name_source==="reported"?' <small>(lokaler Verlauf, nicht bestätigt)</small>':'')+'</div>':'';
-        const desc=r.description?'<div style="white-space:pre-wrap;overflow-wrap:anywhere"><strong>Beschreibung:</strong> '+safe(r.description)+'</div>':'';
-        const evidence=entries.length?'<details data-report-evidence="'+safe(r.id)+'" '+(openedEvidence.has(String(r.id))?'open':'')+' style="margin:10px 0"><summary style="cursor:pointer;font-weight:700;color:#9ad9ef">Chatnachrichten lesen ('+entries.length+')</summary><p class="muted">Freiwillig eingereichte Ausschnitte, nicht unabhängig verifiziert.</p>'+entries.map(m=>'<div style="border:1px solid #45566b;border-radius:8px;padding:10px;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere"><strong>'+safe(m.direction==="sent"?"Meldender Nutzer":"Gemeldeter Nutzer")+'</strong>'+(m.at?' · '+safe(date(m.at)):'')+'<div>'+safe(m.text)+'</div></div>').join("")+'</details>':'<div class="muted">Keine Chatnachrichten mitgesendet.</div>';
-        return names+desc+evidence;
-      };
-      const render=(r,account)=>'<div class="report-card"><strong>'+escapeHtml(account?"Konto-Meldung":r.channel==="video"?"Videochat":"Textchat")+' · '+escapeHtml(label[r.status]||r.status)+'</strong><div class="muted">'+date(r.created_at)+'</div><div><strong>'+escapeHtml(r.reason)+'</strong></div>'+(r.details?'<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(r.details)+'</div>':'')+(!account?reportEvidenceHtml(r):'')+'<div class="actions">'+(account?button("accountReportStatus",r.id,"reviewing","In Bearbeitung")+button("accountReportStatus",r.id,"closed","Erledigt")+button("accountReportStatus",r.id,"open","Wieder öffnen"):button("reportStatus",r.id,"reviewed","Geprüft")+button("reportStatus",r.id,"dismissed","Abweisen")+button("reportStatus",r.id,"actioned","Erledigt")+button("reportStatus",r.id,"open","Wieder öffnen")+(r.reported_hmac?'<button class="btn-danger" onclick="changeBan('+jsArg(r.reported_hmac)+',true)">30 Tage sperren</button>':''))+'</div></div>';
-      by("reportsList").innerHTML=[...m.reports.map(r=>render(r,false)),...m.accountReports.map(r=>render(r,true))].join("")||'<div class="muted">Keine Meldungen vorhanden</div>';
+      window.GalaxyCasesAdmin.setData(m,api,handleRefresh);
       by("supportList").innerHTML=m.support.map(r=>'<div class="report-card"><strong>'+escapeHtml(r.kind==="bug"?"Fehlermeldung":"Support")+' · '+escapeHtml(label[r.status])+'</strong><div class="muted">'+date(r.created_at)+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(r.message)+'</div>'+(r.reply?'<div style="white-space:pre-wrap;overflow-wrap:anywhere"><strong>Antwort:</strong> '+escapeHtml(r.reply)+'</div>':'')+'<div class="actions"><button class="btn-warn" onclick="replySupport('+jsArg(r.id)+','+jsArg(r.reply||"")+')">Antworten</button>'+button("supportUpdate",r.id,"reviewing","In Bearbeitung")+button("supportUpdate",r.id,"closed","Erledigt")+button("supportUpdate",r.id,"open","Wieder öffnen")+'</div></div>').join("")||'<div class="muted">Keine Support-Nachrichten vorhanden</div>';
       by("bansList").innerHTML=m.bans.map(b=>'<div class="ban-row"><strong>Kennung '+escapeHtml(b.address_hash.slice(0,12))+'…</strong><div>Bis '+date(b.expires_at)+'</div><button class="btn-ghost" onclick="changeBan('+jsArg(b.address_hash)+',false)">Entsperren</button></div>').join("")||'<div class="muted">Keine aktiven Sperren</div>';
     }
