@@ -466,7 +466,7 @@
 </details>
       </div>
 
-      <nav class="admin-nav" aria-label="Dashboard-Bereiche"><div class="admin-nav-brand">Galaxy Chatroulette<span>Administration</span></div><a href="#overview">Übersicht</a><a href="#live-users">Live-Nutzer</a><a href="#registered-users">Registrierte Nutzer</a><a href="#moderation">Meldungen</a><a href="#blocked-users">Sperrliste</a><a href="https://galaxy-chatroulette.de/" class="admin-site-link">Zur Website ↗</a></nav>
+      <nav class="admin-nav" aria-label="Dashboard-Bereiche"><div class="admin-nav-brand">Galaxy Chatroulette<span>Administration</span></div><a href="#overview">Übersicht</a><a href="#live-users">Live-Nutzer</a><a href="#registered-users">Registrierte Nutzer</a><a href="#moderation">Meldungen <span id="navReports"></span></a><a href="#support-inbox">Postfach <span id="navSupport"></span></a><a href="#blocked-users">Sperrliste</a><a href="https://galaxy-chatroulette.de/" class="admin-site-link">Zur Website ↗</a></nav>
       <div class="stats">
         <div class="panel stat"><div class="muted">Videochat online</div><strong id="statOnline">–</strong></div>
         <div class="panel stat"><div class="muted">Textchat online</div><strong id="statTextOnline">–</strong></div>
@@ -524,7 +524,7 @@
 <div class="ops-cell ops-error"><small>Video-Verbindungsverluste</small><strong id="opsTimeout">–</strong><small>Heartbeat-Zeitüberschreitungen</small></div></div></details>
         <div class="notice" id="opsStatus" role="status">Statistik wird geladen.</div>
         <div class="notice" id="overviewError" hidden role="status"></div>
-        <div class="notice">Ein Besuch pro Browser-Tab-Sitzung, nicht pro Seitenwechsel. Adminbereich und Aktualisieren zählen nicht zusätzlich. Die früheren Seitenaufrufe bleiben getrennt gespeichert. Betriebswerte, Gastmeldungen und Sperren bleiben derzeit im Arbeitsspeicher.</div>
+        <div class="notice">Ein Besuch pro Browser-Tab-Sitzung, nicht pro Seitenwechsel. Adminbereich und Aktualisieren zählen nicht zusätzlich. Die früheren Seitenaufrufe bleiben getrennt gespeichert. Betriebswerte sind seit Serverstart; Meldungen und Sperren werden separat dauerhaft gespeichert.</div>
       </section>
       <section class="panel users-panel" id="live-users">
         <div class="live-list-tools">
@@ -551,9 +551,10 @@
 
       <section class="panel reports-panel" id="moderation">
         <h3>Meldungen</h3>
-        <div id="reportsList" class="stack"></div>
+        <div id="moderationStatus" class="notice" role="status">Wird geladen…</div><div id="reportsList" class="stack"></div>
       </section>
 
+      <section class="panel reports-panel" id="support-inbox"><h3>Support-Postfach</h3><div id="supportStatus" class="notice" role="status">Wird geladen…</div><div id="supportList" class="stack"></div></section>
       <section class="panel profiles-panel" id="registered-users">
         <h3>Registrierte Nutzer</h3>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Nutzertabelle"><table>
@@ -564,7 +565,7 @@
               <th>Land / Ort</th>
               <th>Status</th>
               <th>Admin</th>
-              <th>Registriert</th>
+              <th>Registriert</th><th>Nachricht</th>
             </tr>
           </thead>
           <tbody id="profilesBody"></tbody>
@@ -575,7 +576,7 @@
       <section class="panel bans-panel" id="blocked-users">
         <h3>Sperrliste</h3>
         <div id="bansList" class="stack"></div>
-        <div class="notice">Hinweis: Aktive Sperren aus dem Node-Server. Sie gehen bei einem Neustart verloren.</div>
+        <div class="notice">Sperren werden für 30 Tage gespeichert. Pseudonyme Adresskennungen werden statt IP-Adressen angezeigt.</div>
       </section>
     </section>
   </div>
@@ -682,7 +683,7 @@
       document.getElementById("statTextOnline").textContent = stats.textOnline ?? "–";
       document.getElementById("statWaiting").textContent = stats.waiting ?? 0;
       document.getElementById("statPairs").textContent = stats.connectedPairs ?? 0;
-      document.getElementById("statReports").textContent = stats.reports ?? 0;
+      document.getElementById("statReports").textContent = stats.reports ?? "–";
       document.getElementById("statBans").textContent = stats.bans ?? 0;
     }
 
@@ -762,12 +763,12 @@
     const jsArg=value=>escapeHtml(JSON.stringify(value));
 
     function renderSupabaseStats(stats = {}) {
-      document.getElementById("statRegisteredTotal").textContent = stats.registered_total ?? 0;
-      document.getElementById("statRegisteredMale").textContent = stats.registered_male ?? 0;
-      document.getElementById("statRegisteredFemale").textContent = stats.registered_female ?? 0;
-      document.getElementById("statOnlineMale").textContent = stats.online_male ?? 0;
-      document.getElementById("statOnlineFemale").textContent = stats.online_female ?? 0;
-      document.getElementById("statReportsOpen").textContent = stats.reports_open ?? 0;
+      document.getElementById("statRegisteredTotal").textContent = stats.registered_total ?? "–";
+      document.getElementById("statRegisteredMale").textContent = stats.registered_male ?? "–";
+      document.getElementById("statRegisteredFemale").textContent = stats.registered_female ?? "–";
+      document.getElementById("statOnlineMale").textContent = stats.online_male ?? "–";
+      document.getElementById("statOnlineFemale").textContent = stats.online_female ?? "–";
+      // Account report count is supplied by the durable moderation service.
     }
 
     const liveSearch = document.getElementById("liveSearch");
@@ -945,8 +946,9 @@
           <td data-label="Status">${profile.is_online ? "Online" : "Offline"}</td>
           <td data-label="Admin">${profile.is_admin ? "Ja" : "Nein"}</td>
           <td data-label="Registriert">${profile.created_at ? new Date(profile.created_at).toLocaleString("de-DE") : "-"}</td>
+          <td data-label="Nachricht"><button class="btn-warn" onclick="sendAccountMessage(${jsArg(profile.id)})">Schreiben</button></td>
         </tr>
-      `).join("") || `<tr><td colspan="6" class="muted">Keine registrierten Nutzer gefunden</td></tr>`;
+      `).join("") || `<tr><td colspan="7" class="muted">Keine registrierten Nutzer gefunden</td></tr>`;
     }
 
     function renderReports(reports) {
@@ -978,26 +980,54 @@
       `).join("") || `<div class="muted">Keine Sperren vorhanden</div>`;
     }
 
-    async function loadOverview() {
-      const [serverData, supabaseData] = await Promise.all([
-        api("/admin/overview"),
-        apiSupabase("/admin/supabase/overview").catch((error) => ({ error }))
-      ]);
+    function renderModeration(m) {
+      const by=id=>document.getElementById(id);
+      const label={open:"Offen",reviewing:"In Bearbeitung",reviewed:"Geprüft",dismissed:"Abgewiesen",actioned:"Maßnahme erfolgt",closed:"Erledigt"};
+      const button=(action,id,status,title)=>'<button type="button" class="btn-ghost" onclick="changeModeration('+jsArg(action)+','+jsArg(id)+','+jsArg(status)+')">'+escapeHtml(title)+'</button>';
+      const date=d=>escapeHtml(new Date(d).toLocaleString("de-DE"));
+      if(!m||m.error){
+        const msg=m?.error||"Speicher nicht verfügbar";
+        for(const id of ["statReports","statBans","statReportsOpen","navReports","navSupport"])by(id).textContent="–";
+        for(const id of ["moderationStatus","supportStatus"])by(id).textContent=msg;
+        for(const id of ["reportsList","supportList","bansList"])by(id).textContent="Daten konnten nicht geladen werden.";
+        return;
+      }
+      by("statReports").textContent=m.reportCount;
+      by("statBans").textContent=m.bans.length;
+      by("statReportsOpen").textContent=m.accountReportCount;
+      by("navReports").textContent="("+ (m.reportCount+m.accountReportCount) +")";
+      by("navSupport").textContent="("+m.supportCount+")";
+      by("moderationStatus").textContent="Dauerhaft gespeichert · "+(m.reportCount+m.accountReportCount)+" offen · bis zu 200 aktuelle Meldungen pro Bereich."+(!m.bansReady?" Warnung: Sperr-Synchronisierung fehlt.":"");
+      by("supportStatus").textContent=m.supportCount+" neue Anfragen · bis zu 200 aktuelle Vorgänge · "+m.accountMessages+" gespeicherte Konto-Admin-Nachrichten.";
+      const render=(r,account)=>'<div class="report-card"><strong>'+escapeHtml(account?"Konto-Meldung":r.channel==="video"?"Videochat":"Textchat")+' · '+escapeHtml(label[r.status]||r.status)+'</strong><div class="muted">'+date(r.created_at)+'</div><div><strong>'+escapeHtml(r.reason)+'</strong></div>'+(r.details?'<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(r.details)+'</div>':'')+'<div class="actions">'+(account?button("accountReportStatus",r.id,"reviewing","In Bearbeitung")+button("accountReportStatus",r.id,"closed","Erledigt")+button("accountReportStatus",r.id,"open","Wieder öffnen"):button("reportStatus",r.id,"reviewed","Geprüft")+button("reportStatus",r.id,"dismissed","Abweisen")+button("reportStatus",r.id,"actioned","Erledigt")+button("reportStatus",r.id,"open","Wieder öffnen")+(r.reported_hmac?'<button class="btn-danger" onclick="changeBan('+jsArg(r.reported_hmac)+',true)">30 Tage sperren</button>':''))+'</div></div>';
+      by("reportsList").innerHTML=[...m.reports.map(r=>render(r,false)),...m.accountReports.map(r=>render(r,true))].join("")||'<div class="muted">Keine Meldungen vorhanden</div>';
+      by("supportList").innerHTML=m.support.map(r=>'<div class="report-card"><strong>'+escapeHtml(r.kind==="bug"?"Fehlermeldung":"Support")+' · '+escapeHtml(label[r.status])+'</strong><div class="muted">'+date(r.created_at)+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(r.message)+'</div>'+(r.reply?'<div style="white-space:pre-wrap;overflow-wrap:anywhere"><strong>Antwort:</strong> '+escapeHtml(r.reply)+'</div>':'')+'<div class="actions"><button class="btn-warn" onclick="replySupport('+jsArg(r.id)+','+jsArg(r.reply||"")+')">Antworten</button>'+button("supportUpdate",r.id,"reviewing","In Bearbeitung")+button("supportUpdate",r.id,"closed","Erledigt")+button("supportUpdate",r.id,"open","Wieder öffnen")+'</div></div>').join("")||'<div class="muted">Keine Support-Nachrichten vorhanden</div>';
+      by("bansList").innerHTML=m.bans.map(b=>'<div class="ban-row"><strong>Kennung '+escapeHtml(b.address_hash.slice(0,12))+'…</strong><div>Bis '+date(b.expires_at)+'</div><button class="btn-ghost" onclick="changeBan('+jsArg(b.address_hash)+',false)">Entsperren</button></div>').join("")||'<div class="muted">Keine aktiven Sperren</div>';
+    }
+    window.changeModeration=async(action,id,status,reply)=>{
+      try{await api("/admin/moderation",{method:"POST",body:JSON.stringify({action,id,status,...(reply!==undefined?{reply}:{})})});await handleRefresh();}
+      catch(e){alert(e.message);}
+    };
+    window.sendAccountMessage=id=>{const reply=prompt("Nachricht an das registrierte Konto (max. 2000 Zeichen)");if(reply?.trim())window.changeModeration("accountMessage",id,"open",reply);};
+    window.replySupport=(id,previous)=>{const reply=prompt("Antwort an den Besucher (max. 2000 Zeichen)",previous);if(reply?.trim())window.changeModeration("supportUpdate",id,"closed",reply);};
+    window.changeBan=async(hash,ban)=>{
+      if(ban&&!confirm("Diesen Anschluss für 30 Tage sperren? Andere Nutzer am selben Anschluss können betroffen sein."))return;
+      try{await api(ban?"/admin/ban":"/admin/unban",{method:"POST",body:JSON.stringify({hash})});await handleRefresh();}catch(e){alert(e.message);}
+    };
 
+    async function loadOverview() {
+      const serverData=await api("/admin/overview");
       renderStats(serverData.stats);
       renderOperations(serverData.operations);
       renderUsers(serverData.users);
-      renderReports(serverData.reports);
-      renderBans(serverData.bans);
-
-      if (supabaseData?.error) {
-        renderSupabaseStats({});
-        renderProfiles([]);
-        supabaseStatus.textContent = supabaseData.error.message || "Supabase-Daten konnten nicht geladen werden.";
-      } else {
-        renderSupabaseStats(supabaseData.stats || {});
-        renderProfiles(supabaseData.profiles || []);
-        supabaseStatus.textContent = "Supabase-Statistiken und registrierte Nutzer erfolgreich geladen.";
+      renderModeration(serverData.moderation);
+      if(!serverData.moderation?.accountStats){
+        renderSupabaseStats({});renderProfiles([]);
+        supabaseStatus.textContent="Kontodaten konnten nicht geladen werden.";
+      }else{
+        renderSupabaseStats(serverData.moderation.accountStats);
+        renderProfiles(serverData.moderation.profiles||[]);
+        supabaseStatus.textContent="Supabase aktiv · bis zu 500 aktuelle Profile · Online-Konten mit Aktivität in den letzten zwei Minuten.";
       }
     }
 
@@ -1130,7 +1160,7 @@
       });
     }
   </script>
-  <script src="admin-navigation.js?v=20261004-01"></script>
+  <script src="admin-navigation.js?v=20261225-02"></script>
   <script>
     (() => {
       const mobile = window.matchMedia("(max-width:900px)");

@@ -1647,6 +1647,8 @@ socket.onmessage = async (event) => {
 
     } else if (data.type === "user-count") {
         if (Number.isInteger(data.count) && data.count >= 0) setOnlineCount(data.count);
+    } else if (data.type === "report-error") {
+        alert(data.message || "Meldung konnte nicht gespeichert werden.");
     } else if (data.type === "report-saved") {
         addMessage("System", "Meldung wurde gespeichert.", true);
         setReportPanelOpen(false);

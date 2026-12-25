@@ -5,6 +5,7 @@ const express = require("express");
 const crypto = require("crypto");
 const { createRateGuard } = require("./signal-rate-guard");
 const { createPersistentPages } = require("./page-stats");
+const { createAdminStore } = require("./admin-store");
 
 const app = express();
 const server = http.createServer(app);
@@ -249,7 +250,7 @@ function rememberPartner(ws, partner) {
 function canReconnect(a, b) {
     return a !== b && isOpen(a) && isOpen(b) && a.historyEnabled && b.historyEnabled &&
         a.chatActive && b.chatActive && !a.startPending && !b.startPending &&
-        !bannedAddresses.has(a.clientAddress) && !bannedAddresses.has(b.clientAddress) &&
+        !isAddressBanned(a.clientAddress) && !isAddressBanned(b.clientAddress) &&
         pairs.get(a) !== b && !isBlocked(a, b) && canPayForPair(a, b);
 }
 
@@ -316,9 +317,9 @@ const historyCleanup = setInterval(() => {
     for (const ws of historySessions.values()) pruneHistory(ws);
 }, 60000);
 historyCleanup.unref?.();
-const reports = [];
 const adminMessages = [];
-const bannedAddresses = new Set();
+const bannedAddresses = new Map();
+function isAddressBanned(address){const h=adminStore.enabled?adminStore.addressHash(address):null;return !!h&&(bannedAddresses.get(h)||0)>Date.now();}
 const blockedAddresses = new Map();
 const adminSessions = new Map();
 const geoCache = new Map();
@@ -366,6 +367,9 @@ function adminLoginBucket(req, now) {
 const ADMIN_SESSION_TTL_MS = 1000 * 60 * 60 * 12;
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://zwiasfpcqfvrzaoqpaky.supabase.co";
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "sb_publishable_wmBkxyoqQk8ySg6K2tQ7pw_3tkYS7Pw";
+const adminStore=createAdminStore({url:SUPABASE_URL+"/functions/v1/galaxy-admin-store", token:process.env.GALAXY_PAGE_STATS_TOKEN||"", apikey:SUPABASE_ANON_KEY});
+let bansReady=false;
+async function syncBans(){try{const rows=await adminStore.call("bans");bannedAddresses.clear();for(const b of rows)bannedAddresses.set(b.address_hash,Date.parse(b.expires_at));bansReady=true;}catch{bansReady=false;console.warn("Moderation ban storage unavailable");}}
 const persistentPages = createPersistentPages({
     url:"https://zwiasfpcqfvrzaoqpaky.supabase.co/functions/v1/galaxy-visit-stats",
     token:process.env.GALAXY_PAGE_STATS_TOKEN || "",
@@ -391,22 +395,15 @@ if(persistentPages.enabled) {
 }
 
 let nextClientId = 1;
-let nextReportId = 1;
 let nextAdminMessageId = 1;
 
 // Separate guest text-chat transport; the original video signaling stays on its existing URL.
 const community = require("./community-server")({
     addressOf: req => normalizeIp(getClientAddress(req)),
     onCountChange: observeOnlineRecord,
-    isBanned: address => bannedAddresses.has(address),
-    onReport: (reporter, target, reason) => {
-        reports.push({
-            id: nextReportId++, createdAt: new Date().toISOString(),
-            reporterId: "Text-" + reporter.id.slice(0,8), reporterAddress: reporter.ws.address,
-            targetId: "Text-" + target.id.slice(0,8), targetAddress: target.ws.address,
-            partner: { nickname: target.name, gender: target.gender === "f" ? "female" : target.gender === "m" ? "male" : "unknown", locationLabel: target.city, country: "Unbekannt" },
-            reason, details: "Meldung aus dem privaten Textchat (keine Gesprächsinhalte gespeichert)."
-        });
+    isBanned: address => isAddressBanned(address),
+    onReport: async (reporter,target,reason) => {
+        await adminStore.call("report",{id:crypto.randomUUID(),channel:"text",reason,hash:adminStore.addressHash(target.ws.address),details:""});
     }
 });
 community.wss.on("connection",ws=>ws.on("error",()=>{technicalCounts.textSocket++;}));
@@ -945,14 +942,14 @@ function collectAdminOverview() {
             textOnline: community.count(),
             waiting: waitingClients.filter((client) => client.readyState === WebSocket.OPEN).length,
             connectedPairs: uniquePairs.length,
-            reports: reports.length,
+            reports: null,
             bans: bannedAddresses.size
         },
         operations: operationalStats(),
         users,
         pairs: uniquePairs,
-        reports: reports.slice().reverse(),
-        bans: Array.from(bannedAddresses),
+        reports: [],
+        bans: [],
         adminMessages: adminMessages.slice(-50).reverse()
     };
 }
@@ -1072,7 +1069,7 @@ function findWaitingMatch(ws) {
 }
 
 function queueSearch(ws) {
-    if (!isOpen(ws) || !ws.chatActive || ws.startPending || pairs.has(ws) || !profiles.has(ws) || bannedAddresses.has(ws.clientAddress)) return;
+    if (!isOpen(ws) || !ws.chatActive || ws.startPending || pairs.has(ws) || !profiles.has(ws) || isAddressBanned(ws.clientAddress)) return;
     removeFromWaiting(ws);
     if (!hasSearchQuota(ws)) limitSearch(ws);
     const partner = findWaitingMatch(ws);
@@ -1142,7 +1139,6 @@ function releaseClient(ws, notifyPartner = true, resumePartner = false) {
 function banClientByAddress(address) {
     if (!address) return;
 
-    bannedAddresses.add(address);
     community.ban(address);
 
     Array.from(wss.clients).forEach((client) => {
@@ -1196,8 +1192,11 @@ app.post("/admin/logout", requireAdmin, (req, res) => {
     res.json({ ok: true });
 });
 
-app.get("/admin/overview", requireAdmin, (req, res) => {
-    res.json({ ok: true, ...collectAdminOverview() });
+app.get("/admin/overview", requireAdmin, async (req, res) => {
+    const result=collectAdminOverview();
+    try { result.moderation=await adminStore.call("overview"); result.moderation.bansReady=bansReady; }
+    catch { result.moderation={error:"Moderationsspeicher nicht erreichbar. Keine falschen Nullwerte."}; }
+    res.json({ok:true,...result});
 });
 
 app.post("/admin/quota", requireAdmin, (req, res) => {
@@ -1213,33 +1212,51 @@ app.post("/admin/quota", requireAdmin, (req, res) => {
     res.json({ ok: true, quota: quotaState(client) });
 });
 
-app.post("/admin/ban", requireAdmin, (req, res) => {
-    const { clientId, address } = req.body || {};
-    let targetAddress = address;
-
-    if (!targetAddress && clientId) {
-        const targetClient = Array.from(wss.clients).find((client) => client.clientId === Number(clientId));
-        targetAddress = targetClient?.clientAddress;
-    }
-
-    if (!targetAddress) {
-        return res.status(400).json({ ok: false, error: "Kein Nutzer gefunden" });
-    }
-
-    banClientByAddress(targetAddress);
-    broadcastUserCount();
-    res.json({ ok: true });
+app.post("/admin/ban",requireAdmin,async(req,res)=>{
+ const {address,clientId,hash}=req.body||{};
+ try{
+ const targetAddress=address||Array.from(wss.clients).find(c=>c.clientId===Number(clientId))?.clientAddress;
+ const h=hash||adminStore.addressHash(targetAddress);
+ if(!/^[a-f0-9]{64}$/.test(h||""))return res.status(400).json({error:"Kein gültiges Sperrziel"});
+ await adminStore.call("ban",{hash:h});
+ bannedAddresses.set(h,Date.now()+30*86400000);
+ const addresses=new Set([...wss.clients].map(c=>c.clientAddress).concat([...community.wss.clients].map(c=>c.address)));
+ for(const a of addresses)if(adminStore.addressHash(a)===h)banClientByAddress(a);
+ broadcastUserCount();res.json({ok:true});
+ }catch{res.status(503).json({error:"Sperre konnte nicht dauerhaft gespeichert werden"});}
 });
-
-app.post("/admin/unban", requireAdmin, (req, res) => {
-    const { address } = req.body || {};
-
-    if (!address) {
-        return res.status(400).json({ ok: false, error: "Keine Adresse angegeben" });
-    }
-
-    bannedAddresses.delete(address);
-    res.json({ ok: true });
+app.post("/admin/unban",requireAdmin,async(req,res)=>{
+ try{const h=req.body?.hash||adminStore.addressHash(req.body?.address);
+ if(!/^[a-f0-9]{64}$/.test(h||""))return res.status(400).json({error:"Ungültige Sperre"});
+ await adminStore.call("unban",{hash:h});bannedAddresses.delete(h);res.json({ok:true});}
+ catch{res.status(503).json({error:"Entsperren fehlgeschlagen"});}
+});
+app.post("/admin/moderation",requireAdmin,async(req,res)=>{
+ const {action,id,status,reply}=req.body||{};
+ const valid={reportStatus:["open","reviewed","dismissed","actioned"],accountReportStatus:["open","reviewing","closed"],supportUpdate:["open","reviewing","closed"],accountMessage:["open"]};
+ if(!valid[action]?.includes(status)||!(/^[a-f0-9-]{36}$/i.test(id||""))||(reply!==undefined&&(!["supportUpdate","accountMessage"].includes(action)||typeof reply!=="string"||!reply.trim()||reply.length>2000)))return res.status(400).json({error:"Ungültige Aktion"});
+ try{await adminStore.call(action,{id,status,...(reply!==undefined?{reply:reply.trim(),message:reply.trim()}:{})});res.json({ok:true});}
+ catch{res.status(503).json({error:"Änderung konnte nicht gespeichert werden"});}
+});
+const supportRate=new Map();
+app.post("/api/support",async(req,res)=>{
+ res.set("Cache-Control","no-store");
+ let origin;try{origin=new URL(req.headers.origin);}catch{return res.sendStatus(403);}
+ if(origin.host!==req.headers.host||!(["http:","https:"].includes(origin.protocol)))return res.sendStatus(403);
+ const {action,token,message,kind,id}=req.body||{};
+ if(!/^[a-f0-9]{64}$/.test(token||""))return res.status(400).json({error:"Ungültiger Zugang"});
+ const now=Date.now(),address=normalizeIp(getClientAddress(req)),key=adminStore.enabled?adminStore.hash("support-rate",address):"unavailable";
+ for(const [k,v] of supportRate)if(v.until<=now)supportRate.delete(k);
+ if(!supportRate.has(key)&&supportRate.size>=10000)return res.status(429).json({error:"Bitte später versuchen"});
+ const bucket=supportRate.get(key)||{reads:0,writes:0,until:now+3600000};supportRate.set(key,bucket);
+ if(++bucket.reads>240||(action==="new"&&++bucket.writes>15))return res.status(429).json({error:"Bitte später erneut versuchen"});
+ try{
+  const hash=adminStore.hash("support-owner",token);
+  if(action==="mine")return res.json({items:await adminStore.call("supportMine",{hash})});
+  if(action!=="new"||!["support","bug"].includes(kind)||typeof message!=="string"||!message.trim()||message.length>2000||!/^[a-f0-9-]{36}$/i.test(id||""))return res.status(400).json({error:"Ungültige Nachricht"});
+  await adminStore.call("supportNew",{hash,kind,message:message.trim(),id});
+  res.json({ok:true});
+ }catch{res.status(503).json({error:"Speicherung fehlgeschlagen. Bitte später erneut versuchen."});}
 });
 
 app.post("/admin/disconnect", requireAdmin, (req, res) => {
@@ -1273,8 +1290,8 @@ app.post("/admin/message", requireAdmin, (req, res) => {
         return res.status(404).json({ ok: false, error: "Nutzer nicht gefunden" });
     }
 
-    if (!messageText) {
-        return res.status(400).json({ ok: false, error: "Keine Nachricht angegeben" });
+    if (!messageText || messageText.length>2000) {
+        return res.status(400).json({ ok: false, error: "Nachricht muss 1 bis 2000 Zeichen enthalten" });
     }
 
     const adminMessage = {
@@ -1285,12 +1302,9 @@ app.post("/admin/message", requireAdmin, (req, res) => {
         text: messageText
     };
 
+    if(!sendJson(targetClient,{type:"admin-message",text:messageText}))return res.status(503).json({error:"Live-Nachricht nicht zugestellt"});
     adminMessages.push(adminMessage);
-
-    sendJson(targetClient, {
-        type: "admin-message",
-        text: messageText
-    });
+    if(adminMessages.length>50)adminMessages.shift();
 
     res.json({ ok: true, message: adminMessage });
 });
@@ -1478,7 +1492,7 @@ wss.on("connection", (ws, req) => {
         })
         .catch(() => {});
 
-    if (bannedAddresses.has(ws.clientAddress)) {
+    if (isAddressBanned(ws.clientAddress)) {
         sendJson(ws, { type: "banned" });
         historySessions.delete(ws.historySession);
         ws.close();
@@ -1532,7 +1546,7 @@ wss.on("connection", (ws, req) => {
                 profile.location = await geocodeLocationText(profile.locationText);
             }
 
-            if (!isOpen(ws) || ws.startRevision !== revision || bannedAddresses.has(ws.clientAddress)) return;
+            if (!isOpen(ws) || ws.startRevision !== revision || isAddressBanned(ws.clientAddress)) return;
             ws.startPending = false;
             profiles.set(ws, profile);
             sendHistory(ws);
@@ -1561,24 +1575,14 @@ wss.on("connection", (ws, req) => {
                 removeFromWaiting(ws);
             }
         } else if (data.type === "report") {
-            const partner = pairs.get(ws);
-            const reason = String(data.reason || "Unangemessenes Verhalten").trim().slice(0, 120);
-            const details = String(data.details || "").trim().slice(0, 1000);
-            const report = {
-                id: nextReportId++,
-                createdAt: new Date().toISOString(),
-                reporterId: ws.clientId,
-                reporterAddress: ws.clientAddress,
-                targetId: partner?.clientId || null,
-                targetAddress: partner?.clientAddress || null,
-                partner: getPublicProfile(profiles.get(partner), false),
-                reason,
-                details
-            };
-
-            reports.push(report);
-
-            sendJson(ws, { type: "report-saved" });
+            const partner=pairs.get(ws);
+            if(!partner){sendJson(ws,{type:"report-error",message:"Kein aktueller Chatpartner zum Melden."});return;}
+            const reason=String(data.reason||"Sonstiges").trim().slice(0,120)||"Sonstiges";
+            const details=String(data.details||"").trim().slice(0,1000);
+            try{
+                await adminStore.call("report",{id:crypto.randomUUID(),channel:"video",reason,details,hash:adminStore.addressHash(partner.clientAddress)});
+                sendJson(ws,{type:"report-saved"});
+            }catch{sendJson(ws,{type:"report-error",message:"Meldung konnte nicht gespeichert werden. Bitte erneut versuchen."});}
         } else if (data.type === "block") {
             const partner = pairs.get(ws);
 
@@ -1637,4 +1641,6 @@ const presenceHeartbeat = setInterval(() => {
 wss.on("close", () => clearInterval(presenceHeartbeat));
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Signalisierungsserver läuft auf Port ${PORT}`));
+syncBans().finally(()=>{server.listen(PORT, () => console.log(`Signalisierungsserver läuft auf Port ${PORT}`));});
+const banRetry=setInterval(()=>{if(!bansReady)void syncBans();},30000);banRetry.unref();
+const expiryTimer=setInterval(()=>{if(bansReady)void adminStore.call("bans").catch(()=>{});},3600000);expiryTimer.unref();

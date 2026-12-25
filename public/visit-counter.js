@@ -17,7 +17,7 @@
     }catch{ return; } // Do not inflate counts when session storage is disabled.
     fetch("/api/visit-session",{
       method:"POST",headers:{"X-Galaxy-Visit":"1"},credentials:"same-origin",mode:"same-origin",cache:"no-store",keepalive:true
-    }).then(res=>{if(!res.ok)sessionStorage.removeItem(key);}).catch(()=>{});
+    }).then(res=>{if(!res.ok)sessionStorage.removeItem(key);}).catch(()=>{try{sessionStorage.removeItem(key);}catch{}});
   }
   document.addEventListener("visibilitychange",countVisit);
   document.addEventListener("prerenderingchange",countVisit);

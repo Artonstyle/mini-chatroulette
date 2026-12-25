@@ -1653,7 +1653,7 @@
     setStorageStatus("Chat-Medien-Übersicht folgt als nächster Schritt.", "success");
   });
   helpSupportBtn?.addEventListener("click", () => {
-    setHelpStatus("Support-Kontakt folgt als nächster Schritt.", "success");
+    window.location.href="/support.html";
   });
   helpFaqBtn?.addEventListener("click", () => {
     setHelpStatus("FAQ-Bereich folgt als nächster Schritt.", "success");
@@ -1662,7 +1662,7 @@
     setHelpStatus("Datenschutz & Regeln folgen als nächster Schritt.", "success");
   });
   helpReportBugBtn?.addEventListener("click", () => {
-    setHelpStatus("Fehlermeldung folgt als nächster Schritt.", "success");
+    window.location.href="/support.html?kind=bug";
   });
   [
     chatEnterToSend,
@@ -1735,6 +1735,15 @@
     }, 0);
   });
 
+  let lastPresence=0, presenceBusy=false;
+  async function reportAccountPresence(){
+    const id=currentSession?.user?.id;
+    if(!id||currentProfile?.id!==id||document.hidden||presenceBusy||Date.now()-lastPresence<30000)return;
+    presenceBusy=true;
+    try{const {error}=await client.from("user_presence").upsert({user_id:id,is_online:true,last_seen_at:new Date().toISOString()},{onConflict:"user_id"});if(!error)lastPresence=Date.now();}catch{}finally{presenceBusy=false;}
+  }
+  setInterval(()=>{void reportAccountPresence();},15000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void reportAccountPresence();});
   initAuth();
   renderChatSettings();
   applyChatSettingsToUi();

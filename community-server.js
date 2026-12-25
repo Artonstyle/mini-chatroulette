@@ -261,7 +261,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
         ws.on("pong",()=>ws.isAlive=true);
         ws.on("error",()=>ws.terminate());
         ws.on("close",()=>{clearTimeout(timeout);unlink(ws);});
-        ws.on("message",raw=>{
+        ws.on("message",async raw=>{
             let d;try{d=JSON.parse(raw.toString());}catch{return;}
             // Preserve the smaller limit for every non-voice request.
             if(raw.length>16384&&!(d?.type==="message"&&d.voice)){ws.close(1009,"Nachricht zu groß");return;}
@@ -381,8 +381,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, onCou
             } else if(d.type==="report"){
                 const reasons=["Belästigung","Hassrede","Spam / Fake","Minderjährige Gefahr","Unangemessenes Profilfoto","Sonstiges"];
                 const reason=reasons.includes(d.reason)?d.reason:"Sonstiges";
-                onReport(self,target,reason);
-                send(ws,{type:"reported"});
+                try{await onReport(self,target,reason);send(ws,{type:"reported"});}catch{send(ws,{type:"error",message:"Meldung konnte nicht gespeichert werden. Bitte erneut versuchen."});}
             }
         });
     });
