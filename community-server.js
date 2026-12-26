@@ -5,7 +5,7 @@ const { WebSocketServer, WebSocket } = require("ws");
 const { createRecentReportTargets }=require("./recent-report-targets");
 
 // Community messages are relayed directly; no server-side conversation storage.
-module.exports = function createCommunity({ addressOf, isBanned, onReport, hashAddress=()=>null, guestBan=()=>null, contactProof={issue:()=>'',verify:()=>null}, warnings=async()=>[],warningAck=async()=>{}, onCountChange = () => {} }) {
+module.exports = function createCommunity({ addressOf, isBanned, onReport, hashAddress=()=>null, guestBan=()=>null, contactProof={issue:()=>'',verify:()=>null}, warnings=async()=>[],warningAck=async()=>{}, caseChatList=async()=>[],caseChatReply=async()=>{},caseChatSeen=async()=>{}, onCountChange = () => {} }) {
     const wss = new WebSocketServer({ noServer: true, maxPayload: 136 * 1024, perMessageDeflate: false });
     const pushPilot = createPushPilot();
     const users = new Map(), names = new Map(), calls=new Map(), games=new Map();
@@ -34,6 +34,15 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, hashA
     const snapshot=u=>({name:u.name,gender:u.gender,city:u.city,age:u.age||"",interests:u.interests||"",bio:u.bio||"",kind:"Textchat-Gast"});
     function rejectSuspended(ws,id){const b=guestBan(id);if(!b)return false;send(ws,{type:"moderation-suspended",until:b.expires_at,reason:b.reason||""});ws.close(1008,"Gesperrt");return true;}
     async function deliverWarnings(id){const u=users.get(id);if(!u)return;try{const rows=await warnings(id);if(users.get(id)===u)for(const w of rows)send(u.ws,{type:"moderation-warning",id:w.id,message:w.message});}catch{}}
+    const validCaseId=v=>typeof v==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
+    async function refreshCaseChat(id){
+        const u=users.get(id);if(!u)return;
+        if(u.caseChatLoading){u.caseChatAgain=true;return;}
+        u.caseChatLoading=true;
+        try{do{u.caseChatAgain=false;const items=await caseChatList(id);if(users.get(id)!==u)return;send(u.ws,{type:"admin-chat-list",items});}while(u.caseChatAgain);}
+        catch{if(users.get(id)===u)send(u.ws,{type:"admin-chat-error",message:"Admin-Chat vorübergehend nicht erreichbar."});}
+        finally{u.caseChatLoading=false;}
+    }
     function updateDetails(u,d){
         if(Object.hasOwn(d,"age"))u.age=typeof d.age==="string"&&/^[0-9]{2,3}$/.test(d.age)&&Number(d.age)>=18&&Number(d.age)<=120?String(Number(d.age)):"";
         if(Object.hasOwn(d,"interests"))u.interests=safeText(d.interests,80);
@@ -211,7 +220,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, hashA
     }
     function chooseName(raw,id) {
         let base=safeText(raw,24);
-        if (!base || /^(admin(?:istrator)?|system|moderator|support|ich|partner)(?:\d*)$/iu.test(key(base))) base="Gast"+crypto.randomInt(1000,10000);
+        if (!base || /^(admin(?:istrator)?|system|moderator|support|ich|partner)(?:\d*)$/iu.test(key(base)) || /galaxy\s*[-_. ]*\s*(admin|verwaltung|support)/iu.test(base)) base="Gast"+crypto.randomInt(1000,10000);
         let name=base,n=1;
         while(names.has(key(name))&&names.get(key(name))!==id){
             const suffix=String(n++);
@@ -296,12 +305,29 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, hashA
                 send(ws,{type:"welcome",pushKey:pushPilot.key,self:detailUser(u),users:[...users.values()].filter(x=>x!==u&&!blocked(u,x)).map(publicUser),count:users.size});
                 broadcastVisible("upsert",u);
                 void deliverWarnings(id);
+                void refreshCaseChat(id);
                 return;
             }
             const self=ws.communityUser;
             if(!self||users.get(self.id)!==self)return;
             if(rejectSuspended(ws,self.id))return;
             if(d.type==='moderation-warning-ack'&&typeof d.id==='string'&&/^[a-f0-9-]{36}$/i.test(d.id)){void warningAck(self.id,d.id).catch(()=>{});return;}
+            if(d.type==="admin-chat-list"){if(Date.now()-(self.lastCaseFetch||0)>10000){self.lastCaseFetch=Date.now();void refreshCaseChat(self.id);}return;}
+            if(d.type==="admin-chat-reply"){
+                const requestId=validCaseId(d.requestId)?d.requestId:"";
+                const error=message=>send(ws,{type:"admin-chat-result",requestId,caseId:d.caseId,ok:false,message});
+                if(!requestId||!validCaseId(d.caseId)||typeof d.message!=="string"||!d.message.trim()||d.message.length>1000){error("Ungültige Admin-Nachricht.");return;}
+                if(self.caseChatSending||Date.now()-(self.lastCaseReply||0)<1000){error("Bitte kurz warten.");return;}
+                self.caseChatSending=true;self.lastCaseReply=Date.now();
+                try{await caseChatReply(self.id,d.caseId,d.message.trim());send(ws,{type:"admin-chat-result",requestId,caseId:d.caseId,ok:true});void refreshCaseChat(self.id);}
+                catch{error("Nachricht nicht bestätigt. Fall eventuell geschlossen, abgelaufen oder voll.");}
+                finally{self.caseChatSending=false;}return;
+            }
+            if(d.type==="admin-chat-seen"){
+                if(validCaseId(d.caseId)&&typeof d.seenAt==="string"&&d.seenAt.length<50&&Number.isFinite(Date.parse(d.seenAt))&&Date.parse(d.seenAt)<=Date.now()+60000){
+                    try{await caseChatSeen(self.id,d.caseId,d.seenAt);}catch{}
+                }return;
+            }
             if(d.type==="push-test"){
                 const error=pushPilot.schedule(self.id,d.endpoint,ok=>send(ws,{type:"push-test-result",ok}));
                 send(ws,error?{type:"push-test-error",message:error}:{type:"push-test-queued"});return;
@@ -360,7 +386,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, hashA
                 try{
                     const hash=live?hashAddress(live.ws.address):old?.hash||null;
                     await onReport(self,{id:d.to,hash,offline:!live,verified:!!(live||old||proof),profile:live?snapshot(live):old?.targetProfile||proof||null,name:live?.name||old?.targetName||proof?.name||d.targetName,nameSource:live||old?.targetName||proof?"server":"reported"},reason,d);
-                    send(ws,{type:"reported",requestId});
+                    send(ws,{type:"reported",requestId});void refreshCaseChat(self.id);
                 }catch{send(ws,{type:"report-error",requestId,message:"Meldung konnte nicht gespeichert werden. Bitte erneut versuchen."});}
                 return;
             }
@@ -416,7 +442,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, hashA
     return {
         wss,count:()=>users.size,
         moderationUser(id){const u=users.get(id);if(!u||u.ws.readyState!==1)return null;return {...snapshot(u),status:u.status,online:true,photo:u.photo||''};},
-        suspendGuest(id){const u=users.get(id);if(u)rejectSuspended(u.ws,id);},deliverWarnings,
+        suspendGuest(id){const u=users.get(id);if(u)rejectSuspended(u.ws,id);},deliverWarnings,refreshCaseChat,
         ban(address){for(const ws of wss.clients)if(ws.address===address)ws.close(1008,"Gesperrt");}
     };
 };

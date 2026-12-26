@@ -11,7 +11,7 @@ function mount(host,items,options){
  if(!options.description){var lab=el("label","Beschreibung (freiwillig)");lab.append(description);host.append(lab);}
  var note=el("p","Wähle freiwillig bis zu 6 Nachrichten aus. Nur ausgewählte Ausschnitte werden für die Moderation übertragen. Keine automatische Speicherung privater Chats.");
  note.style.fontSize="12px";host.append(note);
- var mailbox=el("p","Antworten des Admins findest du bis zu 30 Tage unter ");mailbox.style.fontSize="12px";
+ var mailbox=el("p","Antworten des Admins erscheinen im Textchat als „Galaxy Admin“ und bleiben bis zu 30 Tage unter ");mailbox.style.fontSize="12px";
  var link=el("a","Meine Meldungen");link.href="/report-cases.html";link.target="_blank";link.rel="noopener";mailbox.append(link,document.createTextNode(" im selben Browser. Beim Löschen der Browserdaten geht der Zugang verloren."));host.append(mailbox);
  var list=el("div");list.style.cssText="max-height:180px;overflow:auto;display:grid;gap:6px;margin:6px 0";host.append(list);
  var selected=[];

@@ -411,12 +411,15 @@ const community = require("./community-server")({
     isBanned: address => isAddressBanned(address),
     guestBan: id=>{const b=guestSuspensions.get(id);return b&&Date.parse(b.expires_at)>Date.now()?b:null;},
     contactProof,
+    caseChatList: ref=>adminStore.call("caseTextMine",{ref}),
+    caseChatReply: (ref,id,message)=>adminStore.call("caseTextReply",{ref,id,message}),
+    caseChatSeen: (ref,id,seenAt)=>adminStore.call("caseTextSeen",{ref,id,seenAt}),
     warnings: id=>adminStore.call("guestWarnings",{ref:id}),
     warningAck: (id,noticeId)=>adminStore.call("guestWarningAck",{ref:id,id:noticeId}),
     hashAddress: address=>adminStore.enabled?adminStore.addressHash(address):null,
     onReport: async (reporter,target,reason,data) => {
         const details="Gastkennung: "+target.id+" · "+(target.offline?"Offline":"Online")+(target.verified?"":" · Zielkennung nicht mehr serverseitig überprüfbar; keine automatische Adresssperre möglich.");
-        await adminStore.call("report",{id:crypto.randomUUID(),channel:"text",reason,hash:target.hash,details,reporterName:reportClean(reporter.name,40),targetName:reportClean(target.name,40),nameSource:target.nameSource,caseOwnerHash:caseOwnerHash(adminStore,data.caseToken),reporterRef:reporter.id,targetRef:target.id,targetResolved:target.verified,targetSnapshot:target.profile||{},...reportEvidence(data)});
+        await adminStore.call("report",{id:crypto.randomUUID(),channel:"text",reason,hash:target.hash,details,reporterName:reportClean(reporter.name,40),targetName:reportClean(target.name,40),nameSource:target.nameSource,caseOwnerHash:caseOwnerHash(adminStore,data.caseToken),reporterRef:reporter.id,targetRef:target.id,targetResolved:target.verified,targetSnapshot:target.profile||{},reporterSnapshot:{name:reportClean(reporter.name,40),gender:reporter.gender,city:reportClean(reporter.city,40),age:reportClean(reporter.age,3),interests:reportClean(reporter.interests,80),bio:reportClean(reporter.bio,160),kind:'Textchat-Gast'},...reportEvidence(data)});
     }
 });
 community.wss.on("connection",ws=>ws.on("error",()=>{technicalCounts.textSocket++;}));
@@ -1281,7 +1284,7 @@ app.post("/admin/cases",requireAdmin,async(req,res)=>{
    const legacy=legacyTarget(c),targetRef=c.target_ref||legacy;
    const target=caseLiveParticipant(c.channel,targetRef);
    const reporter=caseLiveParticipant(c.channel,c.reporter_ref);
-   return res.json({case:{...c,target_profile:target|| (c.target_snapshot?.name?{...c.target_snapshot,online:false}:null),reporter_profile:reporter,legacy_ref:!c.target_ref?legacy:null}});
+   return res.json({case:{...c,target_profile:target|| (c.target_snapshot?.name?{...c.target_snapshot,online:false}:null),reporter_profile:reporter||(c.reporter_snapshot?.name?{...c.reporter_snapshot,online:false}:null),legacy_ref:!c.target_ref?legacy:null}});
   }
   if(["suspend","lift","warn"].includes(action)&&account!==true){
    const {minutes,reason}=req.body;
@@ -1299,7 +1302,8 @@ app.post("/admin/cases",requireAdmin,async(req,res)=>{
    broadcastUserCount();return res.json({ok:true});
   }
   if(action==="reply"&&caseTextOk(message)){
-   await adminStore.call("caseReplyAdmin",{id,message:message.trim()});
+   const sent=await adminStore.call("caseReplyAdmin",{id,message:message.trim()});
+   if(sent?.channel==="text"&&guestRef(sent.reporter_ref))void community.refreshCaseChat(sent.reporter_ref);
   }else if(action==="note"&&typeof note==="string"&&note.length<=1000&&["normal","high","urgent"].includes(priority)){
    await adminStore.call("caseNote",{id,note:note.trim(),priority});
   }else if(action==="seen"&&caseSeenAtOk(seenAt)){

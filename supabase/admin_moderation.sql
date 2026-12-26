@@ -54,6 +54,8 @@ alter table public.galaxy_guest_warnings enable row level security;
 revoke all on public.galaxy_guest_warnings from public,anon,authenticated;
 grant select,insert,update,delete on public.galaxy_guest_warnings to service_role;
 create index if not exists galaxy_guest_warnings_id_idx on public.galaxy_guest_warnings(guest_id);
+alter table public.galaxy_moderation_reports add column if not exists reporter_snapshot jsonb not null default '{}'::jsonb;
+create index if not exists galaxy_case_reporter_idx on public.galaxy_moderation_reports(reporter_ref,case_updated_at desc) where channel='text' and reporter_ref is not null;
 CREATE OR REPLACE FUNCTION public.galaxy_admin_store(p_action text, p_data jsonb DEFAULT '{}'::jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -62,8 +64,8 @@ AS $function$
 declare result jsonb; tid uuid; h text; st text; affected int; rc public.galaxy_moderation_reports%rowtype; expiry timestamptz; scope text; ref text; act text; why text; mins int;
 begin
  if p_action='report' then
-   insert into public.galaxy_moderation_reports(id,channel,reason,details,reported_hmac,expires_at,reporter_name,target_name,name_source,description,evidence,case_owner_hash,reporter_ref,target_ref,target_resolved,target_snapshot)
-   values((p_data->>'id')::uuid,p_data->>'channel',p_data->>'reason',coalesce(p_data->>'details',''),p_data->>'hash',now()+interval '30 days',coalesce(p_data->>'reporterName',''),coalesce(p_data->>'targetName',''),coalesce(p_data->>'nameSource',''),coalesce(p_data->>'description',''),coalesce(p_data->'evidence','[]'::jsonb),p_data->>'caseOwnerHash',p_data->>'reporterRef',p_data->>'targetRef',coalesce((p_data->>'targetResolved')::boolean,false),coalesce(p_data->'targetSnapshot','{}'::jsonb)) on conflict(id) do nothing;
+   insert into public.galaxy_moderation_reports(id,channel,reason,details,reported_hmac,expires_at,reporter_name,target_name,name_source,description,evidence,case_owner_hash,reporter_ref,target_ref,target_resolved,target_snapshot,reporter_snapshot)
+   values((p_data->>'id')::uuid,p_data->>'channel',p_data->>'reason',coalesce(p_data->>'details',''),p_data->>'hash',now()+interval '30 days',coalesce(p_data->>'reporterName',''),coalesce(p_data->>'targetName',''),coalesce(p_data->>'nameSource',''),coalesce(p_data->>'description',''),coalesce(p_data->'evidence','[]'::jsonb),p_data->>'caseOwnerHash',p_data->>'reporterRef',p_data->>'targetRef',coalesce((p_data->>'targetResolved')::boolean,false),coalesce(p_data->'targetSnapshot','{}'::jsonb),coalesce(p_data->'reporterSnapshot','{}'::jsonb)) on conflict(id) do nothing;
  elsif p_action='overview' then
    delete from public.galaxy_moderation_reports where expires_at<=now();
    delete from public.galaxy_admin_bans where expires_at<=now();
@@ -135,15 +137,22 @@ begin
    return coalesce((select jsonb_agg(to_jsonb(r) order by r.created_at desc) from (select id,channel,reason,status,created_at,expires_at,description,target_name,case_messages,case_reporter_seen_at,case_updated_at from public.galaxy_moderation_reports where case_owner_hash=p_data->>'hash' and expires_at>now() order by created_at desc limit 50) r),'[]'::jsonb);
  elsif p_action='caseUnread' then
    return jsonb_build_object('count',(select count(*) from public.galaxy_moderation_reports r where case_owner_hash=p_data->>'hash' and expires_at>now() and exists(select 1 from jsonb_array_elements(r.case_messages) m where m->>'from'='admin' and (r.case_reporter_seen_at is null or (m->>'at')::timestamptz>r.case_reporter_seen_at))));
- elsif p_action='caseReplyAdmin' or p_action='caseReplyGuest' then
+ elsif p_action='caseTextMine' then
+   return coalesce((select jsonb_agg(to_jsonb(r) order by r.case_updated_at desc) from (select id,reason,status,created_at,expires_at,case_messages,case_reporter_seen_at,case_updated_at from public.galaxy_moderation_reports where channel='text' and reporter_ref=p_data->>'ref' and expires_at>now() order by case_updated_at desc limit 50) r),'[]'::jsonb);
+ elsif p_action='caseTextSeen' then
+   update public.galaxy_moderation_reports set case_reporter_seen_at=greatest(case_reporter_seen_at,least(now(),(p_data->>'seenAt')::timestamptz)) where id=(p_data->>'id')::uuid and channel='text' and reporter_ref=p_data->>'ref' and expires_at>now();
+   get diagnostics affected=row_count; if affected=0 then raise exception 'not found'; end if;
+ elsif p_action in ('caseReplyAdmin','caseReplyGuest','caseTextReply') then
    if char_length(coalesce(p_data->>'message','')) not between 1 and 1000 then raise exception 'invalid message'; end if;
    update public.galaxy_moderation_reports set
      case_messages=case_messages||jsonb_build_array(jsonb_build_object('from',case when p_action='caseReplyAdmin' then 'admin' else 'reporter' end,'text',p_data->>'message','at',now(),'id',gen_random_uuid())),
-     case_admin_unread=case when p_action='caseReplyGuest' then true else case_admin_unread end,
-     status=case when p_action='caseReplyGuest' and status in ('dismissed','actioned') then 'open' else status end,
+     case_admin_unread=case when p_action in ('caseReplyGuest','caseTextReply') then true else case_admin_unread end,
+     status=case when p_action in ('caseReplyGuest','caseTextReply') and status in ('dismissed','actioned') then 'open' else status end,
      case_updated_at=now()
-   where id=(p_data->>'id')::uuid and expires_at>now() and case_owner_hash is not null and (p_action='caseReplyAdmin' or case_owner_hash=p_data->>'hash') and jsonb_array_length(case_messages)<30;
+   where id=(p_data->>'id')::uuid and expires_at>now() and ((p_action='caseReplyAdmin' and (case_owner_hash is not null or (channel='text' and reporter_ref ~ '^[a-f0-9]{40}$'))) or (p_action='caseReplyGuest' and case_owner_hash is not null and case_owner_hash=p_data->>'hash') or (p_action='caseTextReply' and channel='text' and reporter_ref=p_data->>'ref')) and jsonb_array_length(case_messages)<30
+   returning reporter_ref,channel into h,st;
    get diagnostics affected=row_count; if affected=0 then raise exception 'case unavailable or conversation full'; end if;
+   if p_action='caseReplyAdmin' then return jsonb_build_object('ok',true,'reporter_ref',h,'channel',st); end if;
  elsif p_action='caseGuestSeen' then
    update public.galaxy_moderation_reports set case_reporter_seen_at=greatest(case_reporter_seen_at,least(now(),(p_data->>'seenAt')::timestamptz)) where id=(p_data->>'id')::uuid and case_owner_hash=p_data->>'hash' and expires_at>now();
    get diagnostics affected=row_count; if affected=0 then raise exception 'not found'; end if;
