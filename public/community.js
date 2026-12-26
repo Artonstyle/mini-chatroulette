@@ -673,7 +673,7 @@ function renderLists(){
     const visible=connected?[...users.values()].filter(u=>!prefs.blocks.includes(u.id)):[];
     const q=$("peopleSearch").value.trim().toLocaleLowerCase("de");
     const found=visible.filter(u=>(filter==="all"||u.gender===filter)&&(u.name.toLocaleLowerCase("de").includes(q)||(u.city||"").toLocaleLowerCase("de").includes(q))).sort((a,b)=>Number(prefs.favorites.includes(b.id))-Number(prefs.favorites.includes(a.id))||a.name.localeCompare(b.name,"de"));
-    $("rosterAll").textContent=connected?visible.length:"–";$("rosterMen").textContent=connected?visible.filter(u=>u.gender==="m").length:"–";$("rosterWomen").textContent=connected?visible.filter(u=>u.gender==="f").length:"–";
+    $("rosterAll").textContent=connected?visible.length:"–";$("rosterCountLabel").textContent=visible.length===1?"anderer Nutzer":"andere Nutzer";$("rosterMen").textContent=connected?visible.filter(u=>u.gender==="m").length:"–";$("rosterWomen").textContent=connected?visible.filter(u=>u.gender==="f").length:"–";
     $("rosterInvite").disabled=!connected;
     const searchActive=!!q&&!!found.length;
     $("rosterResults").hidden=!searchActive;$("rosterResults").textContent=searchActive?found.length+" Treffer":"";
