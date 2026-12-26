@@ -952,13 +952,7 @@ document.addEventListener("pointerdown",e=>{const menu=$("inboxMenu");if(menu.op
 $("inboxMenu").addEventListener("keydown",e=>{if(e.key==="Escape"&&$("inboxMenu").open){e.preventDefault();$("inboxMenu").open=false;$("inboxMenuToggle").focus()}});
 document.querySelectorAll("[data-screen]").forEach(b=>b.onclick=()=>mobile(b.dataset.screen));
 $("inboxSearch").oninput=renderInbox;$("peopleSearch").oninput=renderLists;
-function setPeopleSearch(open){
-    $("peopleSearchWrap").hidden=!open;$("peopleSearchToggle").setAttribute("aria-expanded",String(open));$("peopleSearchToggle").setAttribute("aria-label",open?"Teilnehmersuche schließen":"Teilnehmer suchen");
-    if(open)$("peopleSearch").focus();
-    else if($("peopleSearch").value){$("peopleSearch").value="";renderLists()}
-}
-$("peopleSearchToggle").onclick=()=>setPeopleSearch($("peopleSearchWrap").hidden);
-$("peopleSearch").addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();setPeopleSearch(false);$("peopleSearchToggle").focus()}});
+$("peopleSearch").addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();$("peopleSearch").value="";renderLists()}});
 $("showPeople").onclick=()=>mobile("people");$("chatBack").onclick=()=>mobile("inbox");
 let contactId=null,contactDetails=null;
 const contactIntents={chat:"Nette Gespräche",friends:"Neue Freunde",flirt:"Flirten",games:"Gemeinsam spielen"};
