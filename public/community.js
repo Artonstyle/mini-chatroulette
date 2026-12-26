@@ -665,7 +665,7 @@ function makeRow(u,kind){if(kind==="thread")return makeThreadRow(u);
     const wrap=node("span","roster-avatar-wrap"),av=node("span","avatar");avatar(av,u);
     const state=presenceFor(u.id),dot=node("span","status-dot "+state);dot.setAttribute("aria-hidden","true");wrap.append(av,dot);row.append(wrap);
     const details=node("span","person-details");const name=node("strong",color(u),title(u));if(prefs.favorites.includes(u.id)){const star=node("span","roster-star"," ★");star.title="Favorit";name.append(star)}
-    const meta=node("small","roster-person-meta");meta.textContent=u.city||"Gastprofil";const status=node("small","roster-person-status "+state,statusText[state]||"Offline");details.append(name,meta,status);row.append(details);
+    const sub=node("span","roster-person-sub");const status=node("small","roster-person-status "+state,statusText[state]||"Offline");sub.append(status);if(u.city)sub.append(node("small","roster-person-meta","· "+u.city));details.append(name,sub);row.append(details);
     row.append(node("span","roster-chat-label","Chat ›"));row.onclick=()=>openChat(u);return row;
 }
 function renderLists(){
@@ -673,17 +673,15 @@ function renderLists(){
     const visible=connected?[...users.values()].filter(u=>!prefs.blocks.includes(u.id)):[];
     const q=$("peopleSearch").value.trim().toLocaleLowerCase("de");
     const found=visible.filter(u=>(filter==="all"||u.gender===filter)&&(u.name.toLocaleLowerCase("de").includes(q)||(u.city||"").toLocaleLowerCase("de").includes(q))).sort((a,b)=>Number(prefs.favorites.includes(b.id))-Number(prefs.favorites.includes(a.id))||a.name.localeCompare(b.name,"de"));
-    $("peopleCount").textContent=visible.length;$("rosterCountLabel").textContent=visible.length===1?"anderer Nutzer":"andere Nutzer";
-    $("rosterConnection").textContent=connected?"Textchat verbunden":"Verbindung wird aufgebaut";
-    $("rosterConnection").parentElement.classList.toggle("roster-disconnected",!connected);
-    $("rosterCountNote").textContent=connected?"Für dich sichtbar · dein Profil nicht mitgezählt.":"Teilnehmer werden nach dem Verbinden angezeigt.";
-    $("rosterAll").textContent=visible.length;$("rosterMen").textContent=visible.filter(u=>u.gender==="m").length;$("rosterWomen").textContent=visible.filter(u=>u.gender==="f").length;
-    $("rosterResults").textContent=found.length+" Treffer";$("peopleList").replaceChildren(...found.map(u=>makeRow(u,"people")));
+    $("rosterAll").textContent=connected?visible.length:"–";$("rosterMen").textContent=connected?visible.filter(u=>u.gender==="m").length:"–";$("rosterWomen").textContent=connected?visible.filter(u=>u.gender==="f").length:"–";
+    $("rosterInvite").disabled=!connected;
+    const searchActive=!!q&&!!found.length;
+    $("rosterResults").hidden=!searchActive;$("rosterResults").textContent=searchActive?found.length+" Treffer":"";
+    $("peopleList").replaceChildren(...found.map(u=>makeRow(u,"people")));
     $("rosterEmpty").hidden=!!found.length;
     const filtered=!!q||filter!=="all",noMatches=connected&&filtered&&visible.length>0;
-    $("rosterEmptyTitle").textContent=!connected?"Noch nicht verbunden":noMatches?"Keine passenden Nutzer":"Noch keine anderen Nutzer";
-    $("rosterEmptyText").textContent=!connected?"Sobald die Verbindung steht, erscheint die Teilnehmerliste.":noMatches?"Ändere die Suche oder zeige wieder alle Nutzer an.":"Lade jemanden zum Chat ein. Neue Teilnehmer erscheinen hier automatisch.";
-    $("rosterReset").hidden=!noMatches;$("rosterEmptyActions").hidden=!connected||noMatches;
+    $("rosterEmptyTitle").textContent=!connected?"Verbindung wird aufgebaut …":noMatches?"Keine passenden Nutzer":"Noch keine anderen Nutzer online";
+    $("rosterReset").hidden=!noMatches;
     renderInbox();
 }
 function renderInbox(){
