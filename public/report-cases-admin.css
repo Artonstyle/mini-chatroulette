@@ -12,3 +12,60 @@
 .case-profile-dialog .contact-detail{padding:12px 14px;margin:10px 0;background:#0d1d2b;border:1px solid var(--line);border-radius:14px}
 .case-profile-dialog .contact-detail h3{font-size:12px;color:var(--ice);margin:0 0 5px}
 .case-profile-dialog .contact-detail p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+/* Compact case workspace. One visible panel, persistent navigation, independent chat scrolling. */
+.case-dialog[open]{display:flex;flex-direction:column;height:min(790px,calc(100dvh - 28px));width:min(840px,calc(100vw - 24px));max-width:840px;overflow:hidden}
+.case-dialog-head{position:static;flex:none;padding:11px 16px;gap:8px}
+.case-dialog-head h2{font-size:19px;overflow-wrap:anywhere}
+.case-dialog-head small{font-size:12px}
+.case-dialog-head .case-btn{padding:7px 10px;min-height:40px;min-width:40px}
+.case-dialog [hidden]{display:none!important}
+.case-tabs{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid #2e4458;background:#101e2d;padding:0 6px}
+.case-tabs button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:55px;padding:5px 1px 7px;background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;color:#a8bed2;font-family:inherit;line-height:1.1;font-size:11px;font-weight:650;cursor:pointer;white-space:nowrap;box-shadow:none;margin:0;width:100%;height:auto}
+.case-tabs button[aria-selected=true]{border-bottom-color:#85dcf4;color:#a0e9fa;background:#172b3b}
+.case-tabs button:focus-visible{outline:2px solid #85dcf4;outline-offset:-3px}
+.case-tab-icon{position:relative;font-size:19px;line-height:20px}
+.case-tab-count{position:absolute;top:-3px;right:-13px;min-width:15px;height:15px;padding:1px 4px;box-sizing:border-box;border-radius:10px;background:#85dcf4;color:#10273a;font:700 10px/13px sans-serif}
+.case-status-msg{flex:none;min-height:0;margin:0;padding:7px 14px;background:#142b3c;font-size:12px;line-height:1.35}
+.case-status-msg:empty{display:none}
+.case-dialog-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:block;padding:12px 16px 16px}
+.case-tab-panel{display:grid;gap:10px;min-width:0}
+.case-overview-info{padding:12px;border:1px solid #2e4358;border-radius:11px;background:#122231;min-width:0}
+.case-overview-date{font-size:12px;color:#a6bad0;margin:8px 0 5px}
+.case-overview-description{margin:0;color:#e5f0f9;font-size:15px;line-height:1.4;overflow-wrap:anywhere;white-space:pre-wrap;max-height:140px;overflow:auto}
+.case-compact-profiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.case-compact-person{display:flex;align-items:center;gap:10px;text-align:left;width:100%;min-width:0;padding:10px;background:#162737;color:#e7f4ff;border:1px solid #30475d;border-radius:11px;cursor:pointer;box-shadow:none}
+.case-compact-person:focus-visible{outline:2px solid #85dcf4}
+.case-compact-avatar{display:grid;place-items:center;flex:none;width:42px;height:42px;background:#24465b;border-radius:50%;font-weight:800;font-size:17px;color:#bcecff;overflow:hidden}
+.case-compact-avatar img{width:100%;height:100%;object-fit:cover}
+.case-compact-copy{display:grid;gap:3px;flex:1;min-width:0}
+.case-compact-copy small{color:#a6bad0;font-size:11px;font-weight:600}
+.case-compact-copy strong{font-size:15px;line-height:1.2;overflow-wrap:anywhere}
+.case-presence{color:#9eafbf;font-size:11px;line-height:1.15}
+.case-presence:before{content:"";display:inline-block;width:7px;height:7px;background:#778798;border-radius:50%;margin-right:5px}
+.case-presence.online{color:#9eefd0}.case-presence.online:before{background:#5ad7ac}
+.case-quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.case-quick{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:6px;min-width:0;min-height:71px;padding:10px;text-align:left;background:#111f2e;border:1px solid #31465b;border-radius:10px;color:#e4f6ff;box-shadow:none;cursor:pointer}
+.case-quick strong{font-size:22px;line-height:1.05}.case-quick .case-quick-status{font-size:13px;font-weight:700;overflow-wrap:anywhere;line-height:1.25}
+.case-quick span{color:#abc0d1;font-size:11px;line-height:1.2;overflow-wrap:anywhere}
+.case-unread-dot{display:inline-block;width:8px;height:8px;background:#85dcf4;border-radius:50%}
+.case-overview-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.case-dialog .case-btn{font-size:13px;line-height:1.25;padding:10px 9px;min-height:42px}
+.case-compact-alert{margin:0;padding:9px 10px;border:1px solid #755c39;border-radius:9px;background:#30291f;color:#ffdca5;font-size:12px;line-height:1.35}
+.case-overview-expiry{margin:0;color:#9eb3c6;font-size:11px}
+.case-tab-panel .case-section{padding:12px}.case-tab-panel .case-section h3{margin:0 0 9px;font-size:15px}
+.case-tab-panel .case-section .case-actions-grid{margin-top:9px}
+.case-tab-panel .case-section textarea{min-height:78px}
+.case-dialog-body.chat-mode{overflow:hidden;padding:0;display:flex;flex-direction:column}
+.case-dialog-body.chat-mode #casePanel-chat{display:flex;flex:1;min-height:0}
+.case-chat-panel{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
+.case-chat-intro{flex:none;display:grid;gap:4px;padding:10px 14px;border-bottom:1px solid #2d4357;background:#132333}
+.case-chat-intro strong{font-size:14px;overflow-wrap:anywhere}.case-chat-intro span{font-size:11px;color:#a6bad0}
+.case-chat-panel #caseThread{flex:1;min-height:0;max-height:none;overflow:auto;display:flex;flex-direction:column;padding:12px;gap:8px}
+.case-chat-panel #caseThread .case-bubble{align-self:flex-start;max-width:88%}.case-chat-panel #caseThread .case-bubble.mine{align-self:flex-end}
+.case-chat-compose{display:flex;gap:8px;align-items:flex-end;flex:none;padding:9px 12px max(10px,env(safe-area-inset-bottom,0px));border-top:1px solid #2d4357;background:#122131}
+.case-chat-compose #caseReplyText{min-height:42px;height:54px;resize:none;margin:0;flex:1;font-size:16px;padding:9px 10px}
+.case-chat-compose .case-btn{min-height:46px;flex:none}
+.case-chat-panel>.case-alert,.case-chat-panel>.case-muted{padding:12px}
+.case-sr-only{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.evidence-thread{max-height:none}
+@media(max-width:640px){.case-dialog[open]{height:100dvh;max-height:100dvh;width:100vw;max-width:none;margin:0}.case-dialog-head{padding:10px 12px}.case-dialog-head h2{font-size:18px}.case-dialog-body{padding:10px 12px max(12px,env(safe-area-inset-bottom,0px))}.case-compact-profiles{grid-template-columns:1fr;gap:6px}.case-compact-person{padding:8px 10px}.case-compact-avatar{width:37px;height:37px}.case-overview-info{padding:10px}.case-tab-panel{gap:9px}.case-tabs button{min-height:53px;font-size:10px}.case-quick{padding:8px;min-height:65px}.case-quick strong{font-size:20px}.case-quick .case-quick-status{font-size:12px}}
