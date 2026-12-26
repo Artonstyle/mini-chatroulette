@@ -679,7 +679,6 @@ function renderLists(){
     $("rosterCountNote").textContent=connected?"Für dich sichtbar · dein Profil nicht mitgezählt.":"Teilnehmer werden nach dem Verbinden angezeigt.";
     $("rosterAll").textContent=visible.length;$("rosterMen").textContent=visible.filter(u=>u.gender==="m").length;$("rosterWomen").textContent=visible.filter(u=>u.gender==="f").length;
     $("rosterResults").textContent=found.length+" Treffer";$("peopleList").replaceChildren(...found.map(u=>makeRow(u,"people")));
-    $("rosterSelf").hidden=!self;if(self){$("rosterSelfName").textContent=self.name;avatar($("rosterSelfAvatar"),self);}
     $("rosterEmpty").hidden=!!found.length;
     const filtered=!!q||filter!=="all",noMatches=connected&&filtered&&visible.length>0;
     $("rosterEmptyTitle").textContent=!connected?"Noch nicht verbunden":noMatches?"Keine passenden Nutzer":"Noch keine anderen Nutzer";
@@ -867,7 +866,7 @@ function handle(d){
     else if(d.type==="message-action"){pendingLoad.then(()=>receiveMessageAction(d))}
     else if(d.type==="message-action-result"){finishMessageAction(d)}
     else if(d.type==="photo"){receivePhoto(d)}
-    else if(d.type==="photo-saved"){if(pendingPhoto!==null){const changed=prefs.photo!==pendingPhoto;prefs.photo=pendingPhoto;pendingPhoto=null;clearTimeout(photoAckTimer);self.photoVersion=d.version;savePrefs();avatar($("selfAvatar"),self);avatar($("rosterSelfAvatar"),self);if(changed)notify("Profilfoto gespeichert.")}}
+    else if(d.type==="photo-saved"){if(pendingPhoto!==null){const changed=prefs.photo!==pendingPhoto;prefs.photo=pendingPhoto;pendingPhoto=null;clearTimeout(photoAckTimer);self.photoVersion=d.version;savePrefs();avatar($("selfAvatar"),self);if(changed)notify("Profilfoto gespeichert.")}}
     else if(d.type==="photo-error"){pendingPhoto=null;clearTimeout(photoAckTimer);notify(d.message)}
     else if(d.type==="upsert"){if(prefs.blocks.includes(d.user.id))return;if(users.get(d.user.id)?.photoVersion!==d.user.photoVersion)clearPhoto(d.user.id);users.set(d.user.id,d.user);if(contactId===d.user.id&&$("contactDialog").open){showContact(contactDetails?{...contactDetails,...d.user}:d.user,!!contactDetails);}const t=threads.get(d.user.id);if(t){t.user=d.user;persist(t)}refresh()}
     else if(d.type==="leave"){users.delete(d.id);clearPhoto(d.id);if(contactId===d.id&&$("contactDialog").open)paintAvatar($("contactAvatar"),"",$("contactAvatar").dataset.photoInitial||"?");refresh();if(contactId===d.id&&$("contactDialog").open){contactOffline("Nutzer ist gerade nicht erreichbar.")}}
@@ -1028,7 +1027,7 @@ function unblockUser(id){
     renderBlocked();refresh();
 }
 $("profileBlockedButton").onclick=$("inboxBlockedButton").onclick=openBlocked;
-$("profileButton").onclick=$("mobileProfile").onclick=$("rosterSelf").onclick=profile;
+$("profileButton").onclick=$("mobileProfile").onclick=profile;
 $("profileForm").onsubmit=e=>{e.preventDefault();if(photoLoading)return;if(pendingPhoto!==null){notify("Bitte warte, bis das Profilfoto gespeichert ist.");return;}if(!["m","f"].includes($("profileGender").value)){notify("Bitte wähle Mann oder Frau.");return;}if(send({type:"profile",name:$("profileName").value,gender:$("profileGender").value,city:$("profileCity").value,status:$("profileStatus").value,age:$("profileAge").value,interests:$("profileInterests").value,bio:$("profileBio").value,intent:$("profileIntent").value,languages:$("profileLanguages").value})){prefs.theme=themes.includes($("themeSelect").value)?$("themeSelect").value:"ice";prefs.sound=$("soundSetting").checked?"on":"off";document.documentElement.dataset.chatTheme=prefs.theme;savePrefs();if(prefs.sound==="on")unlockSound();if(photoDraft!==prefs.photo){if(!submitPhoto(photoDraft)){notify("Foto konnte nicht gesendet werden.");return}}$("profileDialog").close()}else notify("Keine Verbindung.")};
 $("logout").onclick=()=>{forgetJoin();endCall(true);stopJoinAttempt();location.href="/"};
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
