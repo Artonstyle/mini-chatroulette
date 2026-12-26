@@ -30,7 +30,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, hashA
         try { ws.send(JSON.stringify(payload)); return true; } catch { return false; }
     };
     const publicUser = u => ({ id:u.id, name:u.name, gender:u.gender, city:u.city, status:u.status, guest:true,photoVersion:u.photoVersion||"" });
-    const detailUser = u => ({...publicUser(u),age:u.age||"",interests:u.interests||"",bio:u.bio||""});
+    const detailUser = u => ({...publicUser(u),age:u.age||"",interests:u.interests||"",bio:u.bio||"",intent:u.intent||"",languages:u.languages||""});
     const snapshot=u=>({name:u.name,gender:u.gender,city:u.city,age:u.age||"",interests:u.interests||"",bio:u.bio||"",kind:"Textchat-Gast"});
     function rejectSuspended(ws,id){const b=guestBan(id);if(!b)return false;send(ws,{type:"moderation-suspended",until:b.expires_at,reason:b.reason||""});ws.close(1008,"Gesperrt");return true;}
     async function deliverWarnings(id){const u=users.get(id);if(!u)return;try{const rows=await warnings(id);if(users.get(id)===u)for(const w of rows)send(u.ws,{type:"moderation-warning",id:w.id,message:w.message});}catch{}}
@@ -47,6 +47,8 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, hashA
         if(Object.hasOwn(d,"age"))u.age=typeof d.age==="string"&&/^[0-9]{2,3}$/.test(d.age)&&Number(d.age)>=18&&Number(d.age)<=120?String(Number(d.age)):"";
         if(Object.hasOwn(d,"interests"))u.interests=safeText(d.interests,80);
         if(Object.hasOwn(d,"bio"))u.bio=safeText(d.bio,160);
+        if(Object.hasOwn(d,"intent"))u.intent=["chat","friends","flirt","games"].includes(d.intent)?d.intent:"";
+        if(Object.hasOwn(d,"languages"))u.languages=safeText(d.languages,40);
     }
     // Only small JPEG thumbnails are held in memory while the guest is online.
     function validPhoto(v){
