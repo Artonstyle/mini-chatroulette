@@ -385,3 +385,18 @@
 @media (prefers-reduced-motion: reduce) {
   .roster-orbit, .roster-orbit span { animation: none; }
 }
+
+/* Compact signed-in mobile header; keep pre-join and desktop links available. */
+#profileDialog .profile-support{display:none;text-decoration:none}
+@media(max-width:730px){
+  body:has(#workspace:not([hidden])) > .top .video-link{display:none}
+  body:has(#workspace:not([hidden])) > .top{justify-content:space-between;gap:12px}
+  body:has(#workspace:not([hidden])) > .top .brand{min-width:0;font-size:16px;gap:7px}
+  body:has(#workspace:not([hidden])) > .top .connection{font-size:12px;white-space:nowrap;flex-shrink:0}
+  #profileDialog .profile-support{display:block;margin:4px 0}
+}
+@media(max-width:350px){
+  body:has(#workspace:not([hidden])) > .top{gap:6px;padding-inline:9px}
+  body:has(#workspace:not([hidden])) > .top .brand{font-size:14px;gap:5px}
+  body:has(#workspace:not([hidden])) > .top .connection{font-size:10px}
+}
