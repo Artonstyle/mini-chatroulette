@@ -229,8 +229,8 @@
   <style id="admin-mobile-layout">
     .mobile-site-link{display:none}
     @media(max-width:900px){
-      html{scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
-      .shell,body:not(:has(.dashboard.show)) .shell{max-width:680px;padding:12px 12px calc(88px + env(safe-area-inset-bottom,0px))}
+      html{scroll-padding-bottom:calc(58px + env(safe-area-inset-bottom,0px))}
+      .shell,body:not(:has(.dashboard.show)) .shell{max-width:680px;padding:12px 12px calc(62px + env(safe-area-inset-bottom,0px))}
       body:not(:has(.dashboard.show)) .shell{padding-bottom:20px}
       .dashboard.show{grid-template-columns:minmax(0,1fr);gap:10px}
       .dashboard>*,.dashboard>.stats,.dashboard>.substats,.dashboard>.ops-summary{grid-column:1/-1;min-width:0}
@@ -241,14 +241,19 @@
       .topbar .actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
       .topbar .actions button,.mobile-site-link{font-family:inherit;font-size:12px;font-weight:600;line-height:1.1;min-height:44px;padding:8px 7px;display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;border-radius:10px}
       .mobile-site-link{font-family:inherit;font-size:12px;font-weight:600;line-height:1.15;background:#1c2c40;border:1px solid #304359;color:var(--blue)}
-      .admin-nav{position:fixed;inset:auto 0 0;z-index:30;max-width:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:2px;margin:0;padding:5px max(4px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px));border:0;border-top:1px solid #304359;background:#101b2a;box-shadow:0 -4px 20px #0005;overflow:visible}
+      .admin-nav{position:fixed;inset:auto 0 0;z-index:30;max-width:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch;gap:1px;margin:0;padding:2px max(2px,env(safe-area-inset-right,0px)) calc(3px + env(safe-area-inset-bottom,0px)) max(2px,env(safe-area-inset-left,0px));border:0;border-top:1px solid #304359;background:#101b2a;box-shadow:0 -4px 20px #0005;overflow:visible}
       .admin-nav .admin-nav-brand,.admin-nav .admin-site-link{display:none}
-      .admin-nav a{min-width:0;min-height:55px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;text-align:center;padding:5px 2px;font-size:10px;line-height:1.15;text-decoration:none;border-radius:9px;white-space:normal;overflow-wrap:normal}
+      .admin-nav a{position:relative;min-width:0;min-height:44px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;text-align:center;padding:3px 0;font-size:10px;line-height:1.1;text-decoration:none;border-radius:7px;white-space:nowrap;overflow:hidden}
+      .admin-nav .nav-label{display:block;font-size:0;line-height:1.1}
+      .admin-nav .nav-label::after{content:attr(data-short);font-size:10px;line-height:1.1}
+      .admin-nav #navReports,.admin-nav #navSupport{position:absolute;top:2px;left:calc(50% + 6px);max-width:calc(50% - 6px);font-size:9px;line-height:1.15;color:#c5effa;background:#25475b;border-radius:7px;padding:1px 2px;overflow:hidden;text-overflow:ellipsis}
+      .admin-nav #navReports:empty,.admin-nav #navSupport:empty{display:none}
       .admin-nav a::before{display:block;width:17px;height:17px;line-height:17px;font-size:17px;font-weight:600;color:currentColor}
       .admin-nav a[href="#overview"]::before{content:"▦"}
       .admin-nav a[href="#live-users"]::before{content:"◉"}
       .admin-nav a[href="#registered-users"]::before{content:"♙"}
       .admin-nav a[href="#moderation"]::before{content:"⚑"}
+      .admin-nav a[href="#support-inbox"]::before{content:"✉"}
       .admin-nav a[href="#blocked-users"]::before{content:"⊘"}
       .admin-nav a[aria-current="page"]{background:#1b394b;color:#b0ecff;box-shadow:none}
       .dashboard>.stats:not(.ops-summary){grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
@@ -299,7 +304,7 @@
       .substats .stat:nth-child(3n){border-right:1px solid var(--line)}
       .substats .stat:nth-child(2n){border-right:0}
       .substats .stat:nth-last-child(3){border-bottom:1px solid var(--line)}
-      .admin-nav a{font-size:9px}
+      .admin-nav .nav-label::after{font-size:9px}
     }
   </style>
   <style id="admin-live-user-list">
@@ -466,7 +471,7 @@
 </details>
       </div>
 
-      <nav class="admin-nav" aria-label="Dashboard-Bereiche"><div class="admin-nav-brand">Galaxy Chatroulette<span>Administration</span></div><a href="#overview">Übersicht</a><a href="#live-users">Live-Nutzer</a><a href="#registered-users">Registrierte Nutzer</a><a href="#moderation">Meldungen <span id="navReports"></span></a><a href="#support-inbox">Postfach <span id="navSupport"></span></a><a href="#blocked-users">Sperrliste</a><a href="https://galaxy-chatroulette.de/" class="admin-site-link">Zur Website ↗</a></nav>
+      <nav class="admin-nav" aria-label="Dashboard-Bereiche"><div class="admin-nav-brand">Galaxy Chatroulette<span>Administration</span></div><a href="#overview"><span class="nav-label" data-short="Start">Übersicht</span></a><a href="#live-users"><span class="nav-label" data-short="Live">Live-Nutzer</span></a><a href="#registered-users"><span class="nav-label" data-short="Nutzer">Registrierte Nutzer</span></a><a href="#moderation"><span class="nav-label" data-short="Meldungen">Meldungen</span> <span id="navReports"></span></a><a href="#support-inbox"><span class="nav-label" data-short="Postfach">Postfach</span> <span id="navSupport"></span></a><a href="#blocked-users"><span class="nav-label" data-short="Sperren">Sperrliste</span></a><a href="https://galaxy-chatroulette.de/" class="admin-site-link">Zur Website ↗</a></nav>
       <div class="stats">
         <div class="panel stat"><div class="muted">Videochat online</div><strong id="statOnline">–</strong></div>
         <div class="panel stat"><div class="muted">Textchat online</div><strong id="statTextOnline">–</strong></div>
