@@ -381,23 +381,26 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, hashA
                 const requestId=typeof d.requestId==="string"?d.requestId.slice(0,64):"";
                 if(typeof d.to!=="string"||!(/^[a-f0-9]{40}$/.test(d.to))||d.to===self.id){send(ws,{type:"report-error",requestId,message:"Ungültiger Meldeempfänger."});return;}
                 const live=users.get(d.to),old=offlineReports.get(d.to),proof=contactProof.verify(d.reportProof,self.id,d.to);
+                const targetVerified=!!(live||old||proof);
                 const reasons=["Belästigung","Hassrede","Spam / Fake","Minderjährige Gefahr","Unangemessenes Profilfoto","Sonstiges"];
                 const reason=reasons.includes(d.reason)?d.reason:"Sonstiges";
                 try{
                     const hash=live?hashAddress(live.ws.address):old?.hash||null;
-                    await onReport(self,{id:d.to,hash,offline:!live,verified:!!(live||old||proof),profile:live?snapshot(live):old?.targetProfile||proof||null,name:live?.name||old?.targetName||proof?.name||d.targetName,nameSource:live||old?.targetName||proof?"server":"reported"},reason,d);
-                    send(ws,{type:"reported",requestId});void refreshCaseChat(self.id);
+                    await onReport(self,{id:d.to,hash,offline:!live,verified:targetVerified,profile:live?snapshot(live):old?.targetProfile||proof||null,name:live?.name||old?.targetName||proof?.name||d.targetName,nameSource:live||old?.targetName||proof?"server":"reported"},reason,d);
+                    send(ws,{type:"reported",requestId,targetVerified});void refreshCaseChat(self.id);
                 }catch{send(ws,{type:"report-error",requestId,message:"Meldung konnte nicht gespeichert werden. Bitte erneut versuchen."});}
                 return;
             }
             const target=targetFor(self,d.to);
             if(!target){if(d.type==="message")send(ws,{type:"failed",id:d.id,message:"Nutzer ist offline oder nicht erreichbar."});if(["profile-get","flirt","reaction"].includes(d.type))send(ws,{type:"error",message:"Nutzer ist offline oder nicht erreichbar."});return;}
-            if(d.type==="photo-get"){
+            if(d.type==="report-contact"){
+                send(ws,{type:"report-contact",to:target.id,reportProof:contactProof.issue(self.id,target.id,snapshot(target))});
+            } else if(d.type==="photo-get"){
                 if(target.photo&&d.version===target.photoVersion)send(ws,{type:"photo",id:target.id,version:target.photoVersion,photo:target.photo});
             } else if(d.type==="profile-get"){
-                send(ws,{type:"profile-detail",user:detailUser(target)});
+                send(ws,{type:"profile-detail",user:detailUser(target),reportProof:contactProof.issue(self.id,target.id,snapshot(target))});
                 const now=Date.now();if(!self.visitTimes)self.visitTimes=new Map();
-                if(now-(self.visitTimes.get(target.id)||0)>=30000){self.visitTimes.delete(target.id);self.visitTimes.set(target.id,now);if(self.visitTimes.size>100)self.visitTimes.delete(self.visitTimes.keys().next().value);send(target.ws,{type:"profile-visit",from:publicUser(self),at:now});}
+                if(now-(self.visitTimes.get(target.id)||0)>=30000){self.visitTimes.delete(target.id);self.visitTimes.set(target.id,now);if(self.visitTimes.size>100)self.visitTimes.delete(self.visitTimes.keys().next().value);send(target.ws,{type:"profile-visit",from:publicUser(self),at:now,reportProof:contactProof.issue(target.id,self.id,snapshot(self))});}
             } else if(d.type==="reaction"){
                 if(!reactions.has(d.reaction)||typeof d.id!=="string"||!/^[a-zA-Z0-9-]{16,64}$/.test(d.id))return;
                 if(send(target.ws,{type:"reaction",id:d.id,from:self.id,reaction:d.reaction}))send(ws,{type:"reaction-sent",id:d.id,to:target.id,reaction:d.reaction});
@@ -406,9 +409,9 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, hashA
                 const now=Date.now();
                 if(now-(ws.lastFlirtAt||0)<10000){send(ws,{type:"error",message:"Bitte warte 10 Sekunden vor dem nächsten Flirt."});return;}
                 const event={id:crypto.randomUUID(),kind:d.kind,at:now};
-                if(send(target.ws,{type:"flirt",...event,from:publicUser(self)})){
+                if(send(target.ws,{type:"flirt",...event,from:publicUser(self),reportProof:contactProof.issue(target.id,self.id,snapshot(self))})){
                     ws.lastFlirtAt=now;
-                    send(ws,{type:"flirt-sent",...event,to:target.id});
+                    send(ws,{type:"flirt-sent",...event,to:target.id,reportProof:contactProof.issue(self.id,target.id,snapshot(target))});
                 }else send(ws,{type:"error",message:"Nutzer ist nicht erreichbar."});
             } else if(d.type==="message"){
                 const gift=d.gift===undefined?null:d.gift;
