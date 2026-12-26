@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070d1d"><title>Galaxy Runner 2.0 – Galaxy Chatroulette</title><link rel="stylesheet" href="/galaxy-runner-3d.css?v=1"></head>
+<body>
+<main class="game-shell">
+  <header class="game-top"><a class="back" id="back" href="/community.html" aria-label="Zum Textchat zurück">‹ Chat</a><div class="game-brand"><span class="game-mark" aria-hidden="true">◈</span> GALAXY <b>RUNNER 2.0</b></div><button id="pause" class="control pause" type="button" aria-label="Spiel pausieren" disabled>Ⅱ</button></header>
+  <section class="hud" aria-label="Spielstand"><div><span>PUNKTE</span><strong id="score">0</strong></div><div><span>KRISTALLE</span><strong id="crystals">0</strong></div><div><span>BESTE</span><strong id="best">0</strong></div></section>
+  <section class="arena" id="arena" aria-label="Spielfeld">
+    <canvas id="world" aria-label="Futuristische Laufstrecke mit drei Spuren"></canvas>
+    <div id="power" class="power" hidden><span id="powerName"></span><div class="power-meter"><i id="powerFill"></i></div></div>
+    <div class="overlay" id="overlay"><div class="overlay-inner"><div class="eyebrow">GALAXY RUNNER 2.0 · TEST</div><h1 id="overlayTitle">Neon District</h1><p id="overlayText">Laufe durch die Neonstadt, sammle Kristalle und weiche dem Verkehr aus.</p>
+         <div id="result" class="result" hidden><div><small>Punkte</small><strong id="endScore">0</strong></div><div><small>Kristalle</small><strong id="endCrystals">0</strong></div></div>
+         <div class="pilot-picker" id="pilotPicker" aria-label="Outfit wählen"><button data-pilot="nova" type="button" class="pilot active" aria-pressed="true"><i></i>Nova</button><button data-pilot="ion" type="button" class="pilot" aria-pressed="false"><i></i>Ion</button><button data-pilot="nebula" type="button" class="pilot" aria-pressed="false"><i></i>Nebula</button></div><button id="play" class="play" type="button" disabled>3D wird geladen …</button><button id="leaderboard" class="secondary" type="button">Bestenliste</button>
+         <p id="how" class="how">Wischen: links/rechts · hoch springen · runter gleiten. Am PC: Pfeiltasten.</p>
+         <div id="scores" class="scores" hidden><h2>Deine besten Läufe</h2><p class="local-note">Auf diesem Gerät gespeichert.</p><ol id="scoreList"></ol><button id="closeScores" class="secondary" type="button">Zurück</button></div>
+    </div></div>
+  </section>
+  <nav class="game-controls" aria-label="Spielsteuerung">
+     <button class="control" data-action="left" type="button" aria-label="Links"><span>←</span><small>Links</small></button>
+     <button class="control" data-action="jump" type="button" aria-label="Springen"><span>↑</span><small>Springen</small></button>
+     <button class="control" data-action="slide" type="button" aria-label="Gleiten"><span>↓</span><small>Gleiten</small></button>
+     <button class="control" data-action="right" type="button" aria-label="Rechts"><span>→</span><small>Rechts</small></button>
+  </nav>
+</main><script type="module" src="/galaxy-runner-3d.js?v=1"></script></body></html>
