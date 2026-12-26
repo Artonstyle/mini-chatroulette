@@ -53,18 +53,26 @@ if(typeof module!=="undefined"&&module.exports){module.exports={createRun,normal
 const $=id=>document.getElementById(id),canvas=$("world"),ctx=canvas.getContext("2d",{alpha:false});
 if(!ctx){$("overlayTitle").textContent="Grafik nicht verfügbar";$("overlayText").textContent="Dieser Browser unterstützt das Spielfeld leider nicht.";$("play").disabled=true;return}
 let w=0,h=0,f=0,horizon=0,dpr=1,run=createRun(),mode="ready",last=performance.now(),raf=0,dirty=true,scoreHistory=[];
-const SCORE_KEY="galaxy-runner-local-v1";
+const SCORE_KEY="galaxy-runner-local-v1",PILOT_KEY="galaxy-runner-pilot-v1";
+const pilots={
+ nova:{suit:["#a1f7ff","#3796b6","#246080","#a2faff"],dark:["#526caa","#293d70","#1b2c54","#6285bc"]},
+ ion:{suit:["#ffe1a0","#e9983f","#9a4c24","#ffd88c"],dark:["#ffbf6a","#663b2b","#332132","#c98c55"]},
+ nebula:{suit:["#edc9ff","#a774e4","#663da5","#e2a5ff"],dark:["#af92ff","#473477","#251d50","#bba4ff"]}
+};
+let pilot="nova";try{const id=localStorage.getItem(PILOT_KEY);if(Object.hasOwn(pilots,id))pilot=id}catch{}
+function pickPilot(id){if(!Object.hasOwn(pilots,id))return;pilot=id;document.querySelectorAll("[data-pilot]").forEach(b=>{const active=b.dataset.pilot===id;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active))});try{localStorage.setItem(PILOT_KEY,id)}catch{}dirty=true}
+document.querySelectorAll("[data-pilot]").forEach(b=>b.onclick=()=>pickPilot(b.dataset.pilot));pickPilot(pilot);
 try{scoreHistory=normalizeScores(JSON.parse(localStorage.getItem(SCORE_KEY)||"[]"))}catch{}
 const fmt=n=>n.toLocaleString("de-DE");
 function setHud(){ $("score").textContent=fmt(run.score);$("crystals").textContent=fmt(run.crystals);$("best").textContent=fmt(Math.max(scoreHistory[0]?.score||0,run.score));const active=Object.entries(run.power).filter(([k,v])=>v>0);$("power").hidden=!active.length;if(active.length){$("powerName").textContent=active.map(([k])=>POWER[k].name).join(" · ");let [k,t]=active[0];$("powerFill").style.width=100*t/POWER[k].duration+"%";}}
 function saveScore(){if(!run.score)return;scoreHistory=normalizeScores([...scoreHistory,{score:run.score,crystals:run.crystals}]);try{localStorage.setItem(SCORE_KEY,JSON.stringify(scoreHistory))}catch{}}
-function openOverlay(next,title,copy,button){mode=next;$("overlay").hidden=false;$("overlayTitle").textContent=title;$("overlayText").textContent=copy;$("play").textContent=button;$("result").hidden=next!=="over";$("scores").hidden=true;$("leaderboard").hidden=false;$("how").hidden=false;$("play").hidden=false;$("pause").disabled=true;if(next==="over"){$("endScore").textContent=fmt(run.score);$("endCrystals").textContent=fmt(run.crystals)}dirty=true;}
+function openOverlay(next,title,copy,button){mode=next;$("overlay").hidden=false;$("overlayTitle").textContent=title;$("overlayText").textContent=copy;$("play").textContent=button;$("result").hidden=next!=="over";$("scores").hidden=true;$("leaderboard").hidden=false;$("how").hidden=false;$("play").hidden=false;$("pilotPicker").hidden=next==="paused";$("pause").disabled=true;if(next==="over"){$("endScore").textContent=fmt(run.score);$("endCrystals").textContent=fmt(run.crystals)}dirty=true;}
 function begin(){if(mode!=="paused")run=createRun();mode="playing";$("overlay").hidden=true;$("pause").disabled=false;last=performance.now();setHud();dirty=true;}
 function pause(){if(mode==="playing")openOverlay("paused","Pause","Bereit für die nächste Runde?","Weiterspielen")}
 function end(){saveScore();setHud();openOverlay("over","Lauf beendet","Schaffst du einen neuen Rekord?","Noch einmal")}
 $("play").onclick=begin;$("pause").onclick=pause;
-$("leaderboard").onclick=()=>{$("scores").hidden=false;$("leaderboard").hidden=true;$("play").hidden=true;$("how").hidden=true;const items=scoreHistory.map((x,i)=>{const li=document.createElement("li"),label=document.createElement("span"),score=document.createElement("strong");label.textContent=(i+1)+". · "+x.crystals+" Kristalle";score.textContent=fmt(x.score);li.append(label,score);return li});if(!items.length){const li=document.createElement("li");li.textContent="Noch keine Läufe abgeschlossen.";items.push(li)}$("scoreList").replaceChildren(...items)};
-$("closeScores").onclick=()=>{$("scores").hidden=true;$("leaderboard").hidden=false;$("play").hidden=false;$("how").hidden=false};
+$("leaderboard").onclick=()=>{$("scores").hidden=false;$("leaderboard").hidden=true;$("play").hidden=true;$("how").hidden=true;$("pilotPicker").hidden=true;const items=scoreHistory.map((x,i)=>{const li=document.createElement("li"),label=document.createElement("span"),score=document.createElement("strong");label.textContent=(i+1)+". · "+x.crystals+" Kristalle";score.textContent=fmt(x.score);li.append(label,score);return li});if(!items.length){const li=document.createElement("li");li.textContent="Noch keine Läufe abgeschlossen.";items.push(li)}$("scoreList").replaceChildren(...items)};
+$("closeScores").onclick=()=>{$("scores").hidden=true;$("leaderboard").hidden=false;$("play").hidden=false;$("how").hidden=false;$("pilotPicker").hidden=mode==="paused"};
 function action(a){if(mode==="playing"){run.action(a);dirty=true}}
 document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("pointerdown",e=>{e.preventDefault();action(b.dataset.action)}));
 document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",e=>{if(e.detail===0)action(b.dataset.action)}));
@@ -114,7 +122,7 @@ function itemDraw(item){
  if(item.kind==="slide"){for(const x2 of [x-.42,x+.42])box(x2,0,z,.10,1.55,.33,["#9a77ff","#372a66","#514689","#8176fd"]);box(x,.85,z,.98,.46,.39,["#9d90ff","#5a48a6","#413678","#b1a7ff"]);box(x,1.02,z-.21,.83,.09,.025,["#d7c7ff","#d7c7ff","#8d84ff",null])}
 }
 function runner(){const x=run.x,z=.0,flying=run.power.jet>0,y=flying?1.65+Math.sin(run.elapsed*7)*.09:run.jump,s=run.slide>0&&!flying;let p=project(x,0,z);ctx.fillStyle="#0007";ctx.beginPath();ctx.ellipse(p[0],p[1],p[2]*.34,p[2]*.12,0,0,Math.PI*2);ctx.fill();
- const suit=["#a1f7ff","#3796b6","#246080","#a2faff"],dark=["#526caa","#293d70","#1b2c54","#6285bc"];const phase=mode==="playing"?Math.sin(run.elapsed*(12+run.speed*.2))*.17:0;
+ const {suit,dark}=pilots[pilot];const phase=mode==="playing"?Math.sin(run.elapsed*(12+run.speed*.2))*.17:0;
  if(s){box(x,y+.10,z,.49,.32,.82,suit);box(x,y+.34,z-.23,.48,.34,.40,dark);box(x,y+.46,z-.44,.31,.095,.03,["#acfcff","#5eefff","#6ac1ff",null])}
  else{for(const side of [-1,1]){box(x+side*.115,y+.02,z+side*phase,.17,.46,.24,dark);box(x+side*.115,y+.015,z+side*phase-.09,.21,.11,.34,suit);box(x+side*.33,y+.47,z-side*phase,.14,.40,.19,dark)}
  box(x,y+.43,z,.47,.54,.32,suit);box(x,y+.52,z-.19,.28,.23,.12,dark);box(x,y+.71,z-.27,.24,.055,.025,["#e4faff","#a3faff","#61d8ec",null]);box(x,y+1,z,.45,.39,.39,dark);box(x,y+1.12,z-.215,.36,.125,.025,["#aef6ff","#67e8ff","#5a9edc",null]);}
