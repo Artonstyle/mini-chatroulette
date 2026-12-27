@@ -43,18 +43,17 @@
 .wallet-status{color:#a1f2cf;font-weight:650}
 
 
-/* A compact wallet row follows the existing score HUD without resizing the canvas. */
-.hud{gap:4px 12px;padding-bottom:7px}
-.wallet-hud{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;height:31px;padding:0 10px;background:#0b172bdb;border:1px solid #78d6ed42;border-radius:8px;box-shadow:0 3px 12px #0003;backdrop-filter:blur(8px)}
-.wallet-hud-balance{display:flex;align-items:center;gap:6px;min-width:0;color:#83ebf9;white-space:nowrap}
-.wallet-hud-balance svg{width:18px;height:20px;flex:none}
-.wallet-hud .wallet-hud-balance span{font-size:11px;letter-spacing:0;color:#bed3e5}
-.hud .wallet-hud strong{font-size:15px;color:#90f4fa;line-height:1;font-weight:800}
-.hud .wallet-preview{font-size:11px;letter-spacing:0;text-align:right;color:#c0d0e4;white-space:nowrap}
-.hud .wallet-preview.earned{color:#8cf3b6}
-.power{top:142px}
-.overlay{padding-top:147px}
+
+/* Balance belongs to crystals, not a separate HUD row. */
+.hud{gap:12px;padding-bottom:7px;align-items:start}
+.hud .crystal-wallet{display:flex;align-items:center;gap:5px;margin-top:3px;white-space:nowrap;line-height:1.2}
+.hud .crystal-wallet span{font-size:10px;letter-spacing:0;color:#b8cbdc}
+.hud .crystal-wallet strong{font-size:12px;line-height:1.2;color:#8ef6c6;font-weight:800}
+.hud .crystal-wallet[data-sync="pending"] strong{opacity:.7}
+.hud .crystal-wallet[data-sync="credited"] strong{color:#d5ffe8;text-shadow:0 0 9px #65f8ba}
+.power{top:124px}
+.overlay{padding-top:130px}
 .wallet-today{font-size:11px;color:#a8c8d4;margin:8px 0 0}
 @media(max-height:520px) and (orientation:landscape){
- .game-top{height:40px}.hud{top:40px;padding-top:1px;gap:3px 12px}.hud strong{font-size:18px}.wallet-hud{height:25px}.power{top:117px}.overlay{padding-top:122px}
+ .game-top{height:40px}.hud{top:40px;padding-top:1px;gap:12px}.hud strong{font-size:18px}.power{top:109px}.overlay{padding-top:115px}
 }

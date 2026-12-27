@@ -3,7 +3,7 @@ const crypto=require("node:crypto");
 const {createRun,seededRandom,STEP}=require("./public/runner-engine.js");
 const MAX_TICKS=60*60*30, MIN_TICKS=60*30, TTL=2*60*60*1000;
 const validId=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
-function verifyRun(seed,ticks,actions){
+function verifyRun(seed,ticks,actions,partial=false){
  if(!Number.isSafeInteger(ticks)||ticks<MIN_TICKS||ticks>MAX_TICKS||!Array.isArray(actions)||actions.length>12000)return null;
  let prev=-1,same=0;
  for(const a of actions){
@@ -15,8 +15,8 @@ function verifyRun(seed,ticks,actions){
   while(cursor<actions.length&&actions[cursor][0]===tick)s.action(actions[cursor++][1]);
   s.step(STEP);if(s.dead&&tick!==ticks-1)return null;
  }
- if(!s.dead||s.crystals<50||cursor!==actions.length)return null;
- return {score:s.score,crystals:s.crystals,reward:Math.min(100,Math.floor(s.crystals/50))};
+ if((!partial&&!s.dead)||s.crystals<50||cursor!==actions.length)return null;
+ return {dead:s.dead,score:s.score,crystals:s.crystals,reward:Math.min(100,Math.floor(s.crystals/50))};
 }
 module.exports=function attach(app,{url,apikey,token,addressOf,blocked=()=>false,now=Date.now,fetcher=globalThis.fetch}){
  const tickets=new Map(),limits=new Map();
@@ -31,7 +31,7 @@ module.exports=function attach(app,{url,apikey,token,addressOf,blocked=()=>false
   let origin;try{origin=new URL(req.headers.origin)}catch{return res.sendStatus(403)}
   if(origin.host!==req.headers.host||!["http:","https:"].includes(origin.protocol)||req.get("x-galaxy-runner")!=="1"||(req.get("sec-fetch-site")&&req.get("sec-fetch-site")!=="same-origin"))return res.sendStatus(403);
   const b=req.body||{},action=b.action;
-  if(!validId(b.player)||!["start","claim","balance"].includes(action))return res.status(400).json({error:"invalid"});
+  if(!validId(b.player)||!["start","claim","progress","balance"].includes(action))return res.status(400).json({error:"invalid"});
   const player=crypto.createHash("sha256").update("galaxy-wallet:"+b.player).digest("hex"),ip=addressOf(req),at=now();
   prune(limits,x=>x.until<=at);
   if(blocked(ip)||!rate("ip:"+ip,100,at)||!rate("p:"+player,40,at))return res.status(429).json({error:"limit"});
@@ -42,22 +42,29 @@ module.exports=function attach(app,{url,apikey,token,addressOf,blocked=()=>false
    if(action==="start"){
     if(tickets.size>=5000)return res.status(503).json({error:"busy"});
     // Keep a few recent runs so a previous end-of-run submission can finish while a new run starts.
-    const pending=[...tickets].filter(([,v])=>v.player===player&&!v.verified&&!v.busy);
+    const pending=[...tickets].filter(([,v])=>v.player===player&&!v.closed&&!v.busy);
     while(pending.length>=5)tickets.delete(pending.shift()[0]);
     const ticket=crypto.randomBytes(24).toString("hex"),seed=crypto.randomBytes(4).readUInt32LE();
     tickets.set(ticket,{player,seed,started:at});return res.json({ticket,seed});
    }
    const t=tickets.get(b.ticket);
    if(!t||t.player!==player||at-t.started>TTL||t.busy||!Number.isSafeInteger(b.ticks)||b.ticks*STEP>(at-t.started)/1000+1.5)return res.status(400).json({error:"invalid run"});
-   if(t.result)return res.json(t.result);
-   if(!t.verified){
-    if(!rate("claim:"+ip,12,at))return res.status(429).json({error:"limit"});
-    const verified=verifyRun(t.seed,b.ticks,b.actions);
-    if(!verified){tickets.delete(b.ticket);return res.status(400).json({error:"invalid run"})}
-    t.verified=verified;
+   if(!Array.isArray(b.actions)||b.actions.length>12000||b.ticks<MIN_TICKS||b.ticks>MAX_TICKS)return res.status(400).json({error:"invalid run"});
+   // Commit to the previously verified input prefix; later claims cannot rewrite history.
+   const digest=v=>crypto.createHash("sha256").update(JSON.stringify(v)).digest("hex");
+   if(t.checkpoint){
+    const c=t.checkpoint;
+    if(b.ticks<c.ticks||digest(b.actions.filter(a=>Array.isArray(a)&&a[0]<c.ticks))!==c.hash)return res.status(400).json({error:"changed history"});
+    if(t.closed&&b.ticks!==c.ticks)return res.status(400).json({error:"run ended"});
+    if(b.ticks===c.ticks&&t.result)return res.json(t.result);
    }
-   t.busy=true;
-   try{t.result=await store("claim",{player,run:b.ticket,crystals:t.verified.crystals,reward:t.verified.reward});return res.json(t.result)}
+   if(!rate("claim:"+ip,20,at))return res.status(429).json({error:"limit"});
+   const verified=verifyRun(t.seed,b.ticks,b.actions,action==="progress");
+   if(!verified)return res.status(400).json({error:"invalid run"});
+   t.checkpoint={ticks:b.ticks,hash:digest(b.actions)};
+   t.closed=verified.dead;
+   t.result=null;t.busy=true;
+   try{t.result=await store("claim",{player,run:b.ticket,crystals:verified.crystals,reward:verified.reward,live:true});return res.json(t.result)}
    finally{t.busy=false}
   }catch{return res.status(503).json({error:"unavailable"})}
  });
