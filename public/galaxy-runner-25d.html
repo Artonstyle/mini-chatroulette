@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070d1d"><title>Galaxy Runner 2.5D – Galaxy Chatroulette</title><link rel="stylesheet" href="/galaxy-runner-25d.css?v=1"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.min.js"}}</script></head>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070d1d"><title>Galaxy Runner 2.5D – Galaxy Chatroulette</title><link rel="stylesheet" href="/galaxy-runner-25d.css?v=5"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.min.js"}}</script></head>
 <body>
 <main class="game-shell">
   <header class="game-top"><a class="back" id="back" href="/community.html" aria-label="Zum Textchat zurück">‹ Chat</a><div class="game-brand"><span class="game-mark" aria-hidden="true">◈</span> GALAXY <b>RUNNER 2.5D</b></div><button id="pause" class="control pause" type="button" aria-label="Spiel pausieren" disabled>Ⅱ</button></header>
@@ -7,11 +7,18 @@
   <section class="arena" id="arena" aria-label="Spielfeld">
     <canvas id="world" aria-label="Futuristische Laufstrecke mit drei Spuren"></canvas>
     <div id="power" class="power" hidden><span id="powerName"></span><div class="power-meter"><i id="powerFill"></i></div></div>
-    <div class="overlay" id="overlay"><div class="overlay-inner"><div class="eyebrow">GALAXY RUNNER 2.5D · TEST</div><h1 id="overlayTitle">Neon District</h1><p id="overlayText">Laufe durch die Neonstadt, sammle Kristalle und weiche dem Verkehr aus.</p>
+    <div class="overlay" id="overlay"><div class="overlay-inner"><div class="eyebrow">GALAXY RUNNER</div><h1 id="overlayTitle">Neon District</h1><p id="overlayText">Laufe durch die Neonstadt, sammle Kristalle und weiche dem Verkehr aus.</p>
          <div id="result" class="result" hidden><div><small>Punkte</small><strong id="endScore">0</strong></div><div><small>Kristalle</small><strong id="endCrystals">0</strong></div></div>
-         <button id="play" class="play" type="button" disabled>Spiel wird geladen …</button><button id="leaderboard" class="secondary" type="button">Bestenliste</button>
+         <button id="play" class="play" type="button" disabled>Spiel wird geladen …</button><button id="leaderboard" class="secondary" type="button">🏆 Rangliste</button>
          <p id="how" class="how">Wischen: links/rechts · hoch springen · runter gleiten. Am PC: Pfeiltasten. <a href="/runner-25d-credits.html" target="_blank" rel="noopener">Assets</a></p>
-         <div id="scores" class="scores" hidden><h2>Deine besten Läufe</h2><p class="local-note">Auf diesem Gerät gespeichert.</p><ol id="scoreList"></ol><button id="closeScores" class="secondary" type="button">Zurück</button></div>
+         <p id="rankStatus" class="rank-status" role="status" hidden></p>
+         <div id="scores" class="scores" hidden>
+           <h2>🏆 Rangliste</h2>
+           <div class="rank-tabs" role="group" aria-label="Zeitraum"><button data-rank-period="day" type="button" aria-pressed="false">Heute</button><button data-rank-period="week" type="button" aria-pressed="false">Woche</button><button data-rank-period="all" type="button" aria-pressed="true">Gesamt</button><button data-rank-period="local" type="button" aria-pressed="false">Meine Läufe</button></div>
+           <p id="rankMine" class="rank-mine" hidden></p><p id="rankNote" class="local-note" role="status"></p><ol id="scoreList"></ol>
+           <details id="rankSettings"><summary>Eigene Teilnahme</summary><label class="rank-label" for="rankName">Öffentlicher Spielername</label><input id="rankName" maxlength="24" autocomplete="off" placeholder="Dein Nickname"><label class="rank-consent"><input id="rankOptIn" type="checkbox"> Neue Rekorde automatisch veröffentlichen</label><p class="local-note">Öffentlich: Nickname, Punkte und Kristalle. Keine Chatdaten. Teilnahme freiwillig.</p><button id="rankSave" class="secondary" type="button">Speichern</button><button id="rankDelete" class="rank-delete" type="button">Meine Online-Rekorde löschen</button><p id="rankSettingsStatus" role="status" class="local-note"></p></details>
+           <button id="closeScores" class="secondary" type="button">Zurück</button>
+         </div>
     </div></div>
   </section>
   <nav class="game-controls" aria-label="Spielsteuerung">
@@ -20,4 +27,5 @@
      <button class="control" data-action="slide" type="button" aria-label="Gleiten"><span>↓</span><small>Gleiten</small></button>
      <button class="control" data-action="right" type="button" aria-label="Rechts"><span>→</span><small>Rechts</small></button>
   </nav>
-</main><script type="module" src="/galaxy-runner-25d.js?v=4"></script></body></html>
+</main><script type="module" src="/galaxy-runner-25d.js?v=5"></script></body></html>
+

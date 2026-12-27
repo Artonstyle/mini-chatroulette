@@ -80,12 +80,47 @@ const fmt=n=>n.toLocaleString("de-DE");
 function setHud(){ $("score").textContent=fmt(run.score);$("crystals").textContent=fmt(run.crystals);$("best").textContent=fmt(Math.max(scoreHistory[0]?.score||0,run.score));const active=Object.entries(run.power).filter(([k,v])=>v>0);$("power").hidden=!active.length;if(active.length){$("powerName").textContent=active.map(([k])=>POWER[k].name).join(" · ");let [k,t]=active[0];$("powerFill").style.width=100*t/POWER[k].duration+"%";}}
 function saveScore(){if(!run.score)return;scoreHistory=normalizeScores([...scoreHistory,{score:run.score,crystals:run.crystals}]);try{localStorage.setItem(SCORE_KEY,JSON.stringify(scoreHistory))}catch{}}
 function openOverlay(next,title,copy,button){mode=next;$("overlay").hidden=false;$("overlayTitle").textContent=title;$("overlayText").textContent=copy;$("play").textContent=button;$("result").hidden=next!=="over";$("scores").hidden=true;$("leaderboard").hidden=false;$("how").hidden=false;$("play").hidden=false;$("pause").disabled=true;if(next==="over"){$("endScore").textContent=fmt(run.score);$("endCrystals").textContent=fmt(run.crystals)}dirty=true;}
-function begin(){if(mode!=="paused")run=createRun();mode="playing";$("overlay").hidden=true;$("pause").disabled=false;last=performance.now();setHud();dirty=true;}
+function begin(){if(mode!=="paused"){run=createRun();startRankRun(run)}mode="playing";$("rankStatus").hidden=true;$("overlay").hidden=true;$("pause").disabled=false;last=performance.now();setHud();dirty=true;}
 function pause(){if(mode==="playing")openOverlay("paused","Pause","Bereit für die nächste Runde?","Weiterspielen")}
-function end(){saveScore();setHud();openOverlay("over","Lauf beendet","Schaffst du einen neuen Rekord?","Noch einmal")}
+function end(){saveScore();setHud();openOverlay("over","Lauf beendet","Schaffst du einen neuen Rekord?","Noch einmal");void publishRun(run)}
 $("play").onclick=begin;$("pause").onclick=pause;
-$("leaderboard").onclick=()=>{$("scores").hidden=false;$("leaderboard").hidden=true;$("play").hidden=true;$("how").hidden=true;const items=scoreHistory.map((x,i)=>{const li=document.createElement("li"),label=document.createElement("span"),score=document.createElement("strong");label.textContent=(i+1)+". · "+x.crystals+" Kristalle";score.textContent=fmt(x.score);li.append(label,score);return li});if(!items.length){const li=document.createElement("li");li.textContent="Noch keine Läufe abgeschlossen.";items.push(li)}$("scoreList").replaceChildren(...items)};
-$("closeScores").onclick=()=>{$("scores").hidden=true;$("leaderboard").hidden=false;$("play").hidden=false;$("how").hidden=false;};
+
+const RANK_KEY="galaxy-runner-rank-v1";
+let rankPrefs={player:"",nickname:"",enabled:false};
+try{const saved=JSON.parse(localStorage.getItem(RANK_KEY)||"null");if(saved&&typeof saved.player==="string"&&/^[a-f0-9]{64}$/.test(saved.player))rankPrefs={player:saved.player,nickname:typeof saved.nickname==="string"?saved.nickname.slice(0,24):"",enabled:saved.enabled===true}}catch{}
+if(!rankPrefs.player){try{rankPrefs.player=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,"0")).join("")}catch{}}
+function saveRankPrefs(){try{localStorage.setItem(RANK_KEY,JSON.stringify(rankPrefs));return true}catch{return false}}
+saveRankPrefs();
+let rankPeriod="all",rankRequest=0;
+function rankStatus(message){$("rankStatus").textContent=message;$("rankStatus").hidden=!message;}
+async function rankApi(action,extra={}){if(!rankPrefs.player)throw Error("Kein Spielerschlüssel");const r=await fetch("/api/runner-ranking",{method:"POST",headers:{"Content-Type":"application/json","x-galaxy-runner":"1"},body:JSON.stringify({action,player:rankPrefs.player,...extra}),signal:AbortSignal.timeout(11000)});if(!r.ok)throw Error("Rangliste nicht erreichbar");return r.json()}
+function startRankRun(s){if(rankPrefs.enabled){s.rankNickname=rankPrefs.nickname;s.rankTicket=rankApi("start").then(v=>v.ticket).catch(()=>null)}}
+async function publishRun(s){
+ if(!s.score||!rankPrefs.enabled||!s.rankTicket)return;
+ if(run===s&&mode==="over")rankStatus("Online-Rekord wird geprüft …");
+ try{const ticket=await s.rankTicket;if(!ticket||!rankPrefs.enabled)throw Error("Keine Verbindung");await rankApi("submit",{ticket,nickname:s.rankNickname,score:s.score,crystals:s.crystals,elapsed:s.elapsed});if(run===s&&mode==="over")rankStatus("Online-Rekord aktualisiert.");if(!$("scores").hidden&&rankPeriod!=="local")void loadRanking(rankPeriod)}
+ catch{if(run===s&&mode==="over")rankStatus("Online-Speicherung nicht möglich. Dein Lauf bleibt lokal gespeichert.")}
+}
+function rankRow(x,i,local=false){const li=document.createElement("li"),left=document.createElement("span"),name=document.createElement("b"),detail=document.createElement("small"),points=document.createElement("strong");const rank=local?i+1:x.rank;name.textContent=(rank<=3?["🥇","🥈","🥉"][rank-1]:rank+".")+" "+(local?"Lauf":x.nickname)+(x.mine?" · Du":"");detail.textContent=fmt(x.crystals)+" Kristalle";points.textContent=fmt(x.score);left.append(name,detail);li.append(left,points);if(x.mine)li.classList.add("rank-self");return li}
+async function loadRanking(period){
+ rankPeriod=period;const request=++rankRequest;$("rankMine").hidden=true;$("scoreList").replaceChildren();
+ document.querySelectorAll("[data-rank-period]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.rankPeriod===period)));
+ if(period==="local"){$("rankNote").textContent=scoreHistory.length?"Auf diesem Gerät gespeichert.":"Noch keine abgeschlossenen Läufe."; $("scoreList").replaceChildren(...scoreHistory.map((x,i)=>rankRow(x,i,true)));return}
+ $("rankNote").textContent="Rangliste wird geladen …";
+ try{const data=await rankApi("list",{period});if(request!==rankRequest)return;const top=Array.isArray(data.top)?data.top:[];$("scoreList").replaceChildren(...top.map((x,i)=>rankRow(x,i)));$("rankNote").textContent=top.length?"Top 100 · beste Punktzahl je Spieler":"Noch keine Rekorde. Sei der Erste!";if(data.me){$("rankMine").textContent="Dein Platz: "+fmt(data.me.rank)+" · "+fmt(data.me.score)+" Punkte";$("rankMine").hidden=false}}
+ catch{if(request===rankRequest)$("rankNote").textContent="Online-Rangliste momentan nicht erreichbar."}
+}
+$("rankName").value=rankPrefs.nickname;$("rankOptIn").checked=rankPrefs.enabled;
+$("rankSave").onclick=()=>{const nickname=$("rankName").value.normalize("NFKC").trim().replace(/\s+/gu," "),enabled=$("rankOptIn").checked;
+ if(enabled&&(nickname.length<2||nickname.length>24||!/^[\p{L}\p{N} _.-]+$/u.test(nickname))){$("rankSettingsStatus").textContent="Bitte 2–24 Zeichen: Buchstaben, Zahlen, Leerzeichen, . _ -";return}
+ const previous=rankPrefs;rankPrefs={...rankPrefs,nickname,enabled};if(!saveRankPrefs()){rankPrefs=previous;$("rankSettingsStatus").textContent="Teilnahme nicht gespeichert. Browserspeicher nicht verfügbar.";return}
+ $("rankSettingsStatus").textContent=enabled?"Aktiv. Dein nächster neuer Lauf zählt online.":"Teilnahme deaktiviert. Bisherige Online-Rekorde bleiben erhalten.";};
+$("rankDelete").onclick=async()=>{if(!confirm("Alle deine Online-Rekorde löschen? Lokale Läufe bleiben erhalten."))return;$("rankDelete").disabled=true;
+ try{await rankApi("delete");rankPrefs.enabled=false;saveRankPrefs();$("rankOptIn").checked=false;$("rankSettingsStatus").textContent="Online-Rekorde gelöscht. Teilnahme ausgeschaltet.";void loadRanking(rankPeriod)}
+ catch{$("rankSettingsStatus").textContent="Löschen momentan nicht möglich. Bitte erneut versuchen."}finally{$("rankDelete").disabled=false}};
+document.querySelectorAll("[data-rank-period]").forEach(b=>b.onclick=()=>void loadRanking(b.dataset.rankPeriod));
+$("leaderboard").onclick=()=>{$("scores").hidden=false;$("leaderboard").hidden=true;$("play").hidden=true;$("how").hidden=true;$("rankStatus").hidden=true;$("result").hidden=true;$("overlayTitle").hidden=true;$("overlayText").hidden=true;$("rankSettings").open=!rankPrefs.enabled;void loadRanking("all")};
+$("closeScores").onclick=()=>{++rankRequest;$("scores").hidden=true;$("leaderboard").hidden=false;$("play").hidden=false;$("how").hidden=false;$("overlayTitle").hidden=false;$("overlayText").hidden=false;$("result").hidden=mode!=="over";};
 function action(a){if(mode==="playing"){run.action(a);dirty=true}}
 document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("pointerdown",e=>{e.preventDefault();action(b.dataset.action)}));
 document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",e=>{if(e.detail===0)action(b.dataset.action)}));
@@ -252,3 +287,4 @@ window.addEventListener('resize',resize3D);if(window.ResizeObserver)new ResizeOb
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();$( 'overlayText').textContent='Grafikverbindung verloren. Bitte Seite neu laden.'; $('play').disabled=true});
 resize3D();$('play').disabled=false;$('play').textContent='Spiel starten';setHud();
 let hudLast=0;function frame(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;if(mode==='playing'){run.step(dt);if(run.dead)end();if(now-hudLast>90){setHud();hudLast=now}dirty=true}if(dirty){updateScene();dirty=false}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+
