@@ -409,3 +409,27 @@
 #runnerDialog::backdrop{background:#020612d9}
 #runnerFrame{display:block;width:100%;height:100%;border:0;background:#060b17}
 @media(max-width:730px){#runnerDialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0;margin:0}}
+
+
+/* Empty roster — a calm Galaxy constellation, not a loading indicator. */
+.roster-empty{position:relative;isolation:isolate;text-align:center;margin:14px 0 0;padding:16px 14px 18px;border:1px solid color-mix(in srgb,var(--ice) 19%,var(--line));border-radius:18px;background:radial-gradient(ellipse at 50% 12%,color-mix(in srgb,var(--ice) 11%,var(--bg)),transparent 68%),linear-gradient(155deg,var(--panel),var(--bg));overflow:hidden}
+.roster-galaxy-art{width:100%;max-width:260px;height:120px;position:relative;margin:0 auto 6px;isolation:isolate;pointer-events:none}
+.roster-galaxy-stars{position:absolute;inset:0;background:radial-gradient(circle at 12% 27%,#9ddbff 0 1px,transparent 2px),radial-gradient(circle at 84% 15%,#d7c6ff 0 1px,transparent 2px),radial-gradient(circle at 91% 65%,#8ce8fb 0 1px,transparent 2px),radial-gradient(circle at 19% 75%,#c4b8ff 0 1px,transparent 2px),radial-gradient(circle at 38% 8%,#8ce8fb 0 1px,transparent 2px),radial-gradient(circle at 69% 88%,#8ce8fb 0 1px,transparent 2px);opacity:.7}
+.roster-galaxy-halo{position:absolute;left:50%;top:51%;width:180px;height:108px;transform:translate(-50%,-50%);background:radial-gradient(ellipse,color-mix(in srgb,var(--ice) 23%,transparent),transparent 71%);filter:blur(8px)}
+.roster-galaxy-planet{position:absolute;left:50%;top:51%;width:84px;height:84px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(ellipse at 29% 21%,#d9faff 0%,#8ce9ff 7%,#3e94cb 21%,#344b8a 48%,#202c59 69%,#0a1427 88%);box-shadow:0 0 0 1px #8ceaff75,0 0 23px #55cfff50,inset -12px -9px 16px #041327bb;overflow:hidden}
+.roster-galaxy-planet i,.roster-galaxy-planet b{position:absolute;width:135%;height:28px;left:-18%;top:23%;border-radius:50%;transform:rotate(-25deg);background:linear-gradient(180deg,transparent,#a5daff45,transparent);filter:blur(2px)}
+.roster-galaxy-planet b{top:55%;height:18px;background:linear-gradient(180deg,transparent,#ad9dff65,transparent)}
+.roster-galaxy-path{position:absolute;left:50%;top:51%;width:148px;height:50px;border:1px solid #8ce8ff70;border-top-color:#a6e9ff30;border-bottom:2px solid #bdf6ffb5;border-radius:50%;transform:translate(-50%,-50%) rotate(-23deg);box-shadow:0 3px 8px #64deff22}
+.roster-galaxy-message{position:absolute;min-width:45px;height:33px;padding:8px 8px;display:grid;align-content:center;gap:4px;border:1px solid #b4e8ff80;border-radius:11px;background:linear-gradient(150deg,#36586dcc,#172c49ee);box-shadow:0 5px 16px #0005,0 0 14px #76eaff29;backdrop-filter:blur(5px)}
+.roster-galaxy-message i{width:25px;height:3px;background:#aeeaff;border-radius:9px;opacity:.9}.roster-galaxy-message i+i{width:16px;opacity:.65}
+.roster-galaxy-message:after{content:"";position:absolute;bottom:-4px;left:10px;width:7px;height:7px;transform:rotate(45deg);background:#223b53;border-bottom:1px solid #b4e8ff80;border-right:1px solid #b4e8ff80}
+.roster-galaxy-message-left{left:calc(50% - 105px);top:23px;transform:rotate(-7deg);animation:galaxyMessageFloat 5s ease-in-out infinite}
+.roster-galaxy-message-right{right:calc(50% - 105px);top:66px;transform:rotate(7deg);background:linear-gradient(150deg,#574878e8,#27324eee);border-color:#d6b9ff85;animation:galaxyMessageFloat 5s ease-in-out -2.5s infinite reverse}
+.roster-galaxy-message-right i{background:#e5ccff}.roster-galaxy-message-right:after{left:auto;right:9px;background:#34385b;border-color:#d6b9ff85}
+.roster-galaxy-spark{position:absolute;color:#c9f8ff;text-shadow:0 0 9px #8ceaff;animation:galaxySparkPulse 4s ease-in-out infinite}.roster-galaxy-spark-one{left:calc(50% + 63px);top:5px;font-size:17px}.roster-galaxy-spark-two{left:calc(50% - 69px);bottom:4px;font-size:14px;animation-delay:-2s}
+.roster-empty h3{color:var(--text);font-size:15px;font-weight:720;letter-spacing:-.14px;margin:0;line-height:1.35}
+.roster-empty .runner-entry{margin-top:13px;border-color:color-mix(in srgb,var(--ice) 32%,var(--line));background:linear-gradient(125deg,color-mix(in srgb,var(--ice) 14%,var(--panel)),var(--bg));padding:10px 13px;border-radius:11px;min-height:42px}
+@keyframes galaxyMessageFloat{0%,100%{translate:0 0}50%{translate:0 -5px}}
+@keyframes galaxySparkPulse{0%,100%{opacity:.55;scale:.85}50%{opacity:1;scale:1.12}}
+@media(max-width:340px){.roster-empty{padding-inline:8px}.roster-empty h3{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.roster-galaxy-message,.roster-galaxy-spark{animation:none}}
