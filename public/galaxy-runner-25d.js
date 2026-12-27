@@ -14,15 +14,15 @@ let w=0,h=0,f=0,horizon=0,dpr=1,run=createRun(),mode="ready",last=performance.no
 const SCORE_KEY="galaxy-runner-25d-local-v1";
 try{scoreHistory=normalizeScores(JSON.parse(localStorage.getItem(SCORE_KEY)||"[]"))}catch{}
 const fmt=n=>n.toLocaleString("de-DE");
-function setHud(){ $("score").textContent=fmt(run.score);$("crystals").textContent=fmt(run.crystals);$("best").textContent=fmt(Math.max(scoreHistory[0]?.score||0,run.score));const active=Object.entries(run.power).filter(([k,v])=>v>0);$("power").hidden=!active.length;if(active.length){$("powerName").textContent=active.map(([k])=>POWER[k].name).join(" · ");let [k,t]=active[0];$("powerFill").style.width=100*t/POWER[k].duration+"%";}}
+function setHud(){ updateWalletHud();$("score").textContent=fmt(run.score);$("crystals").textContent=fmt(run.crystals);$("best").textContent=fmt(Math.max(scoreHistory[0]?.score||0,run.score));const active=Object.entries(run.power).filter(([k,v])=>v>0);$("power").hidden=!active.length;if(active.length){$("powerName").textContent=active.map(([k])=>POWER[k].name).join(" · ");let [k,t]=active[0];$("powerFill").style.width=100*t/POWER[k].duration+"%";}}
 function saveScore(){if(!run.score)return;scoreHistory=normalizeScores([...scoreHistory,{score:run.score,crystals:run.crystals}]);try{localStorage.setItem(SCORE_KEY,JSON.stringify(scoreHistory))}catch{}}
-function openOverlay(next,title,copy,button){mode=next;$("overlay").hidden=false;$("overlayTitle").textContent=title;$("overlayText").textContent=copy;$("play").textContent=button;$("result").hidden=next!=="over";$("scores").hidden=true;$("leaderboard").hidden=false;$("how").hidden=false;$("play").hidden=false;$("pause").disabled=true;if(next==="over"){$("endScore").textContent=fmt(run.score);$("endCrystals").textContent=fmt(run.crystals)}dirty=true;}
+function openOverlay(next,title,copy,button){mode=next;$("overlay").hidden=false;$("overlayTitle").textContent=title;$("overlayText").textContent=copy;$("play").textContent=button;$("result").hidden=next!=="over";$("scores").hidden=true;$("leaderboard").hidden=false;$("how").hidden=false;$("play").hidden=false;$("pause").disabled=true;if(next==="over"){$("endScore").textContent=fmt(run.score);$("endCrystals").textContent=fmt(run.crystals)}updateWalletHud();dirty=true;}
 async function begin(){
  if(mode==="starting"||mode==="playing")return;
  if(mode!=="paused"){
   mode="starting";$("play").disabled=true;$("play").textContent="Start …";$("walletStatus").hidden=true;
   const ticket=await walletApi("start",{},3500).catch(()=>null);
-  run=ticket?createRun(seededRandom(ticket.seed)):createRun();run.walletTicket=ticket?.ticket||null;run.ticks=0;run.actions=[];
+  run=ticket?createRun(seededRandom(ticket.seed)):createRun();run.walletTicket=ticket?.ticket||null;run.ticks=0;run.actions=[];run.rewardState="";
   startRankRun(run);accumulator=0;$("play").disabled=false;
  }
  mode="playing";$("rankStatus").hidden=true;$("overlay").hidden=true;$("pause").disabled=false;last=performance.now();setHud();dirty=true;
@@ -37,24 +37,40 @@ try{const saved=JSON.parse(localStorage.getItem(RANK_KEY)||"null");if(saved&&typ
 if(!rankPrefs.player){try{rankPrefs.player=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,"0")).join("")}catch{}}
 function saveRankPrefs(){try{localStorage.setItem(RANK_KEY,JSON.stringify(rankPrefs));return true}catch{return false}}
 saveRankPrefs();
-let walletBalance=null;
+let walletBalance=null,walletToday=null,walletReads=0,walletClaims=0;
 async function walletApi(action,extra={},timeout=11000){
  if(!rankPrefs.player||!saveRankPrefs())throw Error("Spielerschlüssel nicht speicherbar");
  const r=await fetch("/api/runner-wallet",{method:"POST",headers:{"Content-Type":"application/json","x-galaxy-runner":"1"},body:JSON.stringify({action,player:rankPrefs.player,...extra}),signal:AbortSignal.timeout(timeout)});
  if(!r.ok)throw Error("Guthaben momentan nicht erreichbar");return r.json();
 }
-function updateWallet(data){walletBalance=data.balance;$("walletBalance").textContent=fmt(data.balance)+" 💎";$("walletToday").textContent=fmt(data.today)+" / 100 heute";}
+function updateWallet(data){if(!Number.isSafeInteger(data.balance)||data.balance<0||!Number.isSafeInteger(data.today)||data.today<0)return;walletBalance=data.balance;walletToday=data.today;$("walletBalance").textContent=fmt(data.balance);$("walletToday").textContent=fmt(data.today)+" / 100 heute verdient";updateWalletHud()}
+function updateWalletHud(){
+ const el=$("walletPreview");let value="",active=false;
+ if(mode==="playing"||mode==="paused"){
+  if(!run.walletTicket)value="Offline";
+  else if(run.ticks>108000)value="Über 30 Min.";
+  else if(walletToday===null)value="Belohnung offen";
+  else if(walletToday>=100)value="Tageslimit erreicht";
+  else{const possible=run.ticks>=1800?Math.min(100-walletToday,Math.floor(run.crystals/50)):0;value="Vorschau: +"+fmt(possible);active=possible>0}
+ }else if(mode==="over"){value=run.rewardState||"Wird geprüft …";active=run.rewardConfirmed===true}
+ else value=walletToday===null?"—":fmt(walletToday)+" / 100 heute";
+ if(el.textContent!==value)el.textContent=value;el.classList.toggle("earned",active);
+}
+function refreshWallet(){
+ const seq=++walletReads;if(walletClaims)return;
+ walletApi("balance").then(data=>{if(seq===walletReads&&!walletClaims)updateWallet(data)}).catch(()=>{if(seq===walletReads&&walletBalance===null){$("walletBalance").textContent="—";$("walletToday").textContent="Nicht erreichbar";updateWalletHud()}});
+}
 function walletMessage(message){$("walletStatus").textContent=message;$("walletStatus").hidden=!message}
 async function claimWallet(s){
- if(!s.walletTicket){if(run===s&&mode==="over")walletMessage("Offline-Lauf · kein Guthaben.");return}
- if(s.ticks>108000){if(run===s&&mode==="over")walletMessage("Guthaben nur für Läufe bis 30 Minuten. Lokaler Rekord bleibt.");return}
- if(s.ticks<1800||s.crystals<50){if(run===s&&mode==="over")walletMessage("Kein Guthaben: mindestens 30 Sek. und 50 Kristalle pro Lauf.");return}
+ if(!s.walletTicket){s.rewardState="Offline";if(run===s&&mode==="over")walletMessage("Offline-Lauf · kein Guthaben.");updateWalletHud();return}
+ if(s.ticks>108000){s.rewardState="Über 30 Min.";if(run===s&&mode==="over")walletMessage("Guthaben nur für Läufe bis 30 Minuten. Lokaler Rekord bleibt.");updateWalletHud();return}
+ if(s.ticks<1800||s.crystals<50){s.rewardState="Keine Gutschrift";if(run===s&&mode==="over")walletMessage("Kein Guthaben: mindestens 30 Sek. und 50 Kristalle pro Lauf.");updateWalletHud();return}
  if(run===s&&mode==="over")walletMessage("Kristalle werden geprüft …");
- try{const data=await walletApi("claim",{ticket:s.walletTicket,ticks:s.ticks,actions:s.actions});updateWallet(data);
+ ++walletReads;++walletClaims;try{const data=await walletApi("claim",{ticket:s.walletTicket,ticks:s.ticks,actions:s.actions});s.rewardConfirmed=data.credited>0;s.rewardState=data.credited>0?"+"+fmt(data.credited)+" gutgeschrieben":"Tageslimit erreicht";updateWallet(data);
  if(run===s&&mode==="over")walletMessage(data.credited>0?"+"+fmt(data.credited)+" 💎 Guthaben verdient!":"Tageslimit erreicht – 100 💎.");
- }catch{if(run===s&&mode==="over")walletMessage("Guthaben konnte nicht gutgeschrieben werden. Dein lokaler Rekord bleibt.")}
+ }catch{s.rewardState="Nicht gutgeschrieben";if(run===s&&mode==="over")walletMessage("Guthaben konnte nicht gutgeschrieben werden. Dein lokaler Rekord bleibt.")}finally{--walletClaims;updateWalletHud();if(!walletClaims)refreshWallet()}
 }
-walletApi("balance").then(updateWallet).catch(()=>{$("walletBalance").textContent="—";$("walletToday").textContent="Nicht erreichbar"});
+refreshWallet();document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshWallet()});
 let rankPeriod="all",rankRequest=0;
 function rankStatus(message){$("rankStatus").textContent=message;$("rankStatus").hidden=!message;}
 async function rankApi(action,extra={}){if(!rankPrefs.player)throw Error("Kein Spielerschlüssel");const r=await fetch("/api/runner-ranking",{method:"POST",headers:{"Content-Type":"application/json","x-galaxy-runner":"1"},body:JSON.stringify({action,player:rankPrefs.player,...extra}),signal:AbortSignal.timeout(11000)});if(!r.ok)throw Error("Rangliste nicht erreichbar");return r.json()}
@@ -254,4 +270,5 @@ window.addEventListener('resize',resize3D);if(window.ResizeObserver)new ResizeOb
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();$( 'overlayText').textContent='Grafikverbindung verloren. Bitte Seite neu laden.'; $('play').disabled=true});
 resize3D();$('play').disabled=false;$('play').textContent='Spiel starten';setHud();
 let hudLast=0;function frame(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;if(mode==='playing'){accumulator+=dt;while(accumulator>=STEP&&!run.dead){run.step(STEP);run.ticks++;accumulator-=STEP}if(run.dead)end();if(now-hudLast>90){setHud();hudLast=now}dirty=true}if(dirty){updateScene();dirty=false}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+
 
