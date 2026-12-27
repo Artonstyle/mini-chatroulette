@@ -8,10 +8,11 @@ const [facadeImage,roadImage]=await Promise.all(["/runner-facades.webp","/runner
 const LANE=1.12, FAR=75, laneScale=2.0, Z=1.4, POWER={magnet:{name:"Magnetfeld",duration:10,color:"#f5a8ff"},shield:{name:"Energieschild",duration:12,color:"#79f9d1"}};
 const crystalY=(s,i)=>.90+Math.sin(s.elapsed*4+i.z)*.10;
 const crystalContact=(s,x,y,z)=>Math.abs(x-s.x*laneScale)<.43&&Math.abs(z)<.30&&y>=s.jump*.95-.08&&y<=s.jump*.95+(s.slide>0?.72:1.75);
+const runPose=phase=>{const step=Math.floor(phase*8)%8;const slot=step%4,index=[0,2,1,3][slot],flip=slot!==0;return {index,mirror:flip!==(step>=4)}};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const choose=(arr,rng)=>arr[Math.min(arr.length-1,Math.floor(rng()*arr.length))];
 function createRun(rng=Math.random){
-  const s={rng, lane:1,x:0,jump:0,jumpVelocity:0,slide:0,distance:0,crystals:0,score:0,speed:14,items:[],spawnIn:0,rows:0,power:{magnet:0,shield:0},pickups:[],elapsed:0,dead:false,hitFlash:0};
+  const s={rng, lane:1,x:0,jump:0,jumpVelocity:0,slide:0,distance:0,crystals:0,score:0,speed:14,items:[],spawnIn:0,rows:0,power:{magnet:0,shield:0},pickups:[],stride:0,elapsed:0,dead:false,hitFlash:0};
   function spawn(z){const safe=Math.floor(rng()*3),others=[0,1,2].filter(l=>l!==safe),count=s.rows>7&&rng()<.34?2:1,blocked=count===2?others:[choose(others,rng)];
     for(const lane of blocked)s.items.push({kind:choose(["block","jump","slide"],rng),lane,z});
     // Every obstacle row leaves at least one unobstructed route; crystals guide that route.
@@ -34,7 +35,7 @@ function createRun(rng=Math.random){
     if(s.spawnIn<=0){spawn(FAR);s.spawnIn+=Math.max(20,s.speed*1.22)}
     s.x+=( (s.lane-1)*LANE-s.x)*Math.min(1,dt*14);
     if(s.jump>0){s.jump+=s.jumpVelocity*dt;s.jumpVelocity-=20*dt;if(s.jump<=0){s.jump=0;s.jumpVelocity=0}}
-    s.slide=Math.max(0,s.slide-dt);s.hitFlash=Math.max(0,s.hitFlash-dt);
+    s.slide=Math.max(0,s.slide-dt);if(s.jump===0&&s.slide===0)s.stride+=dt*(1.55+(s.speed-14)*.052);s.hitFlash=Math.max(0,s.hitFlash-dt);
     for(const k in s.power)s.power[k]=Math.max(0,s.power[k]-dt);
     s.pickups=s.pickups.filter(p=>s.elapsed-p.time<.46);
     function collect(item,x,y,z){item.used=true;s.crystals++;s.pickups.push({x,y,z,time:s.elapsed});}
@@ -150,16 +151,19 @@ const shadowMat=new THREE.MeshBasicMaterial({map:contact,transparent:true,depthW
 const shadow=mesh(scene,new THREE.PlaneGeometry(1.7,2.0),shadowMat,0,.025,0);shadow.rotation.x=-Math.PI/2;
 const player=new THREE.Group();scene.add(player);
 // The original character is rendered as a camera-facing transparent animated sprite.
-const spriteImage=await new Promise((resolve,reject)=>{let i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error("Avatar konnte nicht geladen werden"));i.src="/runner-avatar-atlas.webp?v=1"}).catch(e=>{document.getElementById("overlayText").textContent="Avatar konnte nicht geladen werden. Bitte neu laden.";throw e});
-const avatarTexture=new THREE.Texture(spriteImage);avatarTexture.colorSpace=THREE.SRGBColorSpace;avatarTexture.needsUpdate=true;avatarTexture.minFilter=THREE.LinearFilter;avatarTexture.magFilter=THREE.LinearFilter;avatarTexture.generateMipmaps=false;
-const avatarMaterial=new THREE.SpriteMaterial({map:avatarTexture,transparent:true,alphaTest:.03,depthWrite:false,toneMapped:false});
+const avatarImage=src=>new Promise((resolve,reject)=>{let i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error("Avatar konnte nicht geladen werden: "+src));i.src=src});
+const [spriteImage,runSpriteImage]=await Promise.all([avatarImage("/runner-avatar-atlas.webp?v=1"),avatarImage("/runner-avatar-stride.webp?v=2")]).catch(e=>{document.getElementById("overlayText").textContent="Avatar konnte nicht geladen werden. Bitte neu laden.";throw e});
+function spriteTexture(img){const t=new THREE.Texture(img);t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;t.minFilter=THREE.LinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;return t}
+const poseTexture=spriteTexture(spriteImage),runTexture=spriteTexture(runSpriteImage);
+const avatarMaterial=new THREE.SpriteMaterial({map:runTexture,transparent:true,alphaTest:.03,depthWrite:false,toneMapped:false});
 const avatar=new THREE.Sprite(avatarMaterial);avatar.center.set(.5,0);player.add(avatar);avatar.renderOrder=3;
-// Exact image-pixel rectangles for each pose; no padding between poses is sampled.
-const avatarFrames=[{"x":45,"y":29,"w":247,"h":583,"anchor":0.543,"height":2.16},{"x":367,"y":29,"w":234,"h":573,"anchor":0.494,"height":2.16},{"x":673,"y":29,"w":232,"h":576,"anchor":0.509,"height":2.16},{"x":1000,"y":29,"w":220,"h":574,"anchor":0.477,"height":2.16},{"x":43,"y":655,"w":247,"h":559,"anchor":0.51,"height":2.16},{"x":372,"y":655,"w":221,"h":566,"anchor":0.455,"height":2.16},{"x":637,"y":680,"w":287,"h":407,"anchor":0.547,"height":1.62},{"x":943,"y":800,"w":285,"h":385,"anchor":0.54,"height":1.32}];
-let avatarFrame=-1;
-function showAvatar(frame){if(frame===avatarFrame)return;avatarFrame=frame;const f=avatarFrames[frame],iw=spriteImage.width,ih=spriteImage.height;
- avatarTexture.repeat.set(f.w/iw,f.h/ih);avatarTexture.offset.set(f.x/iw,1-(f.y+f.h)/ih);
- const height=f.height;avatar.scale.set(height*f.w/f.h,height,1);avatar.center.set(f.anchor,0);
+// Four distinct half-stride poses. Mirroring the second half guarantees both legs perform every phase.
+const strideFrames=[{"x":184,"y":16,"w":300,"h":616,"anchor":0.578,"height":2.156},{"x":750,"y":17,"w":273,"h":592,"anchor":0.544,"height":2.072},{"x":204,"y":640,"w":280,"h":610,"anchor":0.541,"height":2.135},{"x":731,"y":640,"w":311,"h":609,"anchor":0.582,"height":2.132}];
+const actionFrames=[{"x":637,"y":680,"w":287,"h":407,"anchor":0.547,"height":1.62},{"x":943,"y":800,"w":285,"h":385,"anchor":0.54,"height":1.32}];
+let avatarFrame="";
+function showAvatar(frame,mirror=false,action=false){const key=`${action}:${frame}:${mirror}`;if(key===avatarFrame)return;avatarFrame=key;const f=(action?actionFrames:strideFrames)[frame],tex=action?poseTexture:runTexture,iw=tex.image.width,ih=tex.image.height;
+ avatarMaterial.map=tex;tex.repeat.set((mirror?-1:1)*f.w/iw,f.h/ih);tex.offset.set((mirror?f.x+f.w:f.x)/iw,1-(f.y+f.h)/ih);
+ avatar.scale.set(f.height*f.w/f.h,f.height,1);avatar.center.set(mirror?1-f.anchor:f.anchor,0);
 }
 const flyingCars=[];
 const carTemplate=carAsset.scene;let carBounds=new THREE.Box3().setFromObject(carTemplate),carSize=carBounds.getSize(new THREE.Vector3()),carCenter=carBounds.getCenter(new THREE.Vector3());
@@ -194,8 +198,10 @@ function updateScene(){
  const sliding=run.slide>0,jumping=run.jump>0;
  const x=run.x*laneScale,t=run.elapsed*12;
  player.position.set(x,run.jump*.95,0);
- const pose=sliding?7:jumping?6:Math.floor(run.distance*.68)%6;
- showAvatar(pose);avatar.position.set(0,0,0);avatarMaterial.rotation=(run.lane-1-run.x/LANE)*-.075;
+ const pose=runPose(run.stride),phase=run.stride*Math.PI*2;
+ if(sliding||jumping)showAvatar(sliding?1:0,false,true);else showAvatar(pose.index,pose.mirror);
+ avatar.position.set(sliding||jumping?0:Math.sin(phase)*.018,sliding||jumping?0:.025*(1-Math.cos(phase*2)),0);
+ avatarMaterial.rotation=(run.lane-1-run.x/LANE)*-.075+(sliding||jumping?0:Math.sin(phase)*.018);
  shadow.position.x=x;shadow.material.opacity=jumping?.35:.8;
  shield.visible=run.power.shield>0;magnet.visible=run.power.magnet>0;magnet.rotation.z=run.elapsed*2;
  updateItems();showPickups();
