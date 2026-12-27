@@ -15,8 +15,8 @@ function verifyRun(seed,ticks,actions){
   while(cursor<actions.length&&actions[cursor][0]===tick)s.action(actions[cursor++][1]);
   s.step(STEP);if(s.dead&&tick!==ticks-1)return null;
  }
- if(!s.dead||s.crystals<20||cursor!==actions.length)return null;
- return {score:s.score,crystals:s.crystals,reward:Math.min(100,Math.floor(s.crystals/5))};
+ if(!s.dead||s.crystals<50||cursor!==actions.length)return null;
+ return {score:s.score,crystals:s.crystals,reward:Math.min(100,Math.floor(s.crystals/50))};
 }
 module.exports=function attach(app,{url,apikey,token,addressOf,blocked=()=>false,now=Date.now,fetcher=globalThis.fetch}){
  const tickets=new Map(),limits=new Map();

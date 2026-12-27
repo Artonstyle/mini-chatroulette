@@ -48,7 +48,7 @@ function walletMessage(message){$("walletStatus").textContent=message;$("walletS
 async function claimWallet(s){
  if(!s.walletTicket){if(run===s&&mode==="over")walletMessage("Offline-Lauf · kein Guthaben.");return}
  if(s.ticks>108000){if(run===s&&mode==="over")walletMessage("Guthaben nur für Läufe bis 30 Minuten. Lokaler Rekord bleibt.");return}
- if(s.ticks<1800||s.crystals<20){if(run===s&&mode==="over")walletMessage("Kein Guthaben: mindestens 30 Sek. und 20 Kristalle pro Lauf.");return}
+ if(s.ticks<1800||s.crystals<50){if(run===s&&mode==="over")walletMessage("Kein Guthaben: mindestens 30 Sek. und 50 Kristalle pro Lauf.");return}
  if(run===s&&mode==="over")walletMessage("Kristalle werden geprüft …");
  try{const data=await walletApi("claim",{ticket:s.walletTicket,ticks:s.ticks,actions:s.actions});updateWallet(data);
  if(run===s&&mode==="over")walletMessage(data.credited>0?"+"+fmt(data.credited)+" 💎 Guthaben verdient!":"Tageslimit erreicht – 100 💎.");
