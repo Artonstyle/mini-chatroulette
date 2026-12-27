@@ -394,8 +394,9 @@ function paintAvatar(el,photo,initial){
     else el.textContent=initial;
 }
 function avatar(el,u){
-    if(isAdminThread(u.id)){el.className='avatar admin-chat-avatar';el.textContent='✓';el.dataset.photoId='';el.dataset.photoVersion='';return;}
+    if(isAdminThread(u.id)){el.className='avatar admin-chat-avatar';el.textContent='✓';el.dataset.photoId='';el.dataset.photoVersion='';delete el.dataset.shopFrame;return;}
     el.className="avatar "+color(u)+(el.id==="partnerAvatar"?" profile-link":"");
+    el.dataset.shopFrame=["frame-neon","frame-solar","frame-eclipse"].includes(u.shopFrame)?u.shopFrame:"";
     const initial=(u.name?.[0]||"?").toUpperCase();
     el.dataset.photoId=u.id||"";el.dataset.photoInitial=initial;
     const live=users.get(u.id),version=live?.photoVersion||"";
@@ -755,7 +756,7 @@ function renderMessages(){
 function openChat(u){if(selected!==u.id){cancelVoice();stopVoicePlayback();}saveDraft();const t=getThread(u);selected=u.id;if(!isAdminThread(u.id)&&users.has(u.id))send({type:"report-contact",to:u.id});setGiftPanel(false);clearGiftEffect();$("messageInput").value=drafts.get(u.id)||"";$("empty").hidden=true;$("chat").hidden=false;$("typing").textContent="";$("emojiPanel").hidden=true;mobile("chat");renderHeader();renderMessages();readThread(t);renderLists()}
 function hideChat(){cancelVoice();stopVoicePlayback();saveDraft();setGiftPanel(false);clearGiftEffect();selected=null;renderReplyDraft();$("messageInput").value="";$("chat").hidden=true;$("empty").hidden=false;mobile("people");renderLists()}
 function refresh(){renderLists();if(selected)renderHeader();renderBlocked();renderGame()}
-function profileSelf(){if(!self)return;$("selfName").textContent=self.name;avatar($("selfAvatar"),self);prefs.name=self.name;prefs.gender=self.gender;prefs.city=self.city;prefs.status=self.status;for(const k of ["age","interests","bio","intent","languages"])if(typeof self[k]==="string")prefs[k]=self[k];savePrefs()}
+function profileSelf(){if(!self)return;$("selfName").textContent=self.name;avatar($("selfAvatar"),self);$("photoPreview").dataset.shopFrame=self.shopFrame||"";prefs.name=self.name;prefs.gender=self.gender;prefs.city=self.city;prefs.status=self.status;for(const k of ["age","interests","bio","intent","languages"])if(typeof self[k]==="string")prefs[k]=self[k];savePrefs()}
 let pendingLoad=Promise.resolve();
 let joinTimer=0,joinGeneration=0,manualJoinPending=false,joinInProgress=false,dbReady=null;
 function validResumeTime(value,now=Date.now()){return Number.isSafeInteger(value)&&value>0&&value<=now&&now-value<RESUME_TTL}
@@ -855,7 +856,7 @@ function handle(d){
     if(d.type==="admin-chat-error"){if([...threads.keys()].some(isAdminThread))notify(d.message);return;}
     if(d.type==="welcome"){
         pilotKey=typeof d.pushKey==="string"?d.pushKey:"";
-        const previous=self?.id,requested=prefs.name;self=d.self;users.clear();visitors.clear();renderVisitors();photoCache.clear();photoRequested.clear();for(const u of d.users)users.set(u.id,u);profileSelf();if(manualJoinPending){rememberJoin();manualJoinPending=false}finishJoinUI();if(prefs.photo)submitPhoto(prefs.photo);if(requested&&requested!==self.name)notify("Dein Nutzername: "+self.name);retry=0;setConnection("Online",true);$("joinView").hidden=true;$("workspace").hidden=false;
+        const previous=self?.id,requested=prefs.name;self=d.self;users.clear();visitors.clear();renderVisitors();photoCache.clear();photoRequested.clear();for(const u of d.users)users.set(u.id,u);profileSelf();window.dispatchEvent(new CustomEvent("galaxy-shop-user",{detail:{id:self.id}}));if(manualJoinPending){rememberJoin();manualJoinPending=false}finishJoinUI();if(prefs.photo)submitPhoto(prefs.photo);if(requested&&requested!==self.name)notify("Dein Nutzername: "+self.name);retry=0;setConnection("Online",true);$("joinView").hidden=true;$("workspace").hidden=false;
         if(previous!==self.id){localTranslations.clear();threads.clear();replyDrafts.clear();renderReplyDraft();pendingLoad=readLocal(self.id).then(()=>{trimVoiceHistory();refresh();if(selected)renderMessages()})}
         refresh();if(selected&&users.has(selected)&&!isAdminThread(selected))send({type:"report-contact",to:selected});
     }else if(d.type==="profile"){self=d.self;profileSelf();refresh()}
@@ -988,6 +989,8 @@ $("photoAnyButton").onclick=()=>{$("profilePhotoAny").click()};
 $("profilePhoto").onchange=$("profilePhotoAny").onchange=async e=>{const input=e.target,file=input.files?.[0];if(!file)return;const job=++photoJob;photoLoading=true;$("profileSave").disabled=true;$("photoHint").textContent="Foto wird geladen und verkleinert …";try{const data=await compressPhoto(file);if(job!==photoJob)return;setDraftPhoto(data);$("photoHint").textContent="Foto bereit · mit Speichern veröffentlichen."}catch(e){if(job===photoJob)$("photoHint").textContent=e.message||"Foto konnte nicht gelesen werden."}finally{if(input.files?.[0]===file)input.value="";if(job===photoJob){photoLoading=false;$("profileSave").disabled=false}}};
 $("removePhoto").onclick=()=>{++photoJob;photoLoading=false;$("profileSave").disabled=false;setDraftPhoto("");$("photoHint").textContent="Foto wird beim Speichern entfernt."};
 $("profileDialog").addEventListener("close",()=>{++photoJob;photoLoading=false;$("profileSave").disabled=false});
+window.addEventListener("galaxy-shop-ready",()=>{if(self)window.dispatchEvent(new CustomEvent("galaxy-shop-user",{detail:{id:self.id}}))});
+window.addEventListener("galaxy-shop-proof",e=>{if(self&&typeof e.detail?.proof==="string")send({type:"shop-frame",proof:e.detail.proof})});
 function profile(){if(!self)return;openPilot();renderBlocked();$("themeSelect").value=prefs.theme;$("soundSetting").checked=prefs.sound==="on";renderVisitors();setDraftPhoto(prefs.photo);$("photoPreview").className="avatar "+color(self);$("photoHint").textContent="Freiwillig · nur während deiner Online-Sitzung sichtbar.";$("profileName").value=self.name;$("profileGender").value=self.gender;$("profileCity").value=self.city;$("profileStatus").value=self.status;$("profileAge").value=self.age??prefs.age;$("profileInterests").value=self.interests??prefs.interests;$("profileBio").value=self.bio??prefs.bio;$("profileIntent").value=self.intent??prefs.intent;$("profileLanguages").value=self.languages??prefs.languages;$("profileDialog").showModal()}
 var blockedListSignature=null;
 function renderBlocked(){
@@ -1323,3 +1326,4 @@ window.addEventListener("pageshow",e=>{if(e.persisted&&!desired){syncAgeConfirma
 resumeTextChat();
 
 })();
+

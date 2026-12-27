@@ -375,6 +375,7 @@ const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "sb_publishable_wmBkx
 const adminStore=createAdminStore({url:SUPABASE_URL+"/functions/v1/galaxy-admin-store", token:process.env.GALAXY_PAGE_STATS_TOKEN||"", apikey:SUPABASE_ANON_KEY});
 require("./runner-ranking")(app,{url:SUPABASE_URL+"/functions/v1/galaxy-runner-ranking",apikey:SUPABASE_ANON_KEY,token:process.env.GALAXY_PAGE_STATS_TOKEN||"",addressOf:req=>normalizeIp(getClientAddress(req)),blocked:address=>isAddressBanned(address)});
 require("./runner-wallet")(app,{url:SUPABASE_URL+"/functions/v1/galaxy-runner-wallet",apikey:SUPABASE_ANON_KEY,token:process.env.GALAXY_PAGE_STATS_TOKEN||"",addressOf:req=>normalizeIp(getClientAddress(req)),blocked:address=>isAddressBanned(address)});
+const galaxyShop=require("./galaxy-shop")(app,{url:SUPABASE_URL+"/functions/v1/galaxy-shop",apikey:SUPABASE_ANON_KEY,token:process.env.GALAXY_PAGE_STATS_TOKEN||"",addressOf:req=>normalizeIp(getClientAddress(req)),blocked:address=>isAddressBanned(address)});
 const guestSuspensions=new Map();
 const contactProof=require("./moderation-contact").createContactProof((kind,value)=>adminStore.hash(kind,value));
 let bansReady=false;
@@ -408,6 +409,7 @@ let nextAdminMessageId = 1;
 
 // Separate guest text-chat transport; the original video signaling stays on its existing URL.
 const community = require("./community-server")({
+    verifyShopFrame:galaxyShop.verify,
     addressOf: req => normalizeIp(getClientAddress(req)),
     onCountChange: observeOnlineRecord,
     isBanned: address => isAddressBanned(address),
@@ -1748,4 +1750,5 @@ const PORT = process.env.PORT || 3000;
 syncBans().finally(()=>{server.listen(PORT, () => console.log(`Signalisierungsserver läuft auf Port ${PORT}`));});
 const banRetry=setInterval(()=>{if(!bansReady)void syncBans();},30000);banRetry.unref();
 const expiryTimer=setInterval(()=>{if(bansReady){void adminStore.call("bans").catch(()=>{});void adminStore.call("guestBans").catch(()=>{});}},3600000);expiryTimer.unref();
+
 

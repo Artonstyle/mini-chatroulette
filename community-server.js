@@ -5,7 +5,7 @@ const { WebSocketServer, WebSocket } = require("ws");
 const { createRecentReportTargets }=require("./recent-report-targets");
 
 // Community messages are relayed directly; no server-side conversation storage.
-module.exports = function createCommunity({ addressOf, isBanned, onReport, hashAddress=()=>null, guestBan=()=>null, contactProof={issue:()=>'',verify:()=>null}, warnings=async()=>[],warningAck=async()=>{}, caseChatList=async()=>[],caseChatReply=async()=>{},caseChatSeen=async()=>{}, onCountChange = () => {} }) {
+module.exports = function createCommunity({ addressOf, isBanned, onReport, verifyShopFrame=()=>null, hashAddress=()=>null, guestBan=()=>null, contactProof={issue:()=>'',verify:()=>null}, warnings=async()=>[],warningAck=async()=>{}, caseChatList=async()=>[],caseChatReply=async()=>{},caseChatSeen=async()=>{}, onCountChange = () => {} }) {
     const wss = new WebSocketServer({ noServer: true, maxPayload: 136 * 1024, perMessageDeflate: false });
     const pushPilot = createPushPilot();
     const users = new Map(), names = new Map(), calls=new Map(), games=new Map();
@@ -29,7 +29,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, hashA
         if (ws.bufferedAmount > MAX_QUEUE) { ws.close(1013, "Langsame Verbindung"); return false; }
         try { ws.send(JSON.stringify(payload)); return true; } catch { return false; }
     };
-    const publicUser = u => ({ id:u.id, name:u.name, gender:u.gender, city:u.city, status:u.status, guest:true,photoVersion:u.photoVersion||"" });
+    const publicUser = u => ({ id:u.id, name:u.name, gender:u.gender, city:u.city, status:u.status, guest:true,photoVersion:u.photoVersion||"",shopFrame:u.shopFrame||"" });
     const detailUser = u => ({...publicUser(u),age:u.age||"",interests:u.interests||"",bio:u.bio||"",intent:u.intent||"",languages:u.languages||""});
     const snapshot=u=>({name:u.name,gender:u.gender,city:u.city,age:u.age||"",interests:u.interests||"",bio:u.bio||"",kind:"Textchat-Gast"});
     function rejectSuspended(ws,id){const b=guestBan(id);if(!b)return false;send(ws,{type:"moderation-suspended",until:b.expires_at,reason:b.reason||""});ws.close(1008,"Gesperrt");return true;}
@@ -338,6 +338,11 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, hashA
             if(["game-invite","game-response","game-move","game-end"].includes(d.type)){handleGame(self,d);return;}
             if(d.type==="message-action"||d.type==="message-action-ack"){handleMessageAction(self,d);return;}
             if(["call-request","call-response","call-signal","call-end"].includes(d.type)){handleCall(self,d);return;}
+            if(d.type==="shop-frame"){
+                const frame=verifyShopFrame(self.id,d.proof);
+                if(frame!==null&&frame!==self.shopFrame){self.shopFrame=frame;send(ws,{type:"profile",self:detailUser(self)});broadcastVisible("upsert",self);}
+                return;
+            }
             if(d.type==="profile"){
                 if(!["m","f"].includes(d.gender)){send(ws,{type:"error",message:"Bitte wähle Mann oder Frau."});return;}
                 names.delete(key(self.name));
@@ -451,3 +456,4 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, hashA
         ban(address){for(const ws of wss.clients)if(ws.address===address)ws.close(1008,"Gesperrt");}
     };
 };
+
