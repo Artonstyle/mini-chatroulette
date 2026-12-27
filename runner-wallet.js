@@ -18,7 +18,7 @@ function verifyRun(seed,ticks,actions,partial=false){
  if((!partial&&!s.dead)||s.crystals<50||cursor!==actions.length)return null;
  return {dead:s.dead,score:s.score,crystals:s.crystals,reward:Math.min(100,Math.floor(s.crystals/50))};
 }
-module.exports=function attach(app,{url,apikey,token,addressOf,blocked=()=>false,now=Date.now,fetcher=globalThis.fetch}){
+module.exports=function attach(app,{url,apikey,token,addressOf,blocked=()=>false,now=Date.now,fetcher=globalThis.fetch,tvAuth=null}){
  const tickets=new Map(),limits=new Map();
  function prune(map,check){for(const [k,v] of map)if(check(v))map.delete(k)}
  function rate(key,max,at){let r=limits.get(key);if(!r||r.until<=at){if(limits.size>=10000)return false;r={n:0,until:at+60000};limits.set(key,r)}return ++r.n<=max}
@@ -26,11 +26,16 @@ module.exports=function attach(app,{url,apikey,token,addressOf,blocked=()=>false
   const r=await fetcher(url,{method:"POST",headers:{"content-type":"application/json",apikey,"x-galaxy-stats-token":token},body:JSON.stringify({action,data}),signal:AbortSignal.timeout(9000)});
   if(!r.ok)throw Error("wallet unavailable");return r.json();
  }
- app.post("/api/runner-wallet",async(req,res)=>{
+ app.post(["/api/runner-wallet","/api/runner-tv/wallet"],async(req,res)=>{
   res.set("Cache-Control","no-store");
-  let origin;try{origin=new URL(req.headers.origin)}catch{return res.sendStatus(403)}
-  if(origin.host!==req.headers.host||!["http:","https:"].includes(origin.protocol)||req.get("x-galaxy-runner")!=="1"||(req.get("sec-fetch-site")&&req.get("sec-fetch-site")!=="same-origin"))return res.sendStatus(403);
   const b=req.body||{},action=b.action;
+  if(req.path==="/api/runner-tv/wallet"){
+   const auth=tvAuth&&tvAuth(b.token);if(!auth||!["start","progress","balance"].includes(action))return res.sendStatus(403);
+   b.player=auth.player;
+  }else{
+   let origin;try{origin=new URL(req.headers.origin)}catch{return res.sendStatus(403)}
+   if(origin.host!==req.headers.host||!["http:","https:"].includes(origin.protocol)||req.get("x-galaxy-runner")!=="1"||(req.get("sec-fetch-site")&&req.get("sec-fetch-site")!=="same-origin"))return res.sendStatus(403);
+  }
   if(!validId(b.player)||!["start","claim","progress","balance"].includes(action))return res.status(400).json({error:"invalid"});
   const player=crypto.createHash("sha256").update("galaxy-wallet:"+b.player).digest("hex"),ip=addressOf(req),at=now();
   prune(limits,x=>x.until<=at);
@@ -70,3 +75,4 @@ module.exports=function attach(app,{url,apikey,token,addressOf,blocked=()=>false
  });
 };
 module.exports.verifyRun=verifyRun;
+

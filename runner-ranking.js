@@ -2,7 +2,7 @@
 const crypto=require("node:crypto");
 const newScore=(score,crystals)=>Math.floor((score-crystals*25)/3)+crystals*10;
 const convertRow=r=>r?{...r,score:newScore(r.score,r.crystals)}:r;
-module.exports=function attachRunnerRanking(app,{url,apikey,token,addressOf,blocked=()=>false,now=Date.now,fetcher=globalThis.fetch}){
+module.exports=function attachRunnerRanking(app,{url,apikey,token,addressOf,blocked=()=>false,now=Date.now,fetcher=globalThis.fetch,tvAuth=null}){
  const tickets=new Map(),limits=new Map(),TTL=2*60*60*1000;
  const hash=v=>crypto.createHash("sha256").update("galaxy-runner:"+v).digest("hex");
  const validId=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
@@ -17,11 +17,16 @@ module.exports=function attachRunnerRanking(app,{url,apikey,token,addressOf,bloc
    let entry=limits.get(key);if(!entry){if(limits.size>=10000)return false;entry={n:0,until:at+60000};limits.set(key,entry)}
    return ++entry.n<=max;
  }
- app.post("/api/runner-ranking",async(req,res)=>{
+ app.post(["/api/runner-ranking","/api/runner-tv/ranking"],async(req,res)=>{
    res.set("Cache-Control","no-store");
-   let origin;try{origin=new URL(req.headers.origin)}catch{return res.sendStatus(403)}
-   if(origin.host!==req.headers.host||!["https:","http:"].includes(origin.protocol)||req.get("x-galaxy-runner")!=="1"||(req.get("sec-fetch-site")&&req.get("sec-fetch-site")!=="same-origin"))return res.sendStatus(403);
    const b=req.body||{},action=b.action;
+   if(req.path==="/api/runner-tv/ranking"){
+    const auth=tvAuth&&tvAuth(b.token);if(!auth||!["start","submit","list"].includes(action)||(action!=="list"&&!auth.nickname))return res.sendStatus(403);
+    b.player=auth.player;b.nickname=auth.nickname;b.version=2;
+   }else{
+    let origin;try{origin=new URL(req.headers.origin)}catch{return res.sendStatus(403)}
+    if(origin.host!==req.headers.host||!["https:","http:"].includes(origin.protocol)||req.get("x-galaxy-runner")!=="1"||(req.get("sec-fetch-site")&&req.get("sec-fetch-site")!=="same-origin"))return res.sendStatus(403);
+   }
    if(!validId(b.player)||!["start","submit","list","delete"].includes(action))return res.status(400).json({error:"invalid"});
    const ip=addressOf(req),player=hash(b.player);
    if(blocked(ip)||!limit("ip:"+ip,100)||!limit("player:"+player,40))return res.status(429).json({error:"limit"});
@@ -59,3 +64,4 @@ module.exports=function attachRunnerRanking(app,{url,apikey,token,addressOf,bloc
    }catch{return res.status(503).json({error:"unavailable"})}
  });
 };
+
