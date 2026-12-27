@@ -5,84 +5,30 @@ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 async function getAsset(url){try{return await loader.loadAsync(url)}catch(e){document.getElementById("overlayTitle").textContent="3D-Modell nicht geladen";document.getElementById("overlayText").textContent="Bitte Seite erneut laden. Das Spiel benötigt seine 3D-Modelle.";document.getElementById("play").textContent="Laden fehlgeschlagen";throw e}}
 const carAsset=await getAsset("/runner-car.glb");
 const [facadeImage,roadImage]=await Promise.all(["/runner-facades.webp","/runner-road.webp"].map(src=>new Promise((resolve,reject)=>{let i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error("Textur konnte nicht geladen werden: "+src));i.src=src}))).catch(e=>{document.getElementById("overlayText").textContent="Stadt-Texturen konnten nicht geladen werden.";document.getElementById("play").textContent="Laden fehlgeschlagen";throw e});
-const LANE=1.12, FAR=75, laneScale=2.0, Z=1.4, POWER={magnet:{name:"Magnetfeld",duration:10,color:"#f5a8ff"},shield:{name:"Energieschild",duration:12,color:"#79f9d1"}};
-const crystalY=(s,i)=>.90+Math.sin(s.elapsed*4+i.z)*.10;
-const crystalContact=(s,x,y,z)=>Math.abs(x-s.x*laneScale)<.43&&Math.abs(z)<.30&&y>=s.jump*.95-.08&&y<=s.jump*.95+(s.slide>0?.72:1.75);
-const runPose=phase=>{const step=Math.floor(phase*8)%8;const slot=step%4,index=[0,2,1,3][slot],flip=slot!==0;return {index,mirror:flip!==(step>=4)}};
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const choose=(arr,rng)=>arr[Math.min(arr.length-1,Math.floor(rng()*arr.length))];
-function createRun(rng=Math.random){
-  const s={rng, lane:1,x:0,jump:0,jumpVelocity:0,slide:0,distance:0,crystals:0,score:0,speed:14,items:[],spawnIn:0,rows:0,power:{magnet:0,shield:0},pickups:[],stride:0,elapsed:0,dead:false,hitFlash:0};
-  function spawn(z){const safe=Math.floor(rng()*3),others=[0,1,2].filter(l=>l!==safe),count=s.rows>7&&rng()<.34?2:1,blocked=count===2?others:[choose(others,rng)];
-    for(const lane of blocked)s.items.push({kind:choose(["block","jump","slide"],rng),lane,z});
-    // Every obstacle row leaves at least one unobstructed route; crystals guide that route.
-    for(let i=0;i<4;i++)s.items.push({kind:"crystal",lane:safe,z:z+3.1+i*3.1});
-    if(s.rows>2&&s.rows%5===0)s.items.push({kind:choose(["magnet","shield"],rng),lane:safe,z:z-3.1});
-    s.rows++;
-  }
-  spawn(24);spawn(48);s.spawnIn=25;
-  s.action=function(a){
-    if(s.dead)return;
-    if(a==="left")s.lane=Math.max(0,s.lane-1);
-    else if(a==="right")s.lane=Math.min(2,s.lane+1);
-    else if(a==="jump"&&s.jump===0){s.slide=0;s.jumpVelocity=7.6;s.jump=.001}
-    else if(a==="slide"){if(s.jump>0)s.jumpVelocity=-10;else s.slide=.83}
-  };
-  s.step=function(dt){
-    if(s.dead||!Number.isFinite(dt)||dt<=0)return;
-    dt=Math.min(.05,dt);s.elapsed+=dt;s.speed=Math.min(28,14+s.distance*.006);
-    const move=s.speed*dt;s.distance+=move;s.spawnIn-=move;
-    if(s.spawnIn<=0){spawn(FAR);s.spawnIn+=Math.max(20,s.speed*1.22)}
-    s.x+=( (s.lane-1)*LANE-s.x)*Math.min(1,dt*14);
-    if(s.jump>0){s.jump+=s.jumpVelocity*dt;s.jumpVelocity-=20*dt;if(s.jump<=0){s.jump=0;s.jumpVelocity=0}}
-    s.slide=Math.max(0,s.slide-dt);if(s.jump===0&&s.slide===0)s.stride+=dt*(1.55+(s.speed-14)*.052);s.hitFlash=Math.max(0,s.hitFlash-dt);
-    for(const k in s.power)s.power[k]=Math.max(0,s.power[k]-dt);
-    s.pickups=s.pickups.filter(p=>s.elapsed-p.time<.46);
-    function collect(item,x,y,z){item.used=true;s.crystals++;s.pickups.push({x,y,z,time:s.elapsed});}
-    for(const item of s.items){
-      const before=item.z;item.z-=move;
-      if(item.used)continue;
-      if(item.kind==="crystal"){
-        const x=(item.lane-1)*LANE*laneScale,y=crystalY(s,item),z=-item.z*Z;
-        if(!item.attract&&s.power.magnet>0&&item.z<5.5&&item.z>-.25){item.attract={x,y,z};}
-        if(item.attract){
-          const p=item.attract,tx=s.x*laneScale,ty=s.jump*.95+(s.slide>0?.45:1.0),tz=-.10;
-          const distance=Math.hypot(tx-p.x,ty-p.y,tz-p.z),amount=Math.min(1,dt*22/Math.max(.0001,distance));
-          p.x+=(tx-p.x)*amount;p.y+=(ty-p.y)*amount;p.z+=(tz-p.z)*amount;
-          if(crystalContact(s,p.x,p.y,p.z))collect(item,p.x,p.y,p.z);
-        }else if(before*Z>=.30&&item.z*Z<=.30&&crystalContact(s,x,y,-.29))collect(item,x,y,-.29);
-        else if(item.z*Z<.30&&item.z*Z>-.30&&crystalContact(s,x,y,z))collect(item,x,y,z);
-        continue;
-      }
-      const contactZ=item.kind==="block"?.95:0;
-      if(before>contactZ&&item.z<=contactZ){
-        const same=Math.abs(s.x-(item.lane-1)*LANE)<.55;
-        if(POWER[item.kind]){if(same){s.power[item.kind]=POWER[item.kind].duration;item.used=true}continue}
-        if(!same)continue;
-        if(item.kind==="jump"&&s.jump>.58)continue;
-        if(item.kind==="slide"&&s.slide>0&&s.jump<.28)continue;
-        if(s.power.shield>0){s.power.shield=0;s.hitFlash=.4;item.used=true;continue}
-        s.dead=true;break;
-      }
-    }
-    s.items=s.items.filter(i=>(i.attract||i.z>-6)&&!i.used);s.score=Math.floor(s.distance*3)+s.crystals*25;
-  };
-  return s;
-}
+const {LANE,FAR,laneScale,Z,POWER,crystalY,crystalContact,runPose,clamp,choose,createRun,seededRandom,STEP}=globalThis.GalaxyRunnerEngine;
 function normalizeScores(raw){return Array.isArray(raw)?raw.filter(x=>x&&Number.isSafeInteger(x.score)&&x.score>=0&&Number.isSafeInteger(x.crystals)&&x.crystals>=0).map(x=>({score:x.score,crystals:x.crystals})).sort((a,b)=>b.score-a.score).slice(0,8):[]}
 
 const $=id=>document.getElementById(id),canvas=$("world");
 let renderer; try { renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:"high-performance"}); } catch(e) { $("overlayTitle").textContent="3D nicht verfügbar"; $("overlayText").textContent="Dieser Browser unterstützt WebGL nicht. Bitte versuche Chrome, Safari oder Firefox."; $("play").textContent="WebGL fehlt"; throw e; }
-let w=0,h=0,f=0,horizon=0,dpr=1,run=createRun(),mode="ready",last=performance.now(),raf=0,dirty=true,scoreHistory=[];
+let w=0,h=0,f=0,horizon=0,dpr=1,run=createRun(),mode="ready",last=performance.now(),raf=0,dirty=true,scoreHistory=[],accumulator=0;
 const SCORE_KEY="galaxy-runner-25d-local-v1";
 try{scoreHistory=normalizeScores(JSON.parse(localStorage.getItem(SCORE_KEY)||"[]"))}catch{}
 const fmt=n=>n.toLocaleString("de-DE");
 function setHud(){ $("score").textContent=fmt(run.score);$("crystals").textContent=fmt(run.crystals);$("best").textContent=fmt(Math.max(scoreHistory[0]?.score||0,run.score));const active=Object.entries(run.power).filter(([k,v])=>v>0);$("power").hidden=!active.length;if(active.length){$("powerName").textContent=active.map(([k])=>POWER[k].name).join(" · ");let [k,t]=active[0];$("powerFill").style.width=100*t/POWER[k].duration+"%";}}
 function saveScore(){if(!run.score)return;scoreHistory=normalizeScores([...scoreHistory,{score:run.score,crystals:run.crystals}]);try{localStorage.setItem(SCORE_KEY,JSON.stringify(scoreHistory))}catch{}}
 function openOverlay(next,title,copy,button){mode=next;$("overlay").hidden=false;$("overlayTitle").textContent=title;$("overlayText").textContent=copy;$("play").textContent=button;$("result").hidden=next!=="over";$("scores").hidden=true;$("leaderboard").hidden=false;$("how").hidden=false;$("play").hidden=false;$("pause").disabled=true;if(next==="over"){$("endScore").textContent=fmt(run.score);$("endCrystals").textContent=fmt(run.crystals)}dirty=true;}
-function begin(){if(mode!=="paused"){run=createRun();startRankRun(run)}mode="playing";$("rankStatus").hidden=true;$("overlay").hidden=true;$("pause").disabled=false;last=performance.now();setHud();dirty=true;}
+async function begin(){
+ if(mode==="starting"||mode==="playing")return;
+ if(mode!=="paused"){
+  mode="starting";$("play").disabled=true;$("play").textContent="Start …";$("walletStatus").hidden=true;
+  const ticket=await walletApi("start",{},3500).catch(()=>null);
+  run=ticket?createRun(seededRandom(ticket.seed)):createRun();run.walletTicket=ticket?.ticket||null;run.ticks=0;run.actions=[];
+  startRankRun(run);accumulator=0;$("play").disabled=false;
+ }
+ mode="playing";$("rankStatus").hidden=true;$("overlay").hidden=true;$("pause").disabled=false;last=performance.now();setHud();dirty=true;
+}
 function pause(){if(mode==="playing")openOverlay("paused","Pause","Bereit für die nächste Runde?","Weiterspielen")}
-function end(){saveScore();setHud();openOverlay("over","Lauf beendet","Schaffst du einen neuen Rekord?","Noch einmal");void publishRun(run)}
+function end(){saveScore();setHud();openOverlay("over","Lauf beendet","Schaffst du einen neuen Rekord?","Noch einmal");void publishRun(run);void claimWallet(run)}
 $("play").onclick=begin;$("pause").onclick=pause;
 
 const RANK_KEY="galaxy-runner-rank-v1";
@@ -91,6 +37,24 @@ try{const saved=JSON.parse(localStorage.getItem(RANK_KEY)||"null");if(saved&&typ
 if(!rankPrefs.player){try{rankPrefs.player=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,"0")).join("")}catch{}}
 function saveRankPrefs(){try{localStorage.setItem(RANK_KEY,JSON.stringify(rankPrefs));return true}catch{return false}}
 saveRankPrefs();
+let walletBalance=null;
+async function walletApi(action,extra={},timeout=11000){
+ if(!rankPrefs.player||!saveRankPrefs())throw Error("Spielerschlüssel nicht speicherbar");
+ const r=await fetch("/api/runner-wallet",{method:"POST",headers:{"Content-Type":"application/json","x-galaxy-runner":"1"},body:JSON.stringify({action,player:rankPrefs.player,...extra}),signal:AbortSignal.timeout(timeout)});
+ if(!r.ok)throw Error("Guthaben momentan nicht erreichbar");return r.json();
+}
+function updateWallet(data){walletBalance=data.balance;$("walletBalance").textContent=fmt(data.balance)+" 💎";$("walletToday").textContent=fmt(data.today)+" / 100 heute";}
+function walletMessage(message){$("walletStatus").textContent=message;$("walletStatus").hidden=!message}
+async function claimWallet(s){
+ if(!s.walletTicket){if(run===s&&mode==="over")walletMessage("Offline-Lauf · kein Guthaben.");return}
+ if(s.ticks>108000){if(run===s&&mode==="over")walletMessage("Guthaben nur für Läufe bis 30 Minuten. Lokaler Rekord bleibt.");return}
+ if(s.ticks<1800||s.crystals<20){if(run===s&&mode==="over")walletMessage("Kein Guthaben: mindestens 30 Sek. und 20 Kristalle pro Lauf.");return}
+ if(run===s&&mode==="over")walletMessage("Kristalle werden geprüft …");
+ try{const data=await walletApi("claim",{ticket:s.walletTicket,ticks:s.ticks,actions:s.actions});updateWallet(data);
+ if(run===s&&mode==="over")walletMessage(data.credited>0?"+"+fmt(data.credited)+" 💎 Guthaben verdient!":"Tageslimit erreicht – 100 💎.");
+ }catch{if(run===s&&mode==="over")walletMessage("Guthaben konnte nicht gutgeschrieben werden. Dein lokaler Rekord bleibt.")}
+}
+walletApi("balance").then(updateWallet).catch(()=>{$("walletBalance").textContent="—";$("walletToday").textContent="Nicht erreichbar"});
 let rankPeriod="all",rankRequest=0;
 function rankStatus(message){$("rankStatus").textContent=message;$("rankStatus").hidden=!message;}
 async function rankApi(action,extra={}){if(!rankPrefs.player)throw Error("Kein Spielerschlüssel");const r=await fetch("/api/runner-ranking",{method:"POST",headers:{"Content-Type":"application/json","x-galaxy-runner":"1"},body:JSON.stringify({action,player:rankPrefs.player,...extra}),signal:AbortSignal.timeout(11000)});if(!r.ok)throw Error("Rangliste nicht erreichbar");return r.json()}
@@ -119,9 +83,12 @@ $("rankDelete").onclick=async()=>{if(!confirm("Alle deine Online-Rekorde lösche
  try{await rankApi("delete");rankPrefs.enabled=false;saveRankPrefs();$("rankOptIn").checked=false;$("rankSettingsStatus").textContent="Online-Rekorde gelöscht. Teilnahme ausgeschaltet.";void loadRanking(rankPeriod)}
  catch{$("rankSettingsStatus").textContent="Löschen momentan nicht möglich. Bitte erneut versuchen."}finally{$("rankDelete").disabled=false}};
 document.querySelectorAll("[data-rank-period]").forEach(b=>b.onclick=()=>void loadRanking(b.dataset.rankPeriod));
-$("leaderboard").onclick=()=>{$("scores").hidden=false;$("leaderboard").hidden=true;$("play").hidden=true;$("how").hidden=true;$("rankStatus").hidden=true;$("result").hidden=true;$("overlayTitle").hidden=true;$("overlayText").hidden=true;$("rankSettings").open=!rankPrefs.enabled;void loadRanking("all")};
+$("leaderboard").onclick=()=>{$("scores").hidden=false;$("leaderboard").hidden=true;$("play").hidden=true;$("how").hidden=true;$("rankStatus").hidden=true;$("walletStatus").hidden=true;$("result").hidden=true;$("overlayTitle").hidden=true;$("overlayText").hidden=true;$("rankSettings").open=!rankPrefs.enabled;void loadRanking("all")};
 $("closeScores").onclick=()=>{++rankRequest;$("scores").hidden=true;$("leaderboard").hidden=false;$("play").hidden=false;$("how").hidden=false;$("overlayTitle").hidden=false;$("overlayText").hidden=false;$("result").hidden=mode!=="over";};
-function action(a){if(mode==="playing"){run.action(a);dirty=true}}
+function action(a){if(mode==="playing"){
+ if(run.walletTicket&&run.actions.length<12000){if(run.actions.length>=8&&run.actions[run.actions.length-8][0]===run.ticks)return;run.actions.push([run.ticks,a])}
+ else if(run.walletTicket){run.walletTicket=null}
+ run.action(a);dirty=true}}
 document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("pointerdown",e=>{e.preventDefault();action(b.dataset.action)}));
 document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",e=>{if(e.detail===0)action(b.dataset.action)}));
 const keys={ArrowLeft:"left",a:"left",ArrowRight:"right",d:"right",ArrowUp:"jump",w:"jump"," ":"jump",ArrowDown:"slide",s:"slide"};
@@ -286,5 +253,5 @@ function resize3D(){let r=canvas.getBoundingClientRect();camera.aspect=Math.max(
 window.addEventListener('resize',resize3D);if(window.ResizeObserver)new ResizeObserver(resize3D).observe(canvas);
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();$( 'overlayText').textContent='Grafikverbindung verloren. Bitte Seite neu laden.'; $('play').disabled=true});
 resize3D();$('play').disabled=false;$('play').textContent='Spiel starten';setHud();
-let hudLast=0;function frame(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;if(mode==='playing'){run.step(dt);if(run.dead)end();if(now-hudLast>90){setHud();hudLast=now}dirty=true}if(dirty){updateScene();dirty=false}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+let hudLast=0;function frame(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;if(mode==='playing'){accumulator+=dt;while(accumulator>=STEP&&!run.dead){run.step(STEP);run.ticks++;accumulator-=STEP}if(run.dead)end();if(now-hudLast>90){setHud();hudLast=now}dirty=true}if(dirty){updateScene();dirty=false}requestAnimationFrame(frame)}requestAnimationFrame(frame);
 

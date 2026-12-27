@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070d1d"><title>Galaxy Runner 2.5D – Galaxy Chatroulette</title><link rel="stylesheet" href="/galaxy-runner-25d.css?v=5"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.min.js"}}</script></head>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070d1d"><title>Galaxy Runner 2.5D – Galaxy Chatroulette</title><link rel="stylesheet" href="/galaxy-runner-25d.css?v=6"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.min.js"}}</script></head>
 <body>
 <main class="game-shell">
   <header class="game-top"><a class="back" id="back" href="/community.html" aria-label="Zum Textchat zurück">‹ Chat</a><div class="game-brand"><span class="game-mark" aria-hidden="true">◈</span> GALAXY <b>RUNNER 2.5D</b></div><button id="pause" class="control pause" type="button" aria-label="Spiel pausieren" disabled>Ⅱ</button></header>
@@ -11,6 +11,9 @@
          <div id="result" class="result" hidden><div><small>Punkte</small><strong id="endScore">0</strong></div><div><small>Kristalle</small><strong id="endCrystals">0</strong></div></div>
          <button id="play" class="play" type="button" disabled>Spiel wird geladen …</button><button id="leaderboard" class="secondary" type="button">🏆 Rangliste</button>
          <p id="how" class="how">Wischen: links/rechts · hoch springen · runter gleiten. Am PC: Pfeiltasten. <a href="/runner-25d-credits.html" target="_blank" rel="noopener">Assets</a></p>
+         <p id="walletStatus" class="rank-status wallet-status" role="status" hidden></p>
+         <div class="wallet-strip"><span>Galaxy-Guthaben <strong id="walletBalance">…</strong></span><small id="walletToday">…</small></div>
+         <p class="wallet-rules">30 Sek.–30 Min. · min. 20 Kristalle · 5 gesammelt = 1 💎 Guthaben · max. 100 täglich</p>
          <p id="rankStatus" class="rank-status" role="status" hidden></p>
          <div id="scores" class="scores" hidden>
            <h2>🏆 Rangliste</h2>
@@ -27,5 +30,5 @@
      <button class="control" data-action="slide" type="button" aria-label="Gleiten"><span>↓</span><small>Gleiten</small></button>
      <button class="control" data-action="right" type="button" aria-label="Rechts"><span>→</span><small>Rechts</small></button>
   </nav>
-</main><script type="module" src="/galaxy-runner-25d.js?v=5"></script></body></html>
+</main><script src="/runner-engine.js?v=1"></script><script type="module" src="/galaxy-runner-25d.js?v=6"></script></body></html>
 

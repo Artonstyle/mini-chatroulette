@@ -374,6 +374,7 @@ const SUPABASE_URL = process.env.SUPABASE_URL || "https://zwiasfpcqfvrzaoqpaky.s
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "sb_publishable_wmBkxyoqQk8ySg6K2tQ7pw_3tkYS7Pw";
 const adminStore=createAdminStore({url:SUPABASE_URL+"/functions/v1/galaxy-admin-store", token:process.env.GALAXY_PAGE_STATS_TOKEN||"", apikey:SUPABASE_ANON_KEY});
 require("./runner-ranking")(app,{url:SUPABASE_URL+"/functions/v1/galaxy-runner-ranking",apikey:SUPABASE_ANON_KEY,token:process.env.GALAXY_PAGE_STATS_TOKEN||"",addressOf:req=>normalizeIp(getClientAddress(req)),blocked:address=>isAddressBanned(address)});
+require("./runner-wallet")(app,{url:SUPABASE_URL+"/functions/v1/galaxy-runner-wallet",apikey:SUPABASE_ANON_KEY,token:process.env.GALAXY_PAGE_STATS_TOKEN||"",addressOf:req=>normalizeIp(getClientAddress(req)),blocked:address=>isAddressBanned(address)});
 const guestSuspensions=new Map();
 const contactProof=require("./moderation-contact").createContactProof((kind,value)=>adminStore.hash(kind,value));
 let bansReady=false;

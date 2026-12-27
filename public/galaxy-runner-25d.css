@@ -36,3 +36,8 @@
 .rank-delete{border:0;background:transparent;color:#f1abb7;font:inherit;text-decoration:underline;padding:9px 0}
 #rankSettingsStatus{margin:4px 0;color:#a2e8ff}
 .overlay-inner:has(#scores:not([hidden])){align-self:start;margin-bottom:0}
+.wallet-strip{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 0 3px;padding:8px 10px;background:#122d3d;border:1px solid #44778a;border-radius:8px;font-size:12px;color:#c5eaf1}
+.wallet-strip strong{color:#8df9ee;font-size:15px;margin-left:4px}
+.wallet-strip small{white-space:nowrap;color:#a8c8d4;font-size:10px}
+.wallet-rules{font-size:10px;color:#a5bdcd;margin:4px 0 0}
+.wallet-status{color:#a1f2cf;font-weight:650}
