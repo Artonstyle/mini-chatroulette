@@ -5,16 +5,18 @@ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 async function getAsset(url){try{return await loader.loadAsync(url)}catch(e){document.getElementById("overlayTitle").textContent="3D-Modell nicht geladen";document.getElementById("overlayText").textContent="Bitte Seite erneut laden. Das Spiel benötigt seine 3D-Modelle.";document.getElementById("play").textContent="Laden fehlgeschlagen";throw e}}
 const [humanAsset,carAsset]=await Promise.all([getAsset("/runner-human.glb"),getAsset("/runner-car.glb")]);
 const [facadeImage,roadImage]=await Promise.all(["/runner-facades.webp","/runner-road.webp"].map(src=>new Promise((resolve,reject)=>{let i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error("Textur konnte nicht geladen werden: "+src));i.src=src}))).catch(e=>{document.getElementById("overlayText").textContent="Stadt-Texturen konnten nicht geladen werden.";document.getElementById("play").textContent="Laden fehlgeschlagen";throw e});
-const LANE=1.12, FAR=75, POWER={magnet:{name:"Magnetfeld",duration:10,color:"#f5a8ff"},shield:{name:"Energieschild",duration:12,color:"#79f9d1"},jet:{name:"Ionen-Antrieb",duration:7,color:"#ffd576"}};
+const LANE=1.12, FAR=75, laneScale=2.0, Z=1.4, POWER={magnet:{name:"Magnetfeld",duration:10,color:"#f5a8ff"},shield:{name:"Energieschild",duration:12,color:"#79f9d1"}};
+const crystalY=(s,i)=>.90+Math.sin(s.elapsed*4+i.z)*.10;
+const crystalContact=(s,x,y,z)=>Math.abs(x-s.x*laneScale)<.43&&Math.abs(z)<.30&&y>=s.jump*.95-.08&&y<=s.jump*.95+(s.slide>0?.72:1.75);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const choose=(arr,rng)=>arr[Math.min(arr.length-1,Math.floor(rng()*arr.length))];
 function createRun(rng=Math.random){
-  const s={rng, lane:1,x:0,jump:0,jumpVelocity:0,slide:0,distance:0,crystals:0,score:0,speed:14,items:[],spawnIn:0,rows:0,power:{magnet:0,shield:0,jet:0},elapsed:0,dead:false,hitFlash:0};
+  const s={rng, lane:1,x:0,jump:0,jumpVelocity:0,slide:0,distance:0,crystals:0,score:0,speed:14,items:[],spawnIn:0,rows:0,power:{magnet:0,shield:0},pickups:[],elapsed:0,dead:false,hitFlash:0};
   function spawn(z){const safe=Math.floor(rng()*3),others=[0,1,2].filter(l=>l!==safe),count=s.rows>7&&rng()<.34?2:1,blocked=count===2?others:[choose(others,rng)];
     for(const lane of blocked)s.items.push({kind:choose(["block","jump","slide"],rng),lane,z});
     // Every obstacle row leaves at least one unobstructed route; crystals guide that route.
     for(let i=0;i<4;i++)s.items.push({kind:"crystal",lane:safe,z:z+3.1+i*3.1});
-    if(s.rows>2&&s.rows%5===0)s.items.push({kind:choose(["magnet","shield","jet"],rng),lane:safe,z:z-3.1});
+    if(s.rows>2&&s.rows%5===0)s.items.push({kind:choose(["magnet","shield"],rng),lane:safe,z:z-3.1});
     s.rows++;
   }
   spawn(24);spawn(48);s.spawnIn=25;
@@ -22,8 +24,8 @@ function createRun(rng=Math.random){
     if(s.dead)return;
     if(a==="left")s.lane=Math.max(0,s.lane-1);
     else if(a==="right")s.lane=Math.min(2,s.lane+1);
-    else if(a==="jump"&&s.jump===0&&!s.power.jet){s.slide=0;s.jumpVelocity=7.6;s.jump=.001}
-    else if(a==="slide"&&!s.power.jet){if(s.jump>0)s.jumpVelocity=-10;else s.slide=.83}
+    else if(a==="jump"&&s.jump===0){s.slide=0;s.jumpVelocity=7.6;s.jump=.001}
+    else if(a==="slide"){if(s.jump>0)s.jumpVelocity=-10;else s.slide=.83}
   };
   s.step=function(dt){
     if(s.dead||!Number.isFinite(dt)||dt<=0)return;
@@ -34,22 +36,34 @@ function createRun(rng=Math.random){
     if(s.jump>0){s.jump+=s.jumpVelocity*dt;s.jumpVelocity-=20*dt;if(s.jump<=0){s.jump=0;s.jumpVelocity=0}}
     s.slide=Math.max(0,s.slide-dt);s.hitFlash=Math.max(0,s.hitFlash-dt);
     for(const k in s.power)s.power[k]=Math.max(0,s.power[k]-dt);
+    s.pickups=s.pickups.filter(p=>s.elapsed-p.time<.46);
+    function collect(item,x,y,z){item.used=true;s.crystals++;s.pickups.push({x,y,z,time:s.elapsed});}
     for(const item of s.items){
       const before=item.z;item.z-=move;
       if(item.used)continue;
-      if(item.kind==="crystal"&&s.power.magnet>0&&item.z<9&&item.z>-2){item.used=true;s.crystals++;continue}
+      if(item.kind==="crystal"){
+        const x=(item.lane-1)*LANE*laneScale,y=crystalY(s,item),z=-item.z*Z;
+        if(!item.attract&&s.power.magnet>0&&item.z<5.5&&item.z>-.25){item.attract={x,y,z};}
+        if(item.attract){
+          const p=item.attract,tx=s.x*laneScale,ty=s.jump*.95+(s.slide>0?.45:1.0),tz=-.10;
+          const distance=Math.hypot(tx-p.x,ty-p.y,tz-p.z),amount=Math.min(1,dt*22/Math.max(.0001,distance));
+          p.x+=(tx-p.x)*amount;p.y+=(ty-p.y)*amount;p.z+=(tz-p.z)*amount;
+          if(crystalContact(s,p.x,p.y,p.z))collect(item,p.x,p.y,p.z);
+        }else if(before*Z>=.30&&item.z*Z<=.30&&crystalContact(s,x,y,-.29))collect(item,x,y,-.29);
+        else if(item.z*Z<.30&&item.z*Z>-.30&&crystalContact(s,x,y,z))collect(item,x,y,z);
+        continue;
+      }
       if(before>0&&item.z<=0){
-        const same=Math.abs(s.x-(item.lane-1)*LANE)<.55, flying=s.power.jet>0;
-        if(item.kind==="crystal"){if(same||flying){s.crystals++;item.used=true}continue}
-        if(POWER[item.kind]){if(same||flying){s.power[item.kind]=POWER[item.kind].duration;item.used=true}continue}
-        if(!same||flying)continue;
+        const same=Math.abs(s.x-(item.lane-1)*LANE)<.55;
+        if(POWER[item.kind]){if(same){s.power[item.kind]=POWER[item.kind].duration;item.used=true}continue}
+        if(!same)continue;
         if(item.kind==="jump"&&s.jump>.58)continue;
         if(item.kind==="slide"&&s.slide>0&&s.jump<.28)continue;
         if(s.power.shield>0){s.power.shield=0;s.hitFlash=.4;item.used=true;continue}
         s.dead=true;break;
       }
     }
-    s.items=s.items.filter(i=>i.z>-6&&!i.used);s.score=Math.floor(s.distance*3)+s.crystals*25;
+    s.items=s.items.filter(i=>(i.attract||i.z>-6)&&!i.used);s.score=Math.floor(s.distance*3)+s.crystals*25;
   };
   return s;
 }
@@ -107,7 +121,7 @@ const glass=mat(0x354a6b,.22,.45),silver=mat(0x7d8caa,.3,.66);
 const boxGeo=new THREE.BoxGeometry(1,1,1);
 function box(parent,m,x,y,z,sx,sy,sz){const o=new THREE.Mesh(boxGeo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o}
 function mesh(parent,g,m,x=0,y=0,z=0){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o}
-const laneScale=2.0,Z=1.4,trackWidth=7.6;
+const trackWidth=7.6;
 const road=box(scene,roadMat,0,-.12,-61,trackWidth,.24,146);road.receiveShadow=true;
 for(const s of [-1,1]){box(scene,railMat,s*3.93,.18,-61,.45,.36,146);box(scene,cyan,s*3.76,.39,-61,.035,.035,146);box(scene,railMat,s*4.12,-.2,-61,.16,.18,146)}
 // Moving roadway stripes and lit guardrails.
@@ -146,7 +160,32 @@ const player=new THREE.Group();scene.add(player);
 const humanRoot=new THREE.Group();player.add(humanRoot);const human=humanAsset.scene;human.rotation.y=Math.PI;humanRoot.add(human);
 human.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.material.envMapIntensity=.32;o.material.roughness=.77;o.material.metalness=.05;o.frustumCulled=false}});
 const mixer=new THREE.AnimationMixer(human);const runClip=humanAsset.animations.find(a=>/run/i.test(a.name));const walkClip=humanAsset.animations.find(a=>/walk/i.test(a.name));const runAction=mixer.clipAction(runClip);runAction.play();mixer.update(.1);
-const humanMat=[];human.traverse(o=>{if(o.isMesh){o.material=o.material.clone();humanMat.push(o.material)}});
+// A fitted original techwear suit, painted in bind-pose coordinates so seams and lights follow the animated skin.
+const suitAccent={value:new THREE.Color(0x55eaff)};
+const humanMat=[];human.traverse(o=>{if(o.isMesh){o.material=o.material.clone();const m=o.material;humanMat.push(m);m.roughness=.66;m.metalness=.12;
+ m.onBeforeCompile=shader=>{shader.uniforms.suitAccent=suitAccent;
+ shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vSuitPos;').replace('#include <begin_vertex>','#include <begin_vertex>\nvSuitPos=position*.89+vec3(0.,.89,0.);');
+ shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vSuitPos; uniform vec3 suitAccent;').replace('#include <map_fragment>',`#include <map_fragment>
+ float sy=vSuitPos.y, sx=abs(vSuitPos.x), sz=vSuitPos.z;
+ float torso=step(.92,sy)*step(sy,1.44), arm=step(.25,sx)*step(.70,sy)*step(sy,1.43);
+ float lower=step(sy,.96)*step(sx,.255), shoe=step(sy,.115)*step(sx,.28);
+ float clothing=max(max(torso,arm),lower);
+ float fabric=clamp(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))*1.65,.10,.95);
+ float panel=step(.112,sx)*step(sy,1.40)*step(1.02,sy)*torso;
+ float sidePanel=step(.178,sx)*lower;
+ vec3 tech=mix(vec3(.026,.043,.073),vec3(.075,.134,.184),max(panel,sidePanel));
+ tech*=.72+fabric*.85;
+ float back=step(sz,-.025), stripe=(1.-smoothstep(.007,.015,abs(sx-(.105+(sy-1.12)*.15))))*step(1.04,sy)*step(sy,1.34)*back*torso;
+ float shoulder=(1.-smoothstep(.007,.014,abs(sy-(1.37-.27*max(0.,sx-.14)))))*step(.13,sx)*step(sx,.34)*torso;
+ float legStripe=(1.-smoothstep(.006,.015,abs(sx-.19)))*step(.17,sy)*step(sy,.84)*lower;
+ float cuff=(1.-smoothstep(.009,.02,abs(sx-.47)))*arm;
+ float sole=step(sy,.045)*shoe;
+ float diamond=(1.-smoothstep(.006,.013,abs(abs(sx)+abs(sy-1.285)-.046)))*back*torso;
+ float piping=max(max(stripe,shoulder),max(legStripe*.38,max(cuff,sole)));piping=max(piping,diamond);
+ diffuseColor.rgb=mix(diffuseColor.rgb,tech,clothing);
+ diffuseColor.rgb=mix(diffuseColor.rgb,suitAccent*.65,piping*.92);
+ `).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>\ntotalEmissiveRadiance+=suitAccent*piping*.65;`);
+ };m.customProgramCacheKey=()=>"galaxy-techwear-v1";}});
 const flyingCars=[];
 const carTemplate=carAsset.scene;let carBounds=new THREE.Box3().setFromObject(carTemplate),carSize=carBounds.getSize(new THREE.Vector3()),carCenter=carBounds.getCenter(new THREE.Vector3());
 function carModel(parent,width=1.75){const root=new THREE.Group(),obj=carTemplate.clone(true);const f=width/carSize.x;obj.position.set(-carCenter.x*f,-carBounds.min.y*f,-carCenter.z*f);obj.scale.setScalar(f);root.add(obj);parent.add(root);return root}
@@ -154,10 +193,9 @@ for(let i=0;i<5;i++){const g=new THREE.Group();scene.add(g);let car=carModel(g,2
 const bridges=[];
 for(let i=0;i<3;i++){let g=new THREE.Group();scene.add(g);box(g,railMat,0,7.8,0,20,.55,2.8);box(g,glass,0,8.35,0,19.5,.6,2.3);box(g,cyan,0,7.48,1.43,19.6,.045,.045);box(g,amber,0,8.7,-1.25,19.6,.055,.06);bridges.push(g)}
 const shield=mesh(player,new THREE.SphereGeometry(1.15,24,16),new THREE.MeshPhysicalMaterial({color:0x43f8e6,transparent:true,opacity:.11,roughness:.18,metalness:.15,emissive:0x20d2df,emissiveIntensity:.3,depthWrite:false,side:THREE.DoubleSide}),0,1,0);shield.visible=false;
-const jet=mesh(player,new THREE.ConeGeometry(.15,.80,12),new THREE.MeshBasicMaterial({color:0xffb85d,transparent:true,opacity:.8}),0,.28,.35);jet.rotation.z=Math.PI;jet.visible=false;
 const magnet=mesh(player,new THREE.TorusGeometry(.8,.018,6,32),new THREE.MeshBasicMaterial({color:0xda70ff}),0,.6,0);magnet.rotation.x=Math.PI/2;magnet.visible=false;
 const crystalMat=mat(0x2cc9c8,.22,.52,0x08d6db,.95),crystalInner=mat(0xb8ffff,.2,.3,0x33ffff,1.0);
-const crystalGeo=new THREE.OctahedronGeometry(.23);const obstacleMats={magnet:mat(0xef8dff,.25,.35,0xc45dff,1.7),shield:mat(0x91ffc9,.25,.35,0x5bffc1,1.7),jet:amber};
+const crystalGeo=new THREE.OctahedronGeometry(.23);const obstacleMats={magnet:mat(0xef8dff,.25,.35,0xc45dff,1.7),shield:mat(0x91ffc9,.25,.35,0x5bffc1,1.7)};
 const itemPool=new Map(),unused={};
 const cargo=mat(0x667789,.45,.6),cargoPanel=mat(0x303c4e,.46,.4),black=mat(0x111921,.7,.15);
 function createItem(kind){let g=new THREE.Group();g.userData.kind=kind;scene.add(g);
@@ -167,8 +205,10 @@ function createItem(kind){let g=new THREE.Group();g.userData.kind=kind;scene.add
  if(kind==='slide'){for(const s of [-1,1]){box(g,railMat,s*.84,1.04,0,.16,2.08,.42);box(g,cyan,s*.75,1.40,.23,.045,1.3,.04)}box(g,cargo,0,1.55,0,1.91,.37,.45);box(g,cyan,0,1.43,.25,1.68,.06,.05)}
  return g}
 const used=new Set();
-function updateItems(){used.clear();for(const o of run.items){if(o.z<-5||o.z>88)continue;let g=itemPool.get(o);if(!g){let a=unused[o.kind];g=a?.pop()||createItem(o.kind);itemPool.set(o,g)}used.add(o);g.visible=true;g.position.set((o.lane-1)*LANE*laneScale,0,-o.z*Z);if(o.kind==='crystal'||POWER[o.kind]){g.position.y=.90+Math.sin(run.elapsed*4+o.z)*.10;g.rotation.y=run.elapsed*2.7+o.z*.1}}
+function updateItems(){used.clear();for(const o of run.items){if(!o.attract&&(o.z<-5||o.z>88))continue;let g=itemPool.get(o);if(!g){let a=unused[o.kind];g=a?.pop()||createItem(o.kind);itemPool.set(o,g)}used.add(o);g.visible=true;g.position.set((o.lane-1)*LANE*laneScale,0,-o.z*Z);if(o.kind==='crystal'||POWER[o.kind]){g.position.y=crystalY(run,o);if(o.attract)g.position.set(o.attract.x,o.attract.y,o.attract.z);g.rotation.y=run.elapsed*2.7+o.z*.1}}
  for(const [o,g] of itemPool)if(!used.has(o)){g.visible=false;(unused[o.kind]??=[]).push(g);itemPool.delete(o)}}
+const pickupFx=Array.from({length:16},()=>{let g=new THREE.Group();scene.add(g);let flare=halo(g,0x68fff0,0,0,0,.65,.6);flare.material.depthTest=false;let r=mesh(g,new THREE.TorusGeometry(.23,.015,6,24),new THREE.MeshBasicMaterial({color:0x9fffff,transparent:true,depthWrite:false,depthTest:false}),0,0,0);r.renderOrder=10;g.visible=false;return {g,flare,r}});
+function showPickups(){pickupFx.forEach(({g,flare,r},i)=>{const p=run.pickups[i];g.visible=!!p;if(!p)return;let a=(run.elapsed-p.time)/.46;g.position.set(p.x,p.y,p.z);g.scale.setScalar(.6+a*1.35);flare.material.opacity=(1-a)*.64;r.material.opacity=(1-a)*.85;r.quaternion.copy(camera.quaternion)})}
 function cycle(i,len,count,d){return 6-((i*len+d)%(len*count)+len*count)%(len*count)}
 let lastPilot=null;
 function updateScene(){
@@ -176,20 +216,20 @@ function updateScene(){
  roadChunks.forEach((g,i)=>{g.position.z=cycle(i,chunkLength,chunkCount,-d)});
  buildingSegments.forEach((g,i)=>{g.position.z=cycle(i,14,9,-d)});
  asphalt.offset.y=d/146*19;bridges.forEach((g,i)=>{g.position.z=cycle(i,46,3,-d)-17});flyingCars.forEach((g,i)=>{g.position.set((i%2?1:-1)*(6.6+i%3),5.5+i%3*2,cycle(i,29,5,-d-run.elapsed*8)-9)})
- const flying=run.power.jet>0,sliding=run.slide>0&&!flying,jumping=run.jump>0;
+ const sliding=run.slide>0,jumping=run.jump>0;
  const x=run.x*laneScale,t=run.elapsed*12;
- player.position.set(x,flying?1.6+Math.sin(t*.5)*.10:run.jump*.95,0);
+ player.position.set(x,run.jump*.95,0);
  const moveDelta=mode==="playing"?Math.max(0,run.elapsed-(updateScene.prevElapsed||0)):0;updateScene.prevElapsed=run.elapsed;
- runAction.timeScale=Math.min(1.7,1.08+run.speed*.012);runAction.paused=sliding||jumping||flying||mode!=="playing";
- if(jumping||flying){runAction.time=runClip.duration*.27;}
+ runAction.timeScale=Math.min(1.7,1.08+run.speed*.012);runAction.paused=sliding||jumping||mode!=="playing";
+ if(jumping){runAction.time=runClip.duration*.27;}
  if(sliding){runAction.time=runClip.duration*.6;}
  mixer.update(moveDelta);
  if(sliding){humanRoot.rotation.x=-1.24;humanRoot.position.set(0,.37,.36)}else{humanRoot.rotation.x=jumping?.13:0;humanRoot.position.set(0,0,0)}
  humanRoot.rotation.z=(run.lane-1-run.x/LANE)*-.14;
  shadow.position.x=x;shadow.material.opacity=jumping?.35:.8;
- shield.visible=run.power.shield>0;jet.visible=flying;magnet.visible=run.power.magnet>0;magnet.rotation.z=run.elapsed*2;
- if(lastPilot!==pilot){lastPilot=pilot;humanMat.forEach(m=>{m.color.set(pilot==='ion'?0xffdfbb:pilot==='nebula'?0xe1ceff:0xffffff)})}
- updateItems();
+ shield.visible=run.power.shield>0;magnet.visible=run.power.magnet>0;magnet.rotation.z=run.elapsed*2;
+ if(lastPilot!==pilot){lastPilot=pilot;suitAccent.value.set(pilot==='ion'?0xffb75e:pilot==='nebula'?0xda91ff:0x55eaff)}
+ updateItems();showPickups();
  const portrait=camera.aspect<.85;camera.position.set(x*.92,portrait?3.02:3.2,portrait?5.4:5.8);camera.lookAt(x*.80,1.35,-8);
  renderer.render(scene,camera);
 }
