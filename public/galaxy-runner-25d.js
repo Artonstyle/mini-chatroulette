@@ -205,7 +205,7 @@ function updateScene(){
  shadow.position.x=x;shadow.material.opacity=jumping?.35:.8;
  shield.visible=run.power.shield>0;magnet.visible=run.power.magnet>0;magnet.rotation.z=run.elapsed*2;
  updateItems();showPickups();
- const portrait=camera.aspect<.85;camera.position.set(x*.92,portrait?2.85:3.0,portrait?4.65:5.4);camera.lookAt(x*.80,1.35,-8);
+ const portrait=camera.aspect<.85;camera.position.set(x*.92,portrait?3.35:3.45,portrait?5.85:6.25);camera.lookAt(x*.80,1.30,-8.5);
  renderer.render(scene,camera);
 }
 function resize3D(){let r=canvas.getBoundingClientRect();camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.fov=camera.aspect>1.3?55:61;camera.updateProjectionMatrix();renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);dirty=true}
