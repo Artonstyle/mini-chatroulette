@@ -450,3 +450,55 @@
 .mobile-nav #mobileInbox .mobile-chat-icon{font-size:23px}
 .mobile-nav #mobileInbox .mobile-unread-badge{top:-7px;left:auto;right:-15px;min-width:25px;height:25px;padding:0 5px;border:2px solid #172335;border-radius:20px;background:#d9123d;color:#fff;font-size:14px;font-weight:900;line-height:1;box-shadow:0 0 0 1px #ff7b99,0 0 10px #ff41697a}
 @media(max-width:350px){.mobile-nav #mobileInbox .mobile-unread-badge{font-size:13px;min-width:24px;padding:0 4px;right:-10px}}
+
+
+/* Compact, grouped guest profile. Only the body scrolls; save and close stay visible. */
+#profileDialog{width:min(94vw,460px);max-height:min(90dvh,780px);padding:0;overflow:hidden;border-radius:20px;background:var(--panel);border-color:var(--line)}
+#profileForm{display:flex;flex-direction:column;max-height:calc(min(90dvh,780px) - 2px);min-height:0}
+#profileDialog .guest-profile-head{flex:none;padding:12px 15px;margin:0;border-bottom:1px solid var(--line);background:var(--panel)}
+#profileDialog .guest-profile-head h2{font-size:19px;letter-spacing:-.3px}
+#profileDialog .guest-profile-head .icon{width:37px;height:37px}
+.guest-profile-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px;display:grid;align-content:start;gap:10px;scroll-padding-bottom:12px}
+.guest-profile-card{min-width:0;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--bg) 67%,var(--panel));padding:12px}
+.guest-profile-card h3{margin:0 0 10px;font-size:14px;color:var(--text);font-weight:750}
+#profileDialog .photo-editor{align-items:flex-start;gap:12px;margin:0}
+#profileDialog .photo-editor .avatar{width:72px;height:72px;border-radius:19px;background:color-mix(in srgb,var(--ice) 17%,var(--panel));border:1px solid color-mix(in srgb,var(--ice) 32%,var(--line));font-size:28px}
+#profileDialog .photo-editor-actions .photo-picker{font-size:12px;margin:0 0 5px}
+#profileDialog .native-photo-picker{font-size:11px;padding:3px;max-width:100%;border-color:var(--line)}
+#profileDialog .native-photo-picker::file-selector-button{padding:7px 8px;font-size:11px}
+#profileDialog .photo-file-fallback,#profileDialog #removePhoto{display:inline-block;width:auto;background:none;border:0;text-decoration:none;padding:5px 0;margin:3px 8px 0 0;font-size:11px;color:var(--ice)}
+#profileDialog #removePhoto:not(:disabled){color:#ffb1ba}
+#profileDialog #photoHint{display:block;text-align:left;font-size:11px;line-height:1.35;margin:7px 0 12px;color:var(--muted)}
+.guest-profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 9px}
+.guest-field-wide{grid-column:1/-1}
+#profileDialog .guest-profile-fields label{position:relative;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:4px;margin:0;font-size:12px;color:var(--muted);font-weight:650;min-width:0}
+#profileDialog .guest-profile-fields label>input,#profileDialog .guest-profile-fields label>select,#profileDialog .guest-profile-fields label>textarea{grid-column:1/-1}
+.guest-optional{font-size:10px;font-weight:500;justify-self:end}
+#profileDialog .guest-profile-fields :is(input,select,textarea),#profileDialog #themeSelect{width:100%;height:42px;padding:8px 10px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:9px;font-size:14px;min-width:0}
+#profileDialog .guest-profile-fields textarea{height:auto;min-height:76px}
+#profileDialog .guest-profile-details{padding:0 12px}
+#profileDialog .guest-profile-details summary{display:flex;justify-content:space-between;align-items:center;gap:10px;list-style:none;padding:12px 0;color:var(--text);font-size:14px;font-weight:700;cursor:pointer}
+#profileDialog .guest-profile-details summary::-webkit-details-marker{display:none}
+.guest-details-chevron{color:var(--ice);font-size:19px;line-height:1;transition:transform .18s}
+.guest-profile-details[open] .guest-details-chevron{transform:rotate(180deg)}
+#profileDialog .guest-profile-details[open] .guest-profile-fields{padding-top:2px}
+#profileDialog .guest-profile-details[open] .guest-profile-tip{padding-bottom:12px}
+#profileDialog .guest-theme-label{margin:0 0 6px;gap:5px;color:var(--muted);font-size:12px}
+#profileDialog .guest-menu-row{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px;width:100%;margin:0;min-height:43px;padding:10px 2px;color:var(--text);font-size:13px;font-weight:600;background:transparent;border:0;border-radius:0;text-decoration:none}
+#profileDialog .guest-menu-row>span:last-child{color:var(--ice);font-size:19px;font-weight:500;line-height:1}
+#profileDialog .guest-menu-row:hover{color:var(--ice)}
+#profileDialog .guest-menu-row+ .guest-menu-row{border-top:1px solid var(--line)}
+#profileDialog .guest-profile-links{padding:0 12px}
+#profileDialog .guest-profile-links .profile-support{display:flex}
+#profileDialog .guest-menu-count{color:var(--ice);font-size:12px}
+#profileDialog .guest-sound-row{display:flex!important;justify-content:space-between;align-items:center;margin:0;padding:10px 2px 0;border-top:1px solid var(--line);color:var(--text);font-size:13px;font-weight:600}
+#profileDialog #soundSetting{appearance:none;flex:none;width:38px;height:22px;border-radius:20px;border:1px solid #53677d;background:#24394a;margin:0;padding:0;cursor:pointer;position:relative;transition:background .15s}
+#profileDialog #soundSetting:before{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#c9d9e8;transition:transform .15s}
+#profileDialog #soundSetting:checked{background:var(--ice);border-color:var(--ice)}
+#profileDialog #soundSetting:checked:before{background:#103042;transform:translateX(16px)}
+#profileDialog .guest-profile-logout{margin:0;padding:9px;background:transparent;border:1px solid color-mix(in srgb,#ff9cab 30%,var(--line));color:#ffb7c1;border-radius:10px;font-size:13px}
+#profileDialog .guest-profile-tip{display:block;font-size:11px;color:var(--muted);margin:7px 0 0;text-align:left;line-height:1.35}
+#profileDialog .guest-profile-footer{flex:none;padding:10px 13px max(11px,env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
+#profileDialog #profileSave{min-height:44px;margin:0}
+@media(max-width:350px){.guest-profile-body{padding:9px;gap:8px}.guest-profile-card{padding:10px}.guest-profile-fields{gap:9px 7px}#profileDialog .photo-editor .avatar{width:60px;height:60px}#profileDialog .photo-editor{gap:8px}#profileDialog .guest-profile-fields label{font-size:11px}#profileDialog .guest-profile-fields :is(input,select,textarea){padding-inline:7px}}
+@media(prefers-reduced-motion:reduce){.guest-details-chevron,#profileDialog #soundSetting,#profileDialog #soundSetting:before{transition:none}}
