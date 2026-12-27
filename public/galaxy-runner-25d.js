@@ -41,13 +41,13 @@ try{const saved=JSON.parse(localStorage.getItem(RANK_KEY)||"null");if(saved&&typ
 if(!rankPrefs.player){try{rankPrefs.player=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,"0")).join("")}catch{}}
 function saveRankPrefs(){try{localStorage.setItem(RANK_KEY,JSON.stringify(rankPrefs));return true}catch{return false}}
 saveRankPrefs();
-let walletBalance=null,walletToday=null,walletReads=0,walletClaims=0;
+let walletBalance=null,walletToday=null,walletDailyLimit=250,walletReads=0,walletClaims=0;
 async function walletApi(action,extra={},timeout=11000){
  if(!rankPrefs.player||!saveRankPrefs())throw Error("Spielerschlüssel nicht speicherbar");
  const r=await fetch("/api/runner-wallet",{method:"POST",headers:{"Content-Type":"application/json","x-galaxy-runner":"1"},body:JSON.stringify({action,player:rankPrefs.player,...extra}),signal:AbortSignal.timeout(timeout)});
  if(!r.ok)throw Error("Guthaben momentan nicht erreichbar");return r.json();
 }
-function updateWallet(data){if(!Number.isSafeInteger(data.balance)||data.balance<0||!Number.isSafeInteger(data.today)||data.today<0)return;walletBalance=data.balance;walletToday=data.today;$("walletBalance").textContent=fmt(data.balance);$("walletToday").textContent=fmt(data.today)+" / 100 heute verdient";updateWalletHud()}
+function updateWallet(data){if(!Number.isSafeInteger(data.balance)||data.balance<0||!Number.isSafeInteger(data.today)||data.today<0)return;walletBalance=data.balance;walletToday=data.today;if(Number.isSafeInteger(data.daily_limit)&&data.daily_limit>0)walletDailyLimit=data.daily_limit;$("walletBalance").textContent=fmt(data.balance);$("walletToday").textContent=fmt(data.today)+" / "+fmt(walletDailyLimit)+" heute verdient";updateWalletHud()}
 function updateWalletHud(){
  const el=$("walletBalance").parentNode;
  const eligible=mode==="playing"||mode==="paused"||mode==="over";
@@ -72,7 +72,7 @@ function endWalletMessage(s){
  if(s.rewardPending){walletMessage("Guthaben noch nicht bestätigt.");return}
  if(s.rewardTotal>0)walletMessage("+"+fmt(s.rewardTotal)+" 💎 Guthaben bereits gutgeschrieben!");
  else if(!s.walletTicket)walletMessage("Offline-Lauf · kein Guthaben.");
- else if(s.rewardUnits>0)walletMessage("Tageslimit erreicht – 100 💎.");
+ else if(s.rewardUnits>0)walletMessage("Tageslimit erreicht – "+fmt(walletDailyLimit)+" 💎.");
  else walletMessage("Kein Guthaben: mindestens 30 Sek. und 50 Kristalle pro Lauf.");
 }
 function pumpWallet(s,force=false){
