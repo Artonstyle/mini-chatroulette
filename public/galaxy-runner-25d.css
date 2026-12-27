@@ -44,13 +44,15 @@
 
 
 
-/* Balance belongs to crystals, not a separate HUD row. */
+
+/* Three compact stats: personal best follows points, confirmed wallet at right. */
 .hud{gap:12px;padding-bottom:7px;align-items:start}
-.hud .crystal-wallet{display:flex;align-items:center;gap:5px;margin-top:3px;white-space:nowrap;line-height:1.2}
-.hud .crystal-wallet span{font-size:10px;letter-spacing:0;color:#b8cbdc}
-.hud .crystal-wallet strong{font-size:12px;line-height:1.2;color:#8ef6c6;font-weight:800}
-.hud .crystal-wallet[data-sync="pending"] strong{opacity:.7}
-.hud .crystal-wallet[data-sync="credited"] strong{color:#d5ffe8;text-shadow:0 0 9px #65f8ba}
+.hud .score-record{display:flex;align-items:center;gap:5px;margin-top:3px;white-space:nowrap;line-height:1.2}
+.hud .score-record span{font-size:10px;letter-spacing:0;color:#b8cbdc}
+.hud .score-record strong{font-size:12px;line-height:1.2;color:#ccb3ff;font-weight:800}
+.hud .wallet-stat strong{color:#8ef6c6}
+.hud .wallet-stat[data-sync="pending"] strong{opacity:.7}
+.hud .wallet-stat[data-sync="credited"] strong{color:#d5ffe8;text-shadow:0 0 9px #65f8ba}
 .power{top:124px}
 .overlay{padding-top:130px}
 .wallet-today{font-size:11px;color:#a8c8d4;margin:8px 0 0}

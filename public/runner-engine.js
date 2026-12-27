@@ -62,7 +62,7 @@ function createRun(rng=Math.random){
         s.dead=true;break;
       }
     }
-    s.items=s.items.filter(i=>(i.attract||i.z>-6)&&!i.used);s.score=Math.floor(s.distance*3)+s.crystals*25;
+    s.items=s.items.filter(i=>(i.attract||i.z>-6)&&!i.used);s.score=Math.floor(s.distance)+s.crystals*10;
   };
   return s;
 }

@@ -11,8 +11,12 @@ function normalizeScores(raw){return Array.isArray(raw)?raw.filter(x=>x&&Number.
 const $=id=>document.getElementById(id),canvas=$("world");
 let renderer; try { renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:"high-performance"}); } catch(e) { $("overlayTitle").textContent="3D nicht verfügbar"; $("overlayText").textContent="Dieser Browser unterstützt WebGL nicht. Bitte versuche Chrome, Safari oder Firefox."; $("play").textContent="WebGL fehlt"; throw e; }
 let w=0,h=0,f=0,horizon=0,dpr=1,run=createRun(),mode="ready",last=performance.now(),raf=0,dirty=true,scoreHistory=[],accumulator=0;
-const SCORE_KEY="galaxy-runner-25d-local-v1";
-try{scoreHistory=normalizeScores(JSON.parse(localStorage.getItem(SCORE_KEY)||"[]"))}catch{}
+const SCORE_KEY="galaxy-runner-25d-local-v2",OLD_SCORE_KEY="galaxy-runner-25d-local-v1";
+try{
+ const saved=localStorage.getItem(SCORE_KEY);
+ if(saved!==null)scoreHistory=normalizeScores(JSON.parse(saved));
+ else{scoreHistory=normalizeScores(normalizeScores(JSON.parse(localStorage.getItem(OLD_SCORE_KEY)||"[]")).map(x=>({crystals:x.crystals,score:Math.max(0,Math.floor((x.score-x.crystals*25)/3))+x.crystals*10})));localStorage.setItem(SCORE_KEY,JSON.stringify(scoreHistory))}
+}catch{}
 const fmt=n=>n.toLocaleString("de-DE");
 function setHud(){ pumpWallet(run);updateWalletHud();$("score").textContent=fmt(run.score);$("crystals").textContent=fmt(run.crystals);$("best").textContent=fmt(Math.max(scoreHistory[0]?.score||0,run.score));const active=Object.entries(run.power).filter(([k,v])=>v>0);$("power").hidden=!active.length;if(active.length){$("powerName").textContent=active.map(([k])=>POWER[k].name).join(" · ");let [k,t]=active[0];$("powerFill").style.width=100*t/POWER[k].duration+"%";}}
 function saveScore(){if(!run.score)return;scoreHistory=normalizeScores([...scoreHistory,{score:run.score,crystals:run.crystals}]);try{localStorage.setItem(SCORE_KEY,JSON.stringify(scoreHistory))}catch{}}
@@ -91,7 +95,7 @@ function claimWallet(s){captureWallet(s);pumpWallet(s,true);endWalletMessage(s)}
 refreshWallet();document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshWallet()});
 let rankPeriod="all",rankRequest=0;
 function rankStatus(message){$("rankStatus").textContent=message;$("rankStatus").hidden=!message;}
-async function rankApi(action,extra={}){if(!rankPrefs.player)throw Error("Kein Spielerschlüssel");const r=await fetch("/api/runner-ranking",{method:"POST",headers:{"Content-Type":"application/json","x-galaxy-runner":"1"},body:JSON.stringify({action,player:rankPrefs.player,...extra}),signal:AbortSignal.timeout(11000)});if(!r.ok)throw Error("Rangliste nicht erreichbar");return r.json()}
+async function rankApi(action,extra={}){if(!rankPrefs.player)throw Error("Kein Spielerschlüssel");const r=await fetch("/api/runner-ranking",{method:"POST",headers:{"Content-Type":"application/json","x-galaxy-runner":"1"},body:JSON.stringify({action,player:rankPrefs.player,version:2,...extra}),signal:AbortSignal.timeout(11000)});if(!r.ok)throw Error("Rangliste nicht erreichbar");return r.json()}
 function startRankRun(s){if(rankPrefs.enabled){s.rankNickname=rankPrefs.nickname;s.rankTicket=rankApi("start").then(v=>v.ticket).catch(()=>null)}}
 async function publishRun(s){
  if(!s.score||!rankPrefs.enabled||!s.rankTicket)return;
