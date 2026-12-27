@@ -435,24 +435,14 @@
 @media(prefers-reduced-motion:reduce){.roster-galaxy-message,.roster-galaxy-spark{animation:none}}
 
 
-/* Real unread messages: a persistent, legible badge and a short interactive notice. */
+/* Real unread messages: a persistent, legible badge. */
 .mobile-nav .mobile-chat-icon{position:relative;display:grid;place-items:center;min-width:28px;height:24px;line-height:1;font-size:20px}
 .mobile-nav .mobile-unread-badge,.inbox-unread-count{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 4px;border-radius:20px;background:#ff527b;color:#fff;font-size:11px;font-weight:850;font-variant-numeric:tabular-nums;line-height:1;box-shadow:0 0 10px #ff527b55;border:1px solid #ff98a9}
 .mobile-nav .mobile-unread-badge{position:absolute;top:-7px;left:calc(50% + 6px);z-index:1;animation:incomingBadgePop .35s ease-out}
 .mobile-nav button.has-unread:not(.active){color:#ffb1c3}.mobile-nav button.has-unread small{color:#ffb1c3;font-weight:750}
-.roster-person.person-row.roster-unread{border-color:color-mix(in srgb,#ff83a7 64%,var(--line));background:linear-gradient(115deg,color-mix(in srgb,#ff527b 9%,var(--bg)),var(--bg));box-shadow:inset 3px 0 #ff6b95}
-.roster-new-message{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:4px;flex:none;margin-left:auto;color:#ffb6ca;font-size:10px;font-weight:700;line-height:1.15;text-align:right}
-.roster-message-count{display:grid;place-items:center;background:#ff527b;color:#fff;border-radius:20px;min-width:22px;height:22px;padding:0 5px;font-size:12px;font-weight:800;box-shadow:0 0 12px #ff527b44}
-.incoming-notice{position:fixed;z-index:110;right:18px;top:76px;width:min(380px,calc(100% - 24px));display:flex;align-items:center;gap:6px;padding:7px;border:1px solid #ff92b074;border-radius:15px;background:linear-gradient(122deg,#21384c,#182637);color:#eaf5ff;box-shadow:0 12px 30px #0007,inset 3px 0 #ff6b95;animation:incomingSlide .24s ease-out}
-.incoming-open{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px;color:inherit}
-.incoming-symbol{display:grid;place-items:center;width:39px;height:39px;flex:none;border-radius:11px;background:#ff527b24;color:#ffacc4;font-size:22px}
-.incoming-copy{display:grid;gap:1px;min-width:0;flex:1}.incoming-copy strong{font-size:14px;color:#fff}.incoming-copy>span{font-size:12px;color:#ceddeb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.incoming-arrow{font-size:23px;color:#ffacc4}.incoming-dismiss{background:none;border:0;border-left:1px solid #a4b9ce33;color:#c9d6e5;font-size:23px;width:36px;height:38px;flex:none}
 @keyframes incomingBadgePop{from{transform:scale(.6);opacity:.2}to{transform:scale(1);opacity:1}}
-@keyframes incomingSlide{from{transform:translateY(-8px);opacity:0}to{transform:translateY(0);opacity:1}}
-@media(max-width:730px){.incoming-notice{top:66px;right:12px}.roster-new-message{font-size:11px}.mobile-nav .mobile-chat-icon{height:24px}.mobile-nav .mobile-unread-badge{top:-5px}}
-@media(max-width:350px){.roster-new-message .roster-message-text{max-width:62px;white-space:normal}}
-@media(prefers-reduced-motion:reduce){.incoming-notice,.mobile-unread-badge{animation:none}}
+@media(max-width:730px){.mobile-nav .mobile-chat-icon{height:24px}.mobile-nav .mobile-unread-badge{top:-5px}}
+@media(prefers-reduced-motion:reduce){.mobile-unread-badge{animation:none}}
 
 /* Stronger unread marker: keep the navigation height unchanged on small screens. */
 .workspace .mobile-nav #mobileInbox.has-unread{background:linear-gradient(180deg,#56263c,#382333);color:#fff;box-shadow:inset 0 0 0 1px #ff5b83aa}
