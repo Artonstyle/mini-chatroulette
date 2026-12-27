@@ -20,14 +20,14 @@ try{
 const fmt=n=>n.toLocaleString("de-DE");
 function setHud(){ pumpWallet(run);updateWalletHud();$("score").textContent=fmt(run.score);$("crystals").textContent=fmt(run.crystals);$("best").textContent=fmt(Math.max(scoreHistory[0]?.score||0,run.score));const active=Object.entries(run.power).filter(([k,v])=>v>0);$("power").hidden=!active.length;if(active.length){$("powerName").textContent=active.map(([k])=>POWER[k].name).join(" · ");let [k,t]=active[0];$("powerFill").style.width=100*t/POWER[k].duration+"%";}}
 function saveScore(){if(!run.score)return;scoreHistory=normalizeScores([...scoreHistory,{score:run.score,crystals:run.crystals}]);try{localStorage.setItem(SCORE_KEY,JSON.stringify(scoreHistory))}catch{}}
-function openOverlay(next,title,copy,button){mode=next;$("overlay").hidden=false;$("overlayTitle").textContent=title;$("overlayText").textContent=copy;$("play").textContent=button;$("result").hidden=next!=="over";$("scores").hidden=true;$("leaderboard").hidden=false;$("how").hidden=false;$("play").hidden=false;$("pause").disabled=true;if(next==="over"){$("endScore").textContent=fmt(run.score);$("endCrystals").textContent=fmt(run.crystals)}updateWalletHud();dirty=true;}
+function openOverlay(next,title,copy,button){mode=next;$("overlay").hidden=false;$("overlayTitle").textContent=title;$("overlayText").textContent=copy;$("play").textContent=button;$("result").hidden=next!=="over";$("scores").hidden=true;$("runnerMenu").hidden=false;$("how").hidden=false;$("play").hidden=false;$("pause").disabled=true;if(next==="over"){$("endScore").textContent=fmt(run.score);$("endCrystals").textContent=fmt(run.crystals)}updateWalletHud();dirty=true;}
 async function begin(){
  if(mode==="starting"||mode==="playing")return;
  if(mode!=="paused"){
-  mode="starting";$("play").disabled=true;$("play").textContent="Start …";$("walletStatus").hidden=true;
+  mode="starting";$("shopOpen").disabled=true;$("play").disabled=true;$("play").textContent="Start …";$("walletStatus").hidden=true;
   const ticket=await walletApi("start",{},3500).catch(()=>null);
   run=ticket?createRun(seededRandom(ticket.seed)):createRun();run.walletTicket=ticket?.ticket||null;run.ticks=0;run.actions=[];run.rewardState="";run.rewardUnits=0;run.rewardTotal=0;run.rewardSeen=0;run.rewardPending=null;run.rewardBusy=false;run.rewardLastTry=0;
-  startRankRun(run);accumulator=0;$("play").disabled=false;
+  startRankRun(run);accumulator=0;$("play").disabled=false;$("shopOpen").disabled=false;
  }
  mode="playing";$("rankStatus").hidden=true;$("overlay").hidden=true;$("pause").disabled=false;last=performance.now();setHud();dirty=true;
 }
@@ -92,6 +92,7 @@ function pumpWallet(s,force=false){
  });
 }
 function claimWallet(s){captureWallet(s);pumpWallet(s,true);endWalletMessage(s)}
+window.addEventListener("galaxy-shop-balance",()=>refreshWallet());$("shopDialog").addEventListener("close",()=>refreshWallet());
 refreshWallet();document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshWallet()});
 let rankPeriod="all",rankRequest=0;
 function rankStatus(message){$("rankStatus").textContent=message;$("rankStatus").hidden=!message;}
@@ -121,8 +122,8 @@ $("rankDelete").onclick=async()=>{if(!confirm("Alle deine Online-Rekorde lösche
  try{await rankApi("delete");rankPrefs.enabled=false;saveRankPrefs();$("rankOptIn").checked=false;$("rankSettingsStatus").textContent="Online-Rekorde gelöscht. Teilnahme ausgeschaltet.";void loadRanking(rankPeriod)}
  catch{$("rankSettingsStatus").textContent="Löschen momentan nicht möglich. Bitte erneut versuchen."}finally{$("rankDelete").disabled=false}};
 document.querySelectorAll("[data-rank-period]").forEach(b=>b.onclick=()=>void loadRanking(b.dataset.rankPeriod));
-$("leaderboard").onclick=()=>{$("scores").hidden=false;$("leaderboard").hidden=true;$("play").hidden=true;$("how").hidden=true;$("rankStatus").hidden=true;$("walletStatus").hidden=true;$("result").hidden=true;$("overlayTitle").hidden=true;$("overlayText").hidden=true;$("rankSettings").open=!rankPrefs.enabled;void loadRanking("all")};
-$("closeScores").onclick=()=>{++rankRequest;$("scores").hidden=true;$("leaderboard").hidden=false;$("play").hidden=false;$("how").hidden=false;$("overlayTitle").hidden=false;$("overlayText").hidden=false;$("result").hidden=mode!=="over";};
+$("leaderboard").onclick=()=>{$("scores").hidden=false;$("runnerMenu").hidden=true;$("play").hidden=true;$("how").hidden=true;$("rankStatus").hidden=true;$("walletStatus").hidden=true;$("result").hidden=true;$("overlayTitle").hidden=true;$("overlayText").hidden=true;$("rankSettings").open=!rankPrefs.enabled;void loadRanking("all")};
+$("closeScores").onclick=()=>{++rankRequest;$("scores").hidden=true;$("runnerMenu").hidden=false;$("play").hidden=false;$("how").hidden=false;$("overlayTitle").hidden=false;$("overlayText").hidden=false;$("result").hidden=mode!=="over";};
 function action(a){if(mode==="playing"){
  if(run.walletTicket&&run.actions.length<12000){if(run.actions.length>=8&&run.actions[run.actions.length-8][0]===run.ticks)return;run.actions.push([run.ticks,a])}
  else if(run.walletTicket){run.walletTicket=null}

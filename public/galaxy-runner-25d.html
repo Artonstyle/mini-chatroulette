@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070d1d"><title>Galaxy Runner 2.5D – Galaxy Chatroulette</title><link rel="stylesheet" href="/galaxy-runner-25d.css?v=10"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.min.js"}}</script></head>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070d1d"><title>Galaxy Runner 2.5D – Galaxy Chatroulette</title><link rel="stylesheet" href="/galaxy-runner-25d.css?v=12"><link rel="stylesheet" href="/galaxy-shop.css?v=2"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.min.js"}}</script></head>
 <body>
 <main class="game-shell">
   <header class="game-top"><a class="back" id="back" href="/community.html" aria-label="Zum Textchat zurück">‹ Chat</a><div class="game-brand"><span class="game-mark" aria-hidden="true">◈</span> GALAXY <b>RUNNER 2.5D</b></div><button id="pause" class="control pause" type="button" aria-label="Spiel pausieren" disabled>Ⅱ</button></header>
@@ -9,7 +9,7 @@
     <div id="power" class="power" hidden><span id="powerName"></span><div class="power-meter"><i id="powerFill"></i></div></div>
     <div class="overlay" id="overlay"><div class="overlay-inner"><div class="eyebrow">GALAXY RUNNER</div><h1 id="overlayTitle">Neon District</h1><p id="overlayText">Laufe durch die Neonstadt, sammle Kristalle und weiche dem Verkehr aus.</p>
          <div id="result" class="result" hidden><div><small>Punkte</small><strong id="endScore">0</strong></div><div><small>Kristalle</small><strong id="endCrystals">0</strong></div></div>
-         <button id="play" class="play" type="button" disabled>Spiel wird geladen …</button><button id="leaderboard" class="secondary" type="button">🏆 Rangliste</button>
+         <button id="play" class="play" type="button" disabled>Spiel wird geladen …</button><div class="runner-menu" id="runnerMenu"><button id="leaderboard" class="secondary" type="button">🏆 Rangliste</button><button id="shopOpen" class="secondary" type="button">✦ Shop</button></div>
          <p id="how" class="how">Wischen: links/rechts · hoch springen · runter gleiten. Am PC: Pfeiltasten. <a href="/runner-25d-credits.html" target="_blank" rel="noopener">Assets</a></p>
          <p id="walletStatus" class="rank-status wallet-status" role="status" hidden></p>
          <p id="walletToday" class="wallet-today">…</p>
@@ -30,6 +30,6 @@
      <button class="control" data-action="slide" type="button" aria-label="Gleiten"><span>↓</span><small>Gleiten</small></button>
      <button class="control" data-action="right" type="button" aria-label="Rechts"><span>→</span><small>Rechts</small></button>
   </nav>
-</main><script src="/runner-engine.js?v=2"></script><script type="module" src="/galaxy-runner-25d.js?v=11"></script></body></html>
+</main><dialog id="shopDialog" aria-labelledby="shopTitle"><div class="shop-head"><div class="shop-brand"><span>✦</span><h2 id="shopTitle">Galaxy Shop</h2></div><button type="button" class="icon" id="shopClose" aria-label="Shop schließen">×</button></div><div class="shop-wallet"><span>Dein Guthaben</span><strong>💎 <span id="shopBalance">—</span></strong></div><div class="shop-tabs" role="group" aria-label="Shop-Kategorien"><button type="button" data-shop-filter="all" aria-pressed="true">Alle</button><button type="button" data-shop-filter="frame" aria-pressed="false">Rahmen</button><button type="button" data-shop-filter="theme" aria-pressed="false">Designs</button><button type="button" data-shop-filter="owned" aria-pressed="false">Meine</button></div><p id="shopStatus" role="status"></p><div id="shopItems" class="shop-items"></div><small>Einmal kaufen, dauerhaft nutzen. Gekaufte Designs ersetzen das normale Chat-Design, solange sie aktiv sind. Käufe bleiben in diesem Browser erhalten.</small></dialog><script src="/galaxy-shop.js?v=2" defer></script><script src="/runner-engine.js?v=2"></script><script type="module" src="/galaxy-runner-25d.js?v=12"></script></body></html>
 
 
