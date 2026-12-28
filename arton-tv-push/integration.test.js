@@ -38,7 +38,7 @@ for(const configured of [false,true])test('Mounted TV push: '+(configured?'confi
     const result=await sent.json();assert.equal(result.code,1000);assert.equal(calls,1);assert.ok(!JSON.stringify(result).includes(key));
     assert.equal(payloads[0].message,'action=ALERT&alertMessage=Test');assert.equal(payloads[0].appData,undefined);
     assert.equal((await post('send',{message:'Test',mode:'invalid'},cookie)).status,400);assert.equal(calls,1);
-    const launch=await post('send',{message:'Wichtige Testnachricht',mode:'launch'},cookie);assert.equal(launch.status,200);assert.equal(payloads[1].message,'action=LAUNCH');assert.equal(payloads[1].appData,'Wichtige Testnachricht');assert.equal((await launch.json()).history[0].mode,'launch');
+    const launch=await post('send',{message:'Wichtige Testnachricht',mode:'launch'},cookie);assert.equal(launch.status,200);assert.equal(payloads[1].message,'action=LAUNCH');const urgent=JSON.parse(payloads[1].appData);assert.equal(urgent.type,'arton-important-v1');assert.equal(urgent.text,'Wichtige Testnachricht');assert.match(urgent.id,/^[a-f0-9-]{36}$/);assert.equal((await launch.json()).history[0].mode,'launch');
     assert.equal((await post('logout',{},cookie)).status,200);
     assert.equal((await post('send',{message:'Test'},cookie)).status,401);
   }finally{await new Promise(r=>server.close(r));}

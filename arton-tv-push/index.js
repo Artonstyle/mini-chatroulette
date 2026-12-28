@@ -92,7 +92,7 @@ function createHandler({env=process.env,transport=global.fetch}={}) {
         if(limit(sendAttempts,10,60000))return json(res,429,{error:'Zu viele Nachrichten. Warte eine Minute.'});
         let code=null,accepted=false,detail='Keine eindeutige Serverantwort. Nicht automatisch erneut senden.';
         try {
-          const resp=await transport(endpoint(config.id),{method:'POST',redirect:'error',headers:{appID:'ArtonPsh01',appSecret:config.key,'Content-Type':'application/json'},body:JSON.stringify({regID:config.id,requestID:crypto.randomUUID(),...(mode==='launch'?{message:'action=LAUNCH',appData:message}:{message:'action=ALERT&alertMessage='+message})}),signal:AbortSignal.timeout(25000)});
+          const resp=await transport(endpoint(config.id),{method:'POST',redirect:'error',headers:{appID:'ArtonPsh01',appSecret:config.key,'Content-Type':'application/json'},body:JSON.stringify({regID:config.id,requestID:crypto.randomUUID(),...(mode==='launch'?{message:'action=LAUNCH',appData:JSON.stringify({type:'arton-important-v1',id:crypto.randomUUID(),text:message})}:{message:'action=ALERT&alertMessage='+message})}),signal:AbortSignal.timeout(25000)});
           if(!resp.ok){detail='Samsung HTTP '+resp.status;}
           else{
             const data=await resp.json(),item=data.results?.[0];
