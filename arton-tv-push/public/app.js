@@ -1,0 +1,21 @@
+'use strict';
+const $=id=>document.getElementById(id);
+let busy=false;
+function flash(text,error=false){const el=$('notice');el.hidden=false;el.textContent=text;el.classList.toggle('error',error);}
+async function api(route,body) {
+  const options=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Arton-Request':'1'},body:JSON.stringify(body)};
+  const response=await fetch('./api/'+route,options),data=await response.json();
+  if(!response.ok&&!Object.hasOwn(data,'accepted'))throw Error(data.error||'Anfrage fehlgeschlagen.');
+  return data;
+}
+function history(list){const box=$('history');box.replaceChildren();if(!list?.length){const p=document.createElement('p');p.className='empty';p.textContent='Keine Nachrichten gesendet.';box.append(p);return;}
+for(const item of list){const entry=document.createElement('div');entry.className='entry';const text=document.createElement('strong');text.textContent=item.message;const stamp=document.createElement('small');stamp.textContent=new Date(item.time).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})+' · '+(item.accepted?'Von Samsung angenommen':item.detail);stamp.className=item.accepted?'ok':'error';entry.append(text,stamp);box.append(entry);}}
+async function refresh(){try{const s=await api('state');$('waiting').hidden=s.configured||s.canSetup;$('waitingText').textContent='Der Versand ist gesperrt, bis der Besitzer den Server eingerichtet hat.';$('waiting').querySelector('h2').textContent='Einrichtung erforderlich';$('login').hidden=!s.configured||s.authenticated;$('dashboard').hidden=!s.authenticated;$('logout').hidden=!s.authenticated;if(s.authenticated)history(s.history);}catch{flash('Server nicht erreichbar. Bitte Verbindung prüfen.',true);}}
+function submit(form,handler){$(form).addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;const button=e.target.querySelector('button.primary');button.disabled=true;try{await handler();}catch(e){flash(e.message,true);}finally{busy=false;button.disabled=false;}});}
+submit('loginForm',async()=>{await api('login',{password:$('loginPass').value});$('loginForm').reset();$('notice').hidden=true;await refresh();});
+$('logout').onclick=async()=>{if(busy)return;try{await api('logout',{});$('notice').hidden=true;$('message').value='';updateCount();await refresh()}catch(e){flash(e.message,true);}};
+function updateCount(){const len=new TextEncoder().encode($('message').value.trim()).length;$('counter').textContent=len+' / 127 Bytes';$('counter').classList.toggle('error',len>127);}
+$('message').addEventListener('input',updateCount);
+document.querySelectorAll('.preset').forEach(button=>button.onclick=()=>{$('message').value=button.textContent;updateCount();$('message').focus();});
+submit('sendForm',async()=>{const message=$('message').value.trim();if(!message||new TextEncoder().encode(message).length>127||/[\r\n&=]/.test(message))throw Error('Bitte 1 bis 127 Bytes ohne Zeilenumbruch, & oder = eingeben.');$('send').textContent='Wird gesendet …';try{const result=await api('send',{message});history(result.history);flash(result.detail,!result.accepted);if(result.accepted){$('message').value='';updateCount();}}finally{$('send').textContent='Nachricht an TV senden ➜';}});
+refresh();

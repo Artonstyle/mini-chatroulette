@@ -1,0 +1,42 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const http=require('node:http');
+const {createHandler}=require('./index');
+for(const configured of [false,true])test('Mounted TV push: '+(configured?'configured':'locked'),async()=>{
+  const id='03'+'a'.repeat(80),key='mock-key',password='mock-password-12345';
+  const env=configured?{TV_REG_ID:id,TIZEN_APP_KEY:key,PUSH_PASSWORD:password}:{};
+  let calls=0;
+  const handler=createHandler({env,transport:async(url,options)=>{
+    calls++;assert.equal(url,'https://euwest.push.samsungosp.com:8090/spp/pns/api/push');
+    assert.equal(options.headers.appSecret,key);
+    assert.equal(JSON.parse(options.body).regID,id);
+    return {ok:true,json:async()=>({results:[{statusCode:1000}]})};
+  }});
+  const server=http.createServer((req,res)=>{
+    if(/^\/tv-push(?:\/|\?|$)/.test(req.url)){
+      req.originalUrl=req.url;req.url=req.url.slice('/tv-push'.length)||'/';handler(req,res);
+    }else res.end('Existing app');
+  });
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const root='http://127.0.0.1:'+server.address().port,base=root+'/tv-push',origin=root.replace('http:','https:');
+  const post=(route,b,cookie='',o=origin)=>fetch(base+'/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-Arton-Request':'1',Origin:o,Cookie:cookie},body:JSON.stringify(b)});
+  try{
+    assert.equal(await (await fetch(root)).text(),'Existing app');
+    assert.equal((await fetch(base,{redirect:'manual'})).headers.get('location'),'/tv-push/');
+    const page=await fetch(base+'/');assert.equal(page.status,200);assert.match(page.headers.get('x-robots-tag'),/noindex/);assert.match(await page.text(),/\.\/app\.js/);
+    for(const f of ['app.js','style.css','manifest.webmanifest','icon.png'])assert.equal((await fetch(base+'/'+f)).status,200);
+    const state=await (await fetch(base+'/api/state')).json();assert.equal(state.configured,configured);assert.equal(state.canSetup,false);assert.equal(state.authenticated,false);
+    assert.equal((await post('setup',{id,key,password})).status,403);
+    assert.equal((await post('send',{message:'Test'})).status,401);
+    assert.equal((await post('login',{password},'','https://foreign.invalid')).status,403);
+    const login=await post('login',{password});
+    if(!configured){assert.equal(login.status,409);assert.equal(calls,0);return;}
+    assert.equal(login.status,200);
+    const set=login.headers.get('set-cookie');assert.match(set,/Path=\/tv-push\/; Max-Age=43200; Secure/);
+    const cookie=set.split(';')[0];
+    const sent=await post('send',{message:'Test'},cookie);assert.equal(sent.status,200);
+    const result=await sent.json();assert.equal(result.code,1000);assert.equal(calls,1);assert.ok(!JSON.stringify(result).includes(key));
+    assert.equal((await post('logout',{},cookie)).status,200);
+    assert.equal((await post('send',{message:'Test'},cookie)).status,401);
+  }finally{await new Promise(r=>server.close(r));}
+});

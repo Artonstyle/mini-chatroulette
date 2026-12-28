@@ -95,6 +95,8 @@ app.post("/api/visit-session", (req,res)=>{
     recordVisit(req);
     return res.sendStatus(204);
 });
+// Private TV sender, mounted before the shared JSON parser to isolate its request bodies.
+app.use("/tv-push", require("./arton-tv-push").createHandler());
 app.use(express.json({ limit: "15mb" }));
 require("./tv-push-test")(app);
 // Anonymous browser identity survives refresh/reconnect; no message or media data.
