@@ -36,7 +36,7 @@ function createHandler({env=process.env,transport=global.fetch,WebSocketServer}=
   if(videoWss)videoWss.on('connection',(ws,req)=>{
     let role=null,c=null;const authTimer=setTimeout(()=>ws.terminate(),4000);
     ws.on('error',()=>{});
-    ws.on('close',()=>{clearTimeout(authTimer);if(c&&c[role+'Ws']===ws)c[role+'Ws']=null;});
+    ws.on('close',()=>{clearTimeout(authTimer);if(c&&c[role+'Ws']===ws){c[role+'Ws']=null;if(role==='tv'){c.tvAudio=false;sendSocket(c.phoneWs,{type:'audio-state',enabled:false});}}});
     ws.on('message',(raw,binary)=>{
       if(binary)return ws.close(1008,'Text required');
       let b;try{b=JSON.parse(raw.toString());}catch{return ws.close(1008,'Invalid message');}
@@ -49,12 +49,24 @@ function createHandler({env=process.env,transport=global.fetch,WebSocketServer}=
         else return ws.close(1008,'Unauthorized');
         c=current;clearTimeout(authTimer);
         const previous=c[role+'Ws'];c[role+'Ws']=ws;if(previous&&previous!==ws)previous.close(1000,'Replaced');
-        c[role+'At']=Date.now();sendSocket(ws,{type:'ready'});
+        c[role+'At']=Date.now();
+        if(role==='tv'){c.tvAudio=b.audio===true;sendSocket(c.phoneWs,{type:'audio-state',enabled:c.tvAudio});}
+        sendSocket(ws,{type:'ready',audio:!!c.tvAudio});
         if(role==='tv'&&c.frame)sendSocket(ws,{type:'frame',frame:c.frame,seq:c.seq});return;
       }
       if(current!==c||c[role+'Ws']!==ws||c.status!=='accepted'||(role==='phone'&&session(req)!==c.owner))return ws.close(1008,'Unavailable');
       if(b.type==='ping'){c[role+'At']=Date.now();sendSocket(ws,{type:'pong'});return;}
       if(role==='phone'&&b.type==='frame'&&validFrame(b.frame)){if(Date.now()-c.lastFrame>=90)publish(c,b.frame);return;}
+      if(role==='phone'&&b.type==='audio'){
+        // 640 samples of 16 kHz signed 16-bit mono PCM, exactly 40 ms.
+        if(typeof b.pcm!=='string'||b.pcm.length!==1708||!/^[A-Za-z0-9+/]{1707}=$/.test(b.pcm)||Buffer.from(b.pcm,'base64').length!==1280)return ws.close(1008,'Invalid audio');
+        const now=Date.now();
+        if(!c.audioWindow||now-c.audioWindow>=1000){c.audioWindow=now;c.audioCount=0;}
+        if(++c.audioCount<=50&&c.tvAudio&&c.tvWs&&c.tvWs.bufferedAmount<30000){
+          sendSocket(c.tvWs,{type:'audio',pcm:b.pcm});
+        }
+        return;
+      }
       ws.close(1008,'Invalid message');
     });
   });
