@@ -48,6 +48,15 @@ for(const configured of [false,true])test('Mounted TV push: '+(configured?'confi
     assert.equal((await ack(urgent.ackToken)).status,200);
     assert.equal((await (await fetch(base+'/api/state',{headers:{Cookie:cookie}})).json()).history[0].readAt,first);
 assert.equal(launchResult.history[0].mode,'launch');
+    const callResponse=await post('video/start',{},cookie);assert.equal(callResponse.status,200);const call=await callResponse.json();assert.equal(call.status,'ringing');const video=JSON.parse(payloads[payloads.length-1].appData);assert.equal(video.type,'arton-video-v1');assert.ok(!JSON.stringify(call).includes(video.token));
+    const tv=(action,token=video.token)=>fetch(base+'/api/video/tv',{method:'POST',headers:{'Content-Type':'application/json',Origin:'null'},body:JSON.stringify({token,action})});
+    assert.equal((await tv('poll','0'.repeat(64))).status,404);
+    assert.equal((await post('video/frame',{id:call.id,frame:'/9j/AAAA'},cookie)).status,409);
+    assert.equal((await tv('accept')).status,200);
+    assert.equal((await post('video/frame',{id:call.id,frame:'/9j/AAAA'},cookie)).status,200);
+    const live=await (await tv('poll')).json();assert.equal(live.frame,'/9j/AAAA');assert.equal(live.seq,1);
+    assert.equal((await tv('end')).status,200);
+    assert.equal((await (await post('video/state',{id:call.id},cookie)).json()).status,'ended');
     assert.equal((await post('logout',{},cookie)).status,200);
     assert.equal((await post('send',{message:'Test'},cookie)).status,401);
   }finally{await new Promise(r=>server.close(r));}

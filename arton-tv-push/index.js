@@ -20,8 +20,13 @@ function makeConfig(id,key,password) {
 function createHandler({env=process.env,transport=global.fetch}={}) {
   const config=makeConfig(env.TV_REG_ID,env.TIZEN_APP_KEY,env.PUSH_PASSWORD);
   const sessions=new Map(), history=[], loginAttempts=[], sendAttempts=[], receipts=new Map();
-  const fileMap={'/':['index.html','text/html; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/app.js':['app.js','application/javascript; charset=utf-8'],'/manifest.webmanifest':['manifest.webmanifest','application/manifest+json'],'/icon.png':['icon.png','image/png']};
+  const fileMap={'/':['index.html','text/html; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/app.js':['app.js','application/javascript; charset=utf-8'],'/video.js':['video.js','application/javascript; charset=utf-8'],'/manifest.webmanifest':['manifest.webmanifest','application/manifest+json'],'/icon.png':['icon.png','image/png']};
   const ttl=12*60*60*1000;
+  let call=null;
+  function activeCall(){if(call&&(Date.now()>call.expires||Date.now()-call.phoneAt>15000||(call.status==='accepted'&&Date.now()-call.tvAt>15000)))call=null;return call;}
+  const callCleanup=setInterval(activeCall,3000);callCleanup.unref?.();
+  function callInfo(c){return c?{id:c.id,status:c.status,expires:c.expires}:{status:'ended'};}
+
   function security(res) {
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Robots-Tag','noindex, nofollow');
@@ -48,9 +53,9 @@ function createHandler({env=process.env,transport=global.fetch}={}) {
     const token=crypto.randomBytes(32).toString('hex');sessions.set(token,now+ttl);cookie(res,token,ttl/1000);
   }
   function limit(list,n,period){const now=Date.now();while(list.length&&list[0]<=now-period)list.shift();if(list.length>=n)return true;list.push(now);return false;}
-  async function body(req) {
+  async function body(req,max=4096) {
     if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))throw Error('format');
-    let chunks=[],size=0;for await(const chunk of req){size+=chunk.length;if(size>4096)throw Error('size');chunks.push(chunk);}
+    let chunks=[],size=0;for await(const chunk of req){size+=chunk.length;if(size>max)throw Error('size');chunks.push(chunk);}
     const b=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!b||typeof b!=='object'||Array.isArray(b))throw Error('format');return b;
   }
   function allowedPost(req) {
@@ -72,6 +77,19 @@ function createHandler({env=process.env,transport=global.fetch}={}) {
         const authenticated=Boolean(session(req));
         return json(res,200,{configured:!!config,canSetup:false,authenticated,lan:false,publicMode:true,...(authenticated?{history}: {})});
       }
+      if(route==='/api/video/tv'){
+        res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type');
+        if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
+        if(req.method!=='POST')return json(res,405,{ok:false});
+        let b;try{b=await body(req);}catch{return json(res,400,{ok:false});}
+        const c=activeCall();
+        if(!c||typeof b.token!=='string'||b.token!==c.token)return json(res,404,{status:'ended'});
+        if(!['accept','poll','end'].includes(b.action))return json(res,400,{ok:false});
+        c.tvAt=Date.now();
+        if(b.action==='end'){call=null;return json(res,200,{status:'ended'});}
+        if(b.action==='accept')c.status='accepted';
+        return json(res,200,{...callInfo(c),...(c.status==='accepted'?{frame:c.frame,seq:c.seq}: {})});
+      }
       if(route==='/api/ack'){
         res.setHeader('Access-Control-Allow-Origin','*');
         res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');
@@ -87,7 +105,7 @@ function createHandler({env=process.env,transport=global.fetch}={}) {
       }
       if(req.method!=='POST'||!route.startsWith('/api/'))return json(res,404,{error:'Nicht gefunden.'});
       if(!allowedPost(req))return json(res,403,{error:'Anfrage abgelehnt.'});
-      let b;try{b=await body(req);}catch{return json(res,400,{error:'Ungueltige Anfrage.'});}
+      let b;try{b=await body(req,route==='/api/video/frame'?90000:4096);}catch{return json(res,400,{error:'Ungueltige Anfrage.'});}
       if(route==='/api/setup')return json(res,403,{error:'Einrichtung nur in Render.'});
       if(route==='/api/login'){
         if(!config)return json(res,409,{error:'Bitte zuerst den Server einrichten.'});
@@ -96,7 +114,31 @@ function createHandler({env=process.env,transport=global.fetch}={}) {
         login(res);return json(res,200,{ok:true});
       }
       if(!session(req))return json(res,401,{error:'Bitte anmelden.'});
-      if(route==='/api/logout'){sessions.delete(session(req));cookie(res,'',0);return json(res,200,{ok:true});}
+      if(route==='/api/logout'){if(call&&call.owner===session(req))call=null;sessions.delete(session(req));cookie(res,'',0);return json(res,200,{ok:true});}
+      if(route==='/api/video/start'){
+        if(activeCall())return json(res,409,{error:'Ein Videoanruf läuft bereits.'});
+        if(limit(sendAttempts,10,60000))return json(res,429,{error:'Bitte kurz warten.'});
+        const t=Date.now(),c={id:crypto.randomUUID(),token:crypto.randomBytes(32).toString('hex'),owner:session(req),status:'ringing',phoneAt:t,tvAt:t,expires:t+180000,frame:null,seq:0,lastFrame:0};
+        call=c;
+        try{
+          const resp=await transport(endpoint(config.id),{method:'POST',redirect:'error',headers:{appID:'ArtonPsh01',appSecret:config.key,'Content-Type':'application/json'},body:JSON.stringify({regID:config.id,requestID:crypto.randomUUID(),message:'action=LAUNCH',appData:JSON.stringify({type:'arton-video-v1',token:c.token})}),signal:AbortSignal.timeout(10000)});
+          if(!resp.ok||Number((await resp.json()).results?.[0]?.statusCode)!==1000)throw Error('Samsung');
+          if(call!==c)return json(res,409,{error:'Anruf beendet.'});c.phoneAt=Date.now();
+          return json(res,200,callInfo(c));
+        }catch(e){if(call===c)call=null;return json(res,502,{error:'TV-Startanfrage fehlgeschlagen.'});}
+      }
+      if(route.startsWith('/api/video/')){
+        const c=activeCall();
+        if(!c||c.owner!==session(req)||b.id!==c.id)return json(res,200,{status:'ended'});
+        if(route==='/api/video/end'){call=null;return json(res,200,{status:'ended'});}
+        if(route==='/api/video/state'){c.phoneAt=Date.now();return json(res,200,callInfo(c));}
+        if(route==='/api/video/frame'){
+          if(c.status!=='accepted')return json(res,409,{error:'TV noch nicht angenommen.'});
+          if(typeof b.frame!=='string'||b.frame.length>80000||!/^\/9j\/[A-Za-z0-9+/=]+$/.test(b.frame))return json(res,400,{error:'Ungültiges JPEG.'});
+          if(Date.now()-c.lastFrame<200)return json(res,429,{error:'Zu viele Bilder.'});
+          c.frame=b.frame;c.seq++;c.lastFrame=c.phoneAt=Date.now();return json(res,200,callInfo(c));
+        }
+      }
       if(route==='/api/send'){
         const message=typeof b.message==='string'?b.message.trim():'';
         if(!message||Buffer.byteLength(message,'utf8')>127||/[\r\n&=]/.test(message))return json(res,400,{error:'1 bis 127 UTF-8-Bytes, ohne Zeilenumbruch, & oder =.'});
