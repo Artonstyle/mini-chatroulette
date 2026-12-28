@@ -5,9 +5,9 @@ const {createHandler}=require('./index');
 for(const configured of [false,true])test('Mounted TV push: '+(configured?'configured':'locked'),async()=>{
   const id='03'+'a'.repeat(80),key='mock-key',password='mock-password-12345';
   const env=configured?{TV_REG_ID:id,TIZEN_APP_KEY:key,PUSH_PASSWORD:password}:{};
-  let calls=0;
+  let calls=0;const payloads=[];
   const handler=createHandler({env,transport:async(url,options)=>{
-    calls++;assert.equal(url,'https://euwest.push.samsungosp.com:8090/spp/pns/api/push');
+    calls++;payloads.push(JSON.parse(options.body));assert.equal(url,'https://euwest.push.samsungosp.com:8090/spp/pns/api/push');
     assert.equal(options.headers.appSecret,key);
     assert.equal(JSON.parse(options.body).regID,id);
     return {ok:true,json:async()=>({results:[{statusCode:1000}]})};
@@ -36,6 +36,9 @@ for(const configured of [false,true])test('Mounted TV push: '+(configured?'confi
     const cookie=set.split(';')[0];
     const sent=await post('send',{message:'Test'},cookie);assert.equal(sent.status,200);
     const result=await sent.json();assert.equal(result.code,1000);assert.equal(calls,1);assert.ok(!JSON.stringify(result).includes(key));
+    assert.equal(payloads[0].message,'action=ALERT&alertMessage=Test');assert.equal(payloads[0].appData,undefined);
+    assert.equal((await post('send',{message:'Test',mode:'invalid'},cookie)).status,400);assert.equal(calls,1);
+    const launch=await post('send',{message:'Wichtige Testnachricht',mode:'launch'},cookie);assert.equal(launch.status,200);assert.equal(payloads[1].message,'action=LAUNCH');assert.equal(payloads[1].appData,'Wichtige Testnachricht');assert.equal((await launch.json()).history[0].mode,'launch');
     assert.equal((await post('logout',{},cookie)).status,200);
     assert.equal((await post('send',{message:'Test'},cookie)).status,401);
   }finally{await new Promise(r=>server.close(r));}

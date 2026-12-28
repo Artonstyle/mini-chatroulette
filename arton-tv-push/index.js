@@ -87,17 +87,19 @@ function createHandler({env=process.env,transport=global.fetch}={}) {
       if(route==='/api/send'){
         const message=typeof b.message==='string'?b.message.trim():'';
         if(!message||Buffer.byteLength(message,'utf8')>127||/[\r\n&=]/.test(message))return json(res,400,{error:'1 bis 127 UTF-8-Bytes, ohne Zeilenumbruch, & oder =.'});
+        const mode=b.mode===undefined?'alert':b.mode;
+        if(mode!=='alert'&&mode!=='launch')return json(res,400,{error:'Unbekannter Versandmodus.'});
         if(limit(sendAttempts,10,60000))return json(res,429,{error:'Zu viele Nachrichten. Warte eine Minute.'});
         let code=null,accepted=false,detail='Keine eindeutige Serverantwort. Nicht automatisch erneut senden.';
         try {
-          const resp=await transport(endpoint(config.id),{method:'POST',redirect:'error',headers:{appID:'ArtonPsh01',appSecret:config.key,'Content-Type':'application/json'},body:JSON.stringify({regID:config.id,requestID:crypto.randomUUID(),message:'action=ALERT&alertMessage='+message}),signal:AbortSignal.timeout(25000)});
+          const resp=await transport(endpoint(config.id),{method:'POST',redirect:'error',headers:{appID:'ArtonPsh01',appSecret:config.key,'Content-Type':'application/json'},body:JSON.stringify({regID:config.id,requestID:crypto.randomUUID(),...(mode==='launch'?{message:'action=LAUNCH',appData:message}:{message:'action=ALERT&alertMessage='+message})}),signal:AbortSignal.timeout(25000)});
           if(!resp.ok){detail='Samsung HTTP '+resp.status;}
           else{
             const data=await resp.json(),item=data.results?.[0];
-            if(item && Number.isInteger(Number(item.statusCode))){code=Number(item.statusCode);accepted=code===1000;detail=accepted?'Von Samsung angenommen. Empfang am TV pruefen.':'Samsung Status '+code;}
+            if(item && Number.isInteger(Number(item.statusCode))){code=Number(item.statusCode);accepted=code===1000;detail=accepted?(mode==='launch'?'Startanfrage von Samsung angenommen. Bitte prüfen, ob sich die TV-App öffnet.':'Von Samsung angenommen. Empfang am TV pruefen.'):'Samsung Status '+code;}
           }
         }catch{/* No credentials or raw response logs. */}
-        history.unshift({message,time:new Date().toISOString(),accepted,code,detail});history.splice(20);
+        history.unshift({message,mode,time:new Date().toISOString(),accepted,code,detail});history.splice(20);
         return json(res,accepted?200:502,{accepted,code,detail,history});
       }
       return json(res,404,{error:'Nicht gefunden.'});
