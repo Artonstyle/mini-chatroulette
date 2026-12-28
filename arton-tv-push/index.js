@@ -17,13 +17,48 @@ function makeConfig(id,key,password) {
   const salt=crypto.randomBytes(16);
   return {id,key:key.trim(),salt,hash:crypto.scryptSync(password,salt,32)};
 }
-function createHandler({env=process.env,transport=global.fetch}={}) {
+function createHandler({env=process.env,transport=global.fetch,WebSocketServer}={}) {
   const config=makeConfig(env.TV_REG_ID,env.TIZEN_APP_KEY,env.PUSH_PASSWORD);
   const sessions=new Map(), history=[], loginAttempts=[], sendAttempts=[], receipts=new Map();
   const fileMap={'/':['index.html','text/html; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/app.js':['app.js','application/javascript; charset=utf-8'],'/video.js':['video.js','application/javascript; charset=utf-8'],'/manifest.webmanifest':['manifest.webmanifest','application/manifest+json'],'/icon.png':['icon.png','image/png']};
   const ttl=12*60*60*1000;
   let call=null;
-  function activeCall(){if(call&&(Date.now()>call.expires||Date.now()-call.phoneAt>15000||(call.status==='accepted'&&Date.now()-call.tvAt>15000)))call=null;return call;}
+  function clearCall(){
+    const c=call;call=null;if(!c)return;
+    c.frame=null;
+    for(const ws of [c.phoneWs,c.tvWs])if(ws){try{ws.close(1000,'Call ended');}catch{}}
+  }
+  function activeCall(){if(call&&(Date.now()>call.expires||Date.now()-call.phoneAt>15000||(call.status==='accepted'&&Date.now()-call.tvAt>15000)))clearCall();return call;}
+  function sendSocket(ws,data){if(ws&&ws.readyState===1&&ws.bufferedAmount<80000){try{ws.send(JSON.stringify(data));}catch{}}}
+  function validFrame(frame){return typeof frame==='string'&&frame.length<=80000&&/^\/9j\/[A-Za-z0-9+/=]+$/.test(frame);}
+  function publish(c,frame){c.frame=frame;c.seq++;c.lastFrame=c.phoneAt=Date.now();sendSocket(c.tvWs,{type:'frame',frame,seq:c.seq});}
+  const videoWss=WebSocketServer?new WebSocketServer({noServer:true,maxPayload:90000,perMessageDeflate:false}):null;
+  if(videoWss)videoWss.on('connection',(ws,req)=>{
+    let role=null,c=null;const authTimer=setTimeout(()=>ws.terminate(),4000);
+    ws.on('error',()=>{});
+    ws.on('close',()=>{clearTimeout(authTimer);if(c&&c[role+'Ws']===ws)c[role+'Ws']=null;});
+    ws.on('message',(raw,binary)=>{
+      if(binary)return ws.close(1008,'Text required');
+      let b;try{b=JSON.parse(raw.toString());}catch{return ws.close(1008,'Invalid message');}
+      if(!b||typeof b!=='object')return ws.close(1008,'Invalid message');
+      const current=activeCall();
+      if(!role){
+        if(!current||current.status!=='accepted')return ws.close(1008,'Unavailable');
+        if(b.role==='phone'&&req.headers.origin==='https://'+req.headers.host&&session(req)===current.owner&&b.id===current.id)role='phone';
+        else if(b.role==='tv'&&typeof b.token==='string'&&b.token===current.token)role='tv';
+        else return ws.close(1008,'Unauthorized');
+        c=current;clearTimeout(authTimer);
+        const previous=c[role+'Ws'];c[role+'Ws']=ws;if(previous&&previous!==ws)previous.close(1000,'Replaced');
+        c[role+'At']=Date.now();sendSocket(ws,{type:'ready'});
+        if(role==='tv'&&c.frame)sendSocket(ws,{type:'frame',frame:c.frame,seq:c.seq});return;
+      }
+      if(current!==c||c[role+'Ws']!==ws||c.status!=='accepted'||(role==='phone'&&session(req)!==c.owner))return ws.close(1008,'Unavailable');
+      if(b.type==='ping'){c[role+'At']=Date.now();sendSocket(ws,{type:'pong'});return;}
+      if(role==='phone'&&b.type==='frame'&&validFrame(b.frame)){if(Date.now()-c.lastFrame>=90)publish(c,b.frame);return;}
+      ws.close(1008,'Invalid message');
+    });
+  });
+
   const callCleanup=setInterval(activeCall,3000);callCleanup.unref?.();
   function callInfo(c){return c?{id:c.id,status:c.status,expires:c.expires}:{status:'ended'};}
 
@@ -33,7 +68,7 @@ function createHandler({env=process.env,transport=global.fetch}={}) {
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('X-Frame-Options','DENY');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss://galaxy-chatroulette.de wss://www.galaxy-chatroulette.de wss://mini-chatroulette.onrender.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
   }
   function json(res,status,body) {res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(body));}
   function session(req) {
@@ -64,7 +99,7 @@ function createHandler({env=process.env,transport=global.fetch}={}) {
     if(origin) {const expected='https://'+req.headers.host; if(origin!==expected)return false;}
     return true;
   }
-  return async(req,res)=>{
+  const handler=async(req,res)=>{
     security(res);
     try {
       if(req.method==='GET' && (req.originalUrl||'').split('?')[0].toLowerCase()==='/tv-push'){res.writeHead(308,{Location:'/tv-push/'});return res.end();}
@@ -86,9 +121,9 @@ function createHandler({env=process.env,transport=global.fetch}={}) {
         if(!c||typeof b.token!=='string'||b.token!==c.token)return json(res,404,{status:'ended'});
         if(!['accept','poll','end'].includes(b.action))return json(res,400,{ok:false});
         c.tvAt=Date.now();
-        if(b.action==='end'){call=null;return json(res,200,{status:'ended'});}
+        if(b.action==='end'){clearCall();return json(res,200,{status:'ended'});}
         if(b.action==='accept')c.status='accepted';
-        return json(res,200,{...callInfo(c),...(c.status==='accepted'?{frame:c.frame,seq:c.seq}: {})});
+        return json(res,200,{...callInfo(c),...(c.status==='accepted'&&!b.stream?{frame:c.frame,seq:c.seq}: {})});
       }
       if(route==='/api/ack'){
         res.setHeader('Access-Control-Allow-Origin','*');
@@ -114,7 +149,7 @@ function createHandler({env=process.env,transport=global.fetch}={}) {
         login(res);return json(res,200,{ok:true});
       }
       if(!session(req))return json(res,401,{error:'Bitte anmelden.'});
-      if(route==='/api/logout'){if(call&&call.owner===session(req))call=null;sessions.delete(session(req));cookie(res,'',0);return json(res,200,{ok:true});}
+      if(route==='/api/logout'){if(call&&call.owner===session(req))clearCall();sessions.delete(session(req));cookie(res,'',0);return json(res,200,{ok:true});}
       if(route==='/api/video/start'){
         if(activeCall())return json(res,409,{error:'Ein Videoanruf läuft bereits.'});
         if(limit(sendAttempts,10,60000))return json(res,429,{error:'Bitte kurz warten.'});
@@ -125,18 +160,18 @@ function createHandler({env=process.env,transport=global.fetch}={}) {
           if(!resp.ok||Number((await resp.json()).results?.[0]?.statusCode)!==1000)throw Error('Samsung');
           if(call!==c)return json(res,409,{error:'Anruf beendet.'});c.phoneAt=Date.now();
           return json(res,200,callInfo(c));
-        }catch(e){if(call===c)call=null;return json(res,502,{error:'TV-Startanfrage fehlgeschlagen.'});}
+        }catch(e){if(call===c)clearCall();return json(res,502,{error:'TV-Startanfrage fehlgeschlagen.'});}
       }
       if(route.startsWith('/api/video/')){
         const c=activeCall();
         if(!c||c.owner!==session(req)||b.id!==c.id)return json(res,200,{status:'ended'});
-        if(route==='/api/video/end'){call=null;return json(res,200,{status:'ended'});}
+        if(route==='/api/video/end'){clearCall();return json(res,200,{status:'ended'});}
         if(route==='/api/video/state'){c.phoneAt=Date.now();return json(res,200,callInfo(c));}
         if(route==='/api/video/frame'){
           if(c.status!=='accepted')return json(res,409,{error:'TV noch nicht angenommen.'});
-          if(typeof b.frame!=='string'||b.frame.length>80000||!/^\/9j\/[A-Za-z0-9+/=]+$/.test(b.frame))return json(res,400,{error:'Ungültiges JPEG.'});
-          if(Date.now()-c.lastFrame<200)return json(res,429,{error:'Zu viele Bilder.'});
-          c.frame=b.frame;c.seq++;c.lastFrame=c.phoneAt=Date.now();return json(res,200,callInfo(c));
+          if(!validFrame(b.frame))return json(res,400,{error:'Ungültiges JPEG.'});
+          if(Date.now()-c.lastFrame>=190)publish(c,b.frame);
+          return json(res,200,callInfo(c));
         }
       }
       if(route==='/api/send'){
@@ -165,5 +200,10 @@ function createHandler({env=process.env,transport=global.fetch}={}) {
       return json(res,404,{error:'Nicht gefunden.'});
     }catch{if(!res.headersSent)json(res,500,{error:'Interner Fehler.'});else res.end();}
   };
+  handler.handleVideoUpgrade=(req,socket,head)=>{
+    if(!videoWss||!activeCall()||videoWss.clients.size>=6){socket.destroy();return;}
+    videoWss.handleUpgrade(req,socket,head,ws=>videoWss.emit('connection',ws,req));
+  };
+  return handler;
 }
 module.exports={createHandler,endpoint};

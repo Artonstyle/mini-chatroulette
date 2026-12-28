@@ -96,7 +96,8 @@ app.post("/api/visit-session", (req,res)=>{
     return res.sendStatus(204);
 });
 // Private TV sender, mounted before the shared JSON parser to isolate its request bodies.
-app.use("/tv-push", require("./arton-tv-push").createHandler());
+const tvPush = require("./arton-tv-push").createHandler({WebSocketServer:WebSocket.Server});
+app.use("/tv-push",tvPush);
 app.use(express.json({ limit: "15mb" }));
 require("./tv-push-test")(app);
 // Anonymous browser identity survives refresh/reconnect; no message or media data.
@@ -432,6 +433,9 @@ const community = require("./community-server")({
 community.wss.on("connection",ws=>ws.on("error",()=>{technicalCounts.textSocket++;}));
 server.on("upgrade", (req, socket, head) => {
     const path = String(req.url || "").split("?")[0];
+    if (path === "/tv-push/video-ws") {
+        return tvPush.handleVideoUpgrade(req,socket,head);
+    }
     if (path === "/community-ws") {
         let origin;
         try { origin = new URL(req.headers.origin); } catch { socket.destroy(); return; }
