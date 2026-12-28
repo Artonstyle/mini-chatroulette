@@ -138,6 +138,14 @@ app.use((req, res, next) => {
     }
     next();
 });
+// Anonymous static shells for an installed PWA. No identity cookie or user data.
+for (const [route,file] of [["/app-shell/start","index.html"],["/app-shell/chat","community.html"]]) {
+    app.get(route,(req,res)=>{
+        res.setHeader("X-Robots-Tag","noindex, nofollow");
+        res.setHeader("Cache-Control","no-cache");
+        res.sendFile(require("path").join(__dirname,"public",file));
+    });
+}
 app.use(express.static("public"));
 
 function quotaFor(ws) {
@@ -1757,6 +1765,7 @@ const PORT = process.env.PORT || 3000;
 syncBans().finally(()=>{server.listen(PORT, () => console.log(`Signalisierungsserver läuft auf Port ${PORT}`));});
 const banRetry=setInterval(()=>{if(!bansReady)void syncBans();},30000);banRetry.unref();
 const expiryTimer=setInterval(()=>{if(bansReady){void adminStore.call("bans").catch(()=>{});void adminStore.call("guestBans").catch(()=>{});}},3600000);expiryTimer.unref();
+
 
 
 

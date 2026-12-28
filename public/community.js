@@ -738,9 +738,23 @@ async function startJoin(manual){
     const generation=++joinGeneration;joinInProgress=true;manualJoinPending=manual;desired=true;retry=0;
     $("joinError").textContent="";$("joinSubmit").disabled=true;
     if(!manual){$("workspace").hidden=true;$("joinView").hidden=false;$("joinForm").hidden=true;$("joinResume").hidden=false;setConnection("Verbinde …")}
-    joinTimer=setTimeout(()=>{if(joinGeneration===generation&&joinInProgress)stopJoinAttempt("Verbindung nicht möglich. Bitte erneut versuchen.")},15000);
-    try{dbReady??=openDb();await dbReady;if(joinGeneration===generation&&desired)connect()}
-    catch{if(joinGeneration===generation)stopJoinAttempt("Textchat konnte nicht geöffnet werden. Bitte erneut versuchen.")}
+    joinTimer=setTimeout(()=>{if(joinGeneration===generation&&joinInProgress)stopJoinAttempt("Server nicht erreichbar. Bitte erneut versuchen.")},140000);
+    try{
+        dbReady??=openDb();
+        const ready=window.GalaxyWake?window.GalaxyWake.waitForReady():Promise.resolve(true);
+        if(window.GalaxyWake&&!window.GalaxyWake.isReady()){
+            setConnection("Server startet …");
+            $("joinResumeStatus").textContent="Der Server wird im Hintergrund gestartet. Bitte warte einen Moment.";
+            if(manual){$("joinForm").hidden=true;$("joinResume").hidden=false;}
+        }
+        // Wait for the server to wake before starting the normal 15-second join timeout.
+        const [,online]=await Promise.all([dbReady,ready]);
+        if(joinGeneration!==generation||!desired)return;
+        if(!online){stopJoinAttempt("Server nicht erreichbar. Bitte erneut versuchen.");return;}
+        $("joinError").textContent="";$("joinResumeStatus").textContent="Dein Gastprofil wird verbunden.";
+        clearTimeout(joinTimer);joinTimer=setTimeout(()=>{if(joinGeneration===generation&&joinInProgress)stopJoinAttempt("Verbindung nicht möglich. Bitte erneut versuchen.")},15000);
+        connect();
+    }catch{if(joinGeneration===generation)stopJoinAttempt("Textchat konnte nicht geöffnet werden. Bitte erneut versuchen.")}
 }
 function resumeTextChat(){if(canResumeJoin())startJoin(false)}
 
@@ -1280,4 +1294,5 @@ window.addEventListener("pageshow",e=>{if(e.persisted&&!desired){syncAgeConfirma
 resumeTextChat();
 
 })();
+
 
