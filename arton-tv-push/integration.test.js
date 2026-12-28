@@ -38,7 +38,16 @@ for(const configured of [false,true])test('Mounted TV push: '+(configured?'confi
     const result=await sent.json();assert.equal(result.code,1000);assert.equal(calls,1);assert.ok(!JSON.stringify(result).includes(key));
     assert.equal(payloads[0].message,'action=ALERT&alertMessage=Test');assert.equal(payloads[0].appData,undefined);
     assert.equal((await post('send',{message:'Test',mode:'invalid'},cookie)).status,400);assert.equal(calls,1);
-    const launch=await post('send',{message:'Wichtige Testnachricht',mode:'launch'},cookie);assert.equal(launch.status,200);assert.equal(payloads[1].message,'action=LAUNCH');const urgent=JSON.parse(payloads[1].appData);assert.equal(urgent.type,'arton-important-v1');assert.equal(urgent.text,'Wichtige Testnachricht');assert.match(urgent.id,/^[a-f0-9-]{36}$/);assert.equal((await launch.json()).history[0].mode,'launch');
+    const launch=await post('send',{message:'Wichtige Testnachricht',mode:'launch'},cookie);assert.equal(launch.status,200);assert.equal(payloads[1].message,'action=LAUNCH');const urgent=JSON.parse(payloads[1].appData);assert.equal(urgent.type,'arton-important-v1');assert.equal(urgent.text,'Wichtige Testnachricht');assert.match(urgent.id,/^[a-f0-9-]{36}$/);
+    assert.match(urgent.ackToken,/^[a-f0-9]{64}$/);
+    const launchResult=await launch.json();assert.equal(launchResult.history[0].readAt,null);assert.ok(!JSON.stringify(launchResult).includes(urgent.ackToken));
+    const ack=token=>fetch(base+'/api/ack',{method:'POST',headers:{'Content-Type':'application/json',Origin:'null'},body:JSON.stringify({token})});
+    assert.equal((await ack('0'.repeat(64))).status,404);
+    const confirmed=await ack(urgent.ackToken);assert.equal(confirmed.status,200);assert.equal(confirmed.headers.get('access-control-allow-origin'),'*');
+    const read=await (await fetch(base+'/api/state',{headers:{Cookie:cookie}})).json();assert.ok(read.history[0].readAt);const first=read.history[0].readAt;
+    assert.equal((await ack(urgent.ackToken)).status,200);
+    assert.equal((await (await fetch(base+'/api/state',{headers:{Cookie:cookie}})).json()).history[0].readAt,first);
+assert.equal(launchResult.history[0].mode,'launch');
     assert.equal((await post('logout',{},cookie)).status,200);
     assert.equal((await post('send',{message:'Test'},cookie)).status,401);
   }finally{await new Promise(r=>server.close(r));}

@@ -19,7 +19,7 @@ function makeConfig(id,key,password) {
 }
 function createHandler({env=process.env,transport=global.fetch}={}) {
   const config=makeConfig(env.TV_REG_ID,env.TIZEN_APP_KEY,env.PUSH_PASSWORD);
-  const sessions=new Map(), history=[], loginAttempts=[], sendAttempts=[];
+  const sessions=new Map(), history=[], loginAttempts=[], sendAttempts=[], receipts=new Map();
   const fileMap={'/':['index.html','text/html; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/app.js':['app.js','application/javascript; charset=utf-8'],'/manifest.webmanifest':['manifest.webmanifest','application/manifest+json'],'/icon.png':['icon.png','image/png']};
   const ttl=12*60*60*1000;
   function security(res) {
@@ -72,6 +72,19 @@ function createHandler({env=process.env,transport=global.fetch}={}) {
         const authenticated=Boolean(session(req));
         return json(res,200,{configured:!!config,canSetup:false,authenticated,lan:false,publicMode:true,...(authenticated?{history}: {})});
       }
+      if(route==='/api/ack'){
+        res.setHeader('Access-Control-Allow-Origin','*');
+        res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers','Content-Type');
+        if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
+        if(req.method!=='POST')return json(res,405,{ok:false});
+        let ack;try{ack=await body(req);}catch{return json(res,400,{ok:false});}
+        if(typeof ack.token!=='string'||! /^[a-f0-9]{64}$/.test(ack.token))return json(res,404,{ok:false});
+        const entry=receipts.get(ack.token);
+        if(!entry||!history.includes(entry))return json(res,404,{ok:false});
+        if(!entry.readAt)entry.readAt=new Date().toISOString();
+        return json(res,200,{ok:true});
+      }
       if(req.method!=='POST'||!route.startsWith('/api/'))return json(res,404,{error:'Nicht gefunden.'});
       if(!allowedPost(req))return json(res,403,{error:'Anfrage abgelehnt.'});
       let b;try{b=await body(req);}catch{return json(res,400,{error:'Ungueltige Anfrage.'});}
@@ -91,15 +104,20 @@ function createHandler({env=process.env,transport=global.fetch}={}) {
         if(mode!=='alert'&&mode!=='launch')return json(res,400,{error:'Unbekannter Versandmodus.'});
         if(limit(sendAttempts,10,60000))return json(res,429,{error:'Zu viele Nachrichten. Warte eine Minute.'});
         let code=null,accepted=false,detail='Keine eindeutige Serverantwort. Nicht automatisch erneut senden.';
+        const id=crypto.randomUUID(),token=mode==='launch'?crypto.randomBytes(32).toString('hex'):null;
+        const entry={message,mode,time:new Date().toISOString(),accepted:false,code:null,detail,readAt:null};
+        history.unshift(entry);history.splice(20);
+        for(const [key,value] of receipts)if(!history.includes(value))receipts.delete(key);
+        if(token)receipts.set(token,entry);
         try {
-          const resp=await transport(endpoint(config.id),{method:'POST',redirect:'error',headers:{appID:'ArtonPsh01',appSecret:config.key,'Content-Type':'application/json'},body:JSON.stringify({regID:config.id,requestID:crypto.randomUUID(),...(mode==='launch'?{message:'action=LAUNCH',appData:JSON.stringify({type:'arton-important-v1',id:crypto.randomUUID(),text:message})}:{message:'action=ALERT&alertMessage='+message})}),signal:AbortSignal.timeout(25000)});
+          const resp=await transport(endpoint(config.id),{method:'POST',redirect:'error',headers:{appID:'ArtonPsh01',appSecret:config.key,'Content-Type':'application/json'},body:JSON.stringify({regID:config.id,requestID:crypto.randomUUID(),...(mode==='launch'?{message:'action=LAUNCH',appData:JSON.stringify({type:'arton-important-v1',id,text:message,ackToken:token})}:{message:'action=ALERT&alertMessage='+message})}),signal:AbortSignal.timeout(25000)});
           if(!resp.ok){detail='Samsung HTTP '+resp.status;}
           else{
             const data=await resp.json(),item=data.results?.[0];
             if(item && Number.isInteger(Number(item.statusCode))){code=Number(item.statusCode);accepted=code===1000;detail=accepted?(mode==='launch'?'Startanfrage von Samsung angenommen. Bitte prüfen, ob sich die TV-App öffnet.':'Von Samsung angenommen. Empfang am TV pruefen.'):'Samsung Status '+code;}
           }
         }catch{/* No credentials or raw response logs. */}
-        history.unshift({message,mode,time:new Date().toISOString(),accepted,code,detail});history.splice(20);
+        Object.assign(entry,{accepted,code,detail});
         return json(res,accepted?200:502,{accepted,code,detail,history});
       }
       return json(res,404,{error:'Nicht gefunden.'});
