@@ -20,7 +20,7 @@ function makeConfig(id,key,password) {
 function createHandler({env=process.env,transport=global.fetch,WebSocketServer}={}) {
   const config=makeConfig(env.TV_REG_ID,env.TIZEN_APP_KEY,env.PUSH_PASSWORD);
   const sessions=new Map(), history=[], loginAttempts=[], sendAttempts=[], receipts=new Map();
-  const fileMap={'/':['index.html','text/html; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/app.js':['app.js','application/javascript; charset=utf-8'],'/video.js':['video.js','application/javascript; charset=utf-8'],'/manifest.webmanifest':['manifest.webmanifest','application/manifest+json'],'/icon.png':['icon.png','image/png']};
+  const fileMap={'/galaxy-tv.html':['galaxy-tv.html','text/html; charset=utf-8'],'/galaxy-tv.css':['galaxy-tv.css','text/css; charset=utf-8'],'/galaxy-tv.js':['galaxy-tv.js','application/javascript; charset=utf-8'],'/':['index.html','text/html; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/app.js':['app.js','application/javascript; charset=utf-8'],'/video.js':['video.js','application/javascript; charset=utf-8'],'/manifest.webmanifest':['manifest.webmanifest','application/manifest+json'],'/icon.png':['icon.png','image/png']};
   const ttl=12*60*60*1000;
   let call=null;
   function clearCall(){
@@ -118,6 +118,7 @@ function createHandler({env=process.env,transport=global.fetch,WebSocketServer}=
       const url=new URL(req.url,'http://localhost'), route=url.pathname;
       if(req.method==='GET'&&route==='/health')return json(res,200,{ok:true});
       if(req.method==='GET'&&fileMap[route]){
+        if(route==='/galaxy-tv.html')res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' wss://galaxy-chatroulette.de wss://www.galaxy-chatroulette.de wss://mini-chatroulette.onrender.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
         const [file,type]=fileMap[route];res.writeHead(200,{'Content-Type':type});res.end(fs.readFileSync(path.join(__dirname,'public',file)));return;
       }
       if(req.method==='GET'&&route==='/api/state'){
@@ -219,3 +220,4 @@ function createHandler({env=process.env,transport=global.fetch,WebSocketServer}=
   return handler;
 }
 module.exports={createHandler,endpoint};
+
