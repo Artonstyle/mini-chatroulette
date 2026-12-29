@@ -449,6 +449,8 @@ server.on("upgrade", (req, socket, head) => {
         if (!session) { socket.destroy(); return; }
         return community.wss.handleUpgrade(req,socket,head,ws=>{
             tvPush.bindNativeTVSession(session,ws);
+            // Opt-in from the authenticated private TV app only.
+            ws.galaxyLegacyOffer=Boolean(session.deviceLogin&&req.url==="/native-tv-ws?webrtc=legacy-offer-v1");
             community.wss.emit("connection",ws,req);
         });
     }
@@ -1773,6 +1775,7 @@ const PORT = process.env.PORT || 3000;
 syncBans().finally(()=>{server.listen(PORT, () => console.log(`Signalisierungsserver läuft auf Port ${PORT}`));});
 const banRetry=setInterval(()=>{if(!bansReady)void syncBans();},30000);banRetry.unref();
 const expiryTimer=setInterval(()=>{if(bansReady){void adminStore.call("bans").catch(()=>{});void adminStore.call("guestBans").catch(()=>{});}},3600000);expiryTimer.unref();
+
 
 
 

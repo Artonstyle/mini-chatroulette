@@ -97,7 +97,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, verif
             const target=targetFor(self,d.to),now=Date.now();
             if(call||!target||calls.has(target.id)||target.status==="busy"){callError(self,id,"Nutzer ist gerade nicht erreichbar oder beschäftigt.");return}
             if(now-(self.ws.lastCallAt||0)<10000){callError(self,id,"Bitte warte 10 Sekunden vor dem nächsten Anruf.");return}
-            self.ws.lastCallAt=now;call={id,a:self,b:target,active:false,timer:null};
+            self.ws.lastCallAt=now;call={id,a:self,b:target,offerer:target.ws.galaxyLegacyOffer&&!self.ws.galaxyLegacyOffer?target:self,active:false,timer:null};
             calls.set(self.id,call);calls.set(target.id,call);
             call.timer=setTimeout(()=>finishCall(call,"Keine Antwort auf den Anruf."),25000);call.timer.unref?.();
             if(!send(target.ws,{type:"call-incoming",id,from:publicUser(self)})){finishCall(call,"Nutzer nicht erreichbar.");return}
@@ -110,11 +110,11 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, verif
         if(d.type==="call-response"&&call.b===self&&!call.active){
             if(d.accept!==true){finishCall(call,"Anruf abgelehnt.");return}
             call.active=true;clearTimeout(call.timer);
-            send(call.a.ws,{type:"call-connected",id,caller:true,peer:publicUser(call.b)});
-            send(call.b.ws,{type:"call-connected",id,caller:false,peer:publicUser(call.a)});return;
+            send(call.a.ws,{type:"call-connected",id,caller:call.offerer===call.a,peer:publicUser(call.b)});
+            send(call.b.ws,{type:"call-connected",id,caller:call.offerer===call.b,peer:publicUser(call.a)});return;
         }
         if(d.type==="call-signal"&&call.active){
-            if((d.kind==="offer"&&call.a===self||d.kind==="answer"&&call.b===self)&&typeof d.sdp==="string"&&d.sdp.length<=12000){
+            if((d.kind==="offer"&&call.offerer===self||d.kind==="answer"&&call.offerer!==self)&&typeof d.sdp==="string"&&d.sdp.length<=12000){
                 send(other.ws,{type:"call-signal",id,kind:d.kind,sdp:d.sdp});return;
             }
             if(d.kind==="ice"&&d.candidate&&typeof d.candidate.candidate==="string"&&d.candidate.candidate.length<=2000){
@@ -456,4 +456,5 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, verif
         ban(address){for(const ws of wss.clients)if(ws.address===address)ws.close(1008,"Gesperrt");}
     };
 };
+
 
