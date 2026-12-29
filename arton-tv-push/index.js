@@ -154,8 +154,8 @@ function createHandler({env=process.env,transport=global.fetch,WebSocketServer}=
       }
       // Private installed-TV transport; never opens the public community origin policy.
       if(route==='/api/native-tv/login'||route==='/api/native-tv/logout'){
-        if(!nativeOrigin(req))return json(res,403,{error:'Origin abgelehnt.'});
-        res.setHeader('Access-Control-Allow-Origin','null');
+        if(!tvDeviceOrigin(req))return json(res,403,{error:'Origin abgelehnt.'});
+        res.setHeader('Access-Control-Allow-Origin',req.headers.origin==='file://'?'file://':'null');
         res.setHeader('Vary','Origin');
         res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');
         res.setHeader('Access-Control-Allow-Headers','Content-Type, X-Arton-Request');
@@ -164,7 +164,7 @@ function createHandler({env=process.env,transport=global.fetch,WebSocketServer}=
         let b;try{b=await body(req);}catch{return json(res,400,{error:'Ungültige Anfrage.'});}
         if(route.endsWith('/logout')){
           const entry=typeof b.token==='string'?nativeSessions.get(b.token):null;
-          if(entry)revokeNative(entry);
+          if(entry&&(entry.deviceLogin||nativeOrigin(req)))revokeNative(entry);
           return json(res,200,{ok:true});
         }
         if(!config)return json(res,409,{error:'TV-Zugang nicht eingerichtet.'});
@@ -174,6 +174,7 @@ function createHandler({env=process.env,transport=global.fetch,WebSocketServer}=
           const expected=Buffer.from('789ba69b9d87eb8c7a0d7c44c0f8d4596963283ea5ddcc8f450c594257dbef79','hex');
           if(!/^[a-f0-9]{64}$/.test(b.deviceKey)||!crypto.timingSafeEqual(expected,crypto.createHash('sha256').update(b.deviceKey).digest()))return json(res,401,{error:'TV-Zugang ungültig.'});
         }else{
+          if(!nativeOrigin(req))return json(res,403,{error:'Origin abgelehnt.'});
           if(limit(loginAttempts,10,60000))return json(res,429,{error:'Bitte eine Minute warten.'});
           if(typeof b.password!=='string'||b.password.length>128||!crypto.timingSafeEqual(config.hash,crypto.scryptSync(b.password,config.salt,32)))return json(res,401,{error:'Passwort falsch.'});
         }
@@ -248,15 +249,17 @@ function createHandler({env=process.env,transport=global.fetch,WebSocketServer}=
     }catch{if(!res.headersSent)json(res,500,{error:'Interner Fehler.'});else res.end();}
   };
   function nativeOrigin(req){return !req.headers.origin||req.headers.origin==='null';}
+  // Tizen WGT applications on some WebKit versions send the literal file:// origin.
+  function tvDeviceOrigin(req){return nativeOrigin(req)||req.headers.origin==='file://';}
   function revokeNative(entry){
     nativeSessions.delete(entry.token);clearTimeout(entry.timer);
     if(entry.ws)try{entry.ws.close(1008,'TV session ended');}catch{}
   }
   handler.nativeTVAuth=req=>{
-    if(!nativeOrigin(req))return null;
+    if(!tvDeviceOrigin(req))return null;
     const match=/^galaxy-tv\.([a-f0-9]{64})$/.exec(req.headers['sec-websocket-protocol']||'');
     const entry=match&&nativeSessions.get(match[1]);
-    return entry&&entry.expires>Date.now()?entry:null;
+    return entry&&entry.expires>Date.now()&&(entry.deviceLogin||nativeOrigin(req))?entry:null;
   };
   handler.bindNativeTVSession=(entry,ws)=>{
     if(entry.ws)try{entry.ws.close(1008,'TV reconnected');}catch{}
