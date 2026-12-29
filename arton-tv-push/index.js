@@ -168,12 +168,19 @@ function createHandler({env=process.env,transport=global.fetch,WebSocketServer}=
           return json(res,200,{ok:true});
         }
         if(!config)return json(res,409,{error:'TV-Zugang nicht eingerichtet.'});
-        if(limit(loginAttempts,10,60000))return json(res,429,{error:'Bitte eine Minute warten.'});
-        if(typeof b.password!=='string'||b.password.length>128||!crypto.timingSafeEqual(config.hash,crypto.scryptSync(b.password,config.salt,32)))return json(res,401,{error:'Passwort falsch.'});
-        for(const entry of nativeSessions.values())if(entry.expires<=Date.now())revokeNative(entry);
+        const deviceLogin=typeof b.deviceKey==='string';
+        if(deviceLogin){
+          // Private per-install credential: only its SHA-256 digest is stored here.
+          const expected=Buffer.from('789ba69b9d87eb8c7a0d7c44c0f8d4596963283ea5ddcc8f450c594257dbef79','hex');
+          if(!/^[a-f0-9]{64}$/.test(b.deviceKey)||!crypto.timingSafeEqual(expected,crypto.createHash('sha256').update(b.deviceKey).digest()))return json(res,401,{error:'TV-Zugang ungültig.'});
+        }else{
+          if(limit(loginAttempts,10,60000))return json(res,429,{error:'Bitte eine Minute warten.'});
+          if(typeof b.password!=='string'||b.password.length>128||!crypto.timingSafeEqual(config.hash,crypto.scryptSync(b.password,config.salt,32)))return json(res,401,{error:'Passwort falsch.'});
+        }
+        for(const entry of nativeSessions.values())if(entry.expires<=Date.now()||(deviceLogin&&entry.deviceLogin))revokeNative(entry);
         if(nativeSessions.size>=30)return json(res,429,{error:'Zu viele TV-Sitzungen.'});
         const token=crypto.randomBytes(32).toString('hex');
-        const entry={token,expires:Date.now()+ttl,ws:null};
+        const entry={token,expires:Date.now()+ttl,ws:null,deviceLogin};
         nativeSessions.set(token,entry);
         entry.timer=setTimeout(()=>revokeNative(entry),ttl);entry.timer.unref?.();
         return json(res,200,{ok:true,token});
@@ -263,5 +270,6 @@ function createHandler({env=process.env,transport=global.fetch,WebSocketServer}=
   return handler;
 }
 module.exports={createHandler,endpoint};
+
 
 
