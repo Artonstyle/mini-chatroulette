@@ -19,6 +19,7 @@ function makeConfig(id,key,password) {
 }
 function createHandler({env=process.env,transport=global.fetch,WebSocketServer}={}) {
   const config=makeConfig(env.TV_REG_ID,env.TIZEN_APP_KEY,env.PUSH_PASSWORD);
+  const nativeSessions=new Map();
   const sessions=new Map(), history=[], loginAttempts=[], sendAttempts=[], receipts=new Map();
   const fileMap={'/galaxy-tv.html':['galaxy-tv.html','text/html; charset=utf-8'],'/galaxy-tv.css':['galaxy-tv.css','text/css; charset=utf-8'],'/galaxy-tv.js':['galaxy-tv.js','application/javascript; charset=utf-8'],'/':['index.html','text/html; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/app.js':['app.js','application/javascript; charset=utf-8'],'/video.js':['video.js','application/javascript; charset=utf-8'],'/manifest.webmanifest':['manifest.webmanifest','application/manifest+json'],'/icon.png':['icon.png','image/png']};
   const ttl=12*60*60*1000;
@@ -151,6 +152,32 @@ function createHandler({env=process.env,transport=global.fetch,WebSocketServer}=
         if(!entry.readAt)entry.readAt=new Date().toISOString();
         return json(res,200,{ok:true});
       }
+      // Private installed-TV transport; never opens the public community origin policy.
+      if(route==='/api/native-tv/login'||route==='/api/native-tv/logout'){
+        if(!nativeOrigin(req))return json(res,403,{error:'Origin abgelehnt.'});
+        res.setHeader('Access-Control-Allow-Origin','null');
+        res.setHeader('Vary','Origin');
+        res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers','Content-Type, X-Arton-Request');
+        if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
+        if(req.method!=='POST'||req.headers['x-arton-request']!=='1')return json(res,403,{error:'Anfrage abgelehnt.'});
+        let b;try{b=await body(req);}catch{return json(res,400,{error:'Ungültige Anfrage.'});}
+        if(route.endsWith('/logout')){
+          const entry=typeof b.token==='string'?nativeSessions.get(b.token):null;
+          if(entry)revokeNative(entry);
+          return json(res,200,{ok:true});
+        }
+        if(!config)return json(res,409,{error:'TV-Zugang nicht eingerichtet.'});
+        if(limit(loginAttempts,10,60000))return json(res,429,{error:'Bitte eine Minute warten.'});
+        if(typeof b.password!=='string'||b.password.length>128||!crypto.timingSafeEqual(config.hash,crypto.scryptSync(b.password,config.salt,32)))return json(res,401,{error:'Passwort falsch.'});
+        for(const entry of nativeSessions.values())if(entry.expires<=Date.now())revokeNative(entry);
+        if(nativeSessions.size>=30)return json(res,429,{error:'Zu viele TV-Sitzungen.'});
+        const token=crypto.randomBytes(32).toString('hex');
+        const entry={token,expires:Date.now()+ttl,ws:null};
+        nativeSessions.set(token,entry);
+        entry.timer=setTimeout(()=>revokeNative(entry),ttl);entry.timer.unref?.();
+        return json(res,200,{ok:true,token});
+      }
       if(req.method!=='POST'||!route.startsWith('/api/'))return json(res,404,{error:'Nicht gefunden.'});
       if(!allowedPost(req))return json(res,403,{error:'Anfrage abgelehnt.'});
       let b;try{b=await body(req,route==='/api/video/frame'?90000:4096);}catch{return json(res,400,{error:'Ungueltige Anfrage.'});}
@@ -213,6 +240,22 @@ function createHandler({env=process.env,transport=global.fetch,WebSocketServer}=
       return json(res,404,{error:'Nicht gefunden.'});
     }catch{if(!res.headersSent)json(res,500,{error:'Interner Fehler.'});else res.end();}
   };
+  function nativeOrigin(req){return !req.headers.origin||req.headers.origin==='null';}
+  function revokeNative(entry){
+    nativeSessions.delete(entry.token);clearTimeout(entry.timer);
+    if(entry.ws)try{entry.ws.close(1008,'TV session ended');}catch{}
+  }
+  handler.nativeTVAuth=req=>{
+    if(!nativeOrigin(req))return null;
+    const match=/^galaxy-tv\.([a-f0-9]{64})$/.exec(req.headers['sec-websocket-protocol']||'');
+    const entry=match&&nativeSessions.get(match[1]);
+    return entry&&entry.expires>Date.now()?entry:null;
+  };
+  handler.bindNativeTVSession=(entry,ws)=>{
+    if(entry.ws)try{entry.ws.close(1008,'TV reconnected');}catch{}
+    entry.ws=ws;
+    ws.once('close',()=>{if(entry.ws===ws)entry.ws=null;});
+  };
   handler.handleVideoUpgrade=(req,socket,head)=>{
     if(!videoWss||!activeCall()||videoWss.clients.size>=6){socket.destroy();return;}
     videoWss.handleUpgrade(req,socket,head,ws=>videoWss.emit('connection',ws,req));
@@ -220,4 +263,5 @@ function createHandler({env=process.env,transport=global.fetch,WebSocketServer}=
   return handler;
 }
 module.exports={createHandler,endpoint};
+
 

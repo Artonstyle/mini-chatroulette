@@ -444,6 +444,14 @@ server.on("upgrade", (req, socket, head) => {
     if (path === "/tv-push/video-ws") {
         return tvPush.handleVideoUpgrade(req,socket,head);
     }
+    if (path === "/native-tv-ws") {
+        const session=tvPush.nativeTVAuth(req);
+        if (!session) { socket.destroy(); return; }
+        return community.wss.handleUpgrade(req,socket,head,ws=>{
+            tvPush.bindNativeTVSession(session,ws);
+            community.wss.emit("connection",ws,req);
+        });
+    }
     if (path === "/community-ws") {
         let origin;
         try { origin = new URL(req.headers.origin); } catch { socket.destroy(); return; }
@@ -1765,6 +1773,7 @@ const PORT = process.env.PORT || 3000;
 syncBans().finally(()=>{server.listen(PORT, () => console.log(`Signalisierungsserver läuft auf Port ${PORT}`));});
 const banRetry=setInterval(()=>{if(!bansReady)void syncBans();},30000);banRetry.unref();
 const expiryTimer=setInterval(()=>{if(bansReady){void adminStore.call("bans").catch(()=>{});void adminStore.call("guestBans").catch(()=>{});}},3600000);expiryTimer.unref();
+
 
 
 
