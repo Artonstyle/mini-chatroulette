@@ -509,3 +509,18 @@
 .messages .message-menu-trigger{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;min-width:30px;min-height:30px;padding:0;border:1px solid transparent;border-radius:8px;color:var(--ice);background:transparent;font-size:22px;font-weight:700;line-height:1;cursor:pointer;touch-action:manipulation}
 .messages .message-menu-trigger:hover,.messages .message-menu-trigger:focus-visible{border-color:var(--line);background:var(--panel);color:var(--ice)}
 @media (pointer:coarse){.messages .message-menu-trigger{width:36px;height:34px;min-width:36px;min-height:34px}}
+
+/* Inbox cleanup: default list stays unchanged; selection is only shown on request. */
+.inbox .inbox-manage{color:#ffb5bc;margin:6px 0}
+.inbox-selection-bar{flex:none;padding:8px 12px 10px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.inbox-selection-top,.inbox-selection-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.inbox-selection-top strong{font-size:13px;color:var(--text)}
+.inbox-selection-bar button{border:1px solid var(--line);border-radius:8px;background:#ffffff08;color:var(--ice);padding:7px 9px;min-height:36px;font-size:12px}
+.inbox-selection-top button{border-color:transparent;background:transparent}
+.inbox-selection-actions button{flex:1}
+.inbox-selection-actions #inboxDeleteSelected{color:#ffd7dc;border-color:#cf7586;background:#ab41542a;font-weight:700}
+.inbox .thread-row[data-select-chat].chat-selected{border-color:var(--ice);background:#77caff16}
+.inbox-select-check{width:23px;height:23px;border:1px solid var(--muted);border-radius:50%;display:grid;place-items:center;flex:none;color:var(--panel);background:transparent}
+.inbox .chat-selected .inbox-select-check{background:var(--ice);border-color:var(--ice)}
+.inbox .chat-selected .inbox-select-check::after{content:"✓";font-size:15px;font-weight:800}
+@media(max-width:730px){.inbox-selection-bar{padding:9px 14px 12px}.inbox-selection-bar button{min-height:42px;font-size:14px}.inbox-select-check{width:26px;height:26px}}
