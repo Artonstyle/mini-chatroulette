@@ -502,3 +502,10 @@
 #profileDialog #profileSave{min-height:44px;margin:0}
 @media(max-width:350px){.guest-profile-body{padding:9px;gap:8px}.guest-profile-card{padding:10px}.guest-profile-fields{gap:9px 7px}#profileDialog .photo-editor .avatar{width:60px;height:60px}#profileDialog .photo-editor{gap:8px}#profileDialog .guest-profile-fields label{font-size:11px}#profileDialog .guest-profile-fields :is(input,select,textarea){padding-inline:7px}}
 @media(prefers-reduced-motion:reduce){.guest-details-chevron,#profileDialog #soundSetting,#profileDialog #soundSetting:before{transition:none}}
+
+/* Explicit, touch-friendly message menu. Timestamps remain readable, not disguised buttons. */
+.messages .message-meta{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;white-space:nowrap;max-width:100%}
+.messages .message-meta .time{margin:0;color:var(--muted)}
+.messages .message-menu-trigger{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;min-width:30px;min-height:30px;padding:0;border:1px solid transparent;border-radius:8px;color:var(--ice);background:transparent;font-size:22px;font-weight:700;line-height:1;cursor:pointer;touch-action:manipulation}
+.messages .message-menu-trigger:hover,.messages .message-menu-trigger:focus-visible{border-color:var(--line);background:var(--panel);color:var(--ice)}
+@media (pointer:coarse){.messages .message-menu-trigger{width:36px;height:34px;min-width:36px;min-height:34px}}
