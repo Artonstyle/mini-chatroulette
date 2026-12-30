@@ -596,7 +596,6 @@ function deleteInboxChats(ids){
     const targets=[...new Set(ids)].map(id=>threads.get(id)).filter(Boolean);
     if(!targets.length)return false;
     const count=targets.length,hasAdmin=targets.some(t=>isAdminThread(t.user.id));
-    if(!confirm((count===1?"Diesen Chat":"Diese "+count+" Chats")+" von diesem Gerät entfernen? Der lokale Verlauf wird gelöscht."+ (hasAdmin?" Admin-Chats werden nur ausgeblendet; bei neuen Nachrichten erscheinen sie wieder.":"")+" Der Chatpartner behält seine Nachrichten."))return false;
     if(targets.some(t=>t.user.id===selected)){if($("optionsDialog").open)$("optionsDialog").close();hideChat();$("messages").replaceChildren();mobile("inbox");}
     for(const t of targets){
         const id=t.user.id;
