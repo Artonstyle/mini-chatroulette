@@ -451,6 +451,7 @@ server.on("upgrade", (req, socket, head) => {
             tvPush.bindNativeTVSession(session,ws);
             // Opt-in from the authenticated private TV app only.
             ws.galaxyLegacyOffer=Boolean(session.deviceLogin&&req.url==="/native-tv-ws?webrtc=legacy-offer-v1");
+            ws.galaxyRelayTV=Boolean(session.deviceLogin&&req.url==="/native-tv-ws?webrtc=relay-v2");
             community.wss.emit("connection",ws,req);
         });
     }
