@@ -702,9 +702,10 @@ function renderMessages(){
         if(!m.deleted&&validReplyId(m.replyTo)&&m.replyTo!==m.id)b.append(makeReplyQuote(t,m.replyTo));
         const line=node("div","message-line");
         const stamp=time(m.at)+(m.edited&&!m.deleted?" · bearbeitet":"")+(m.mine?({pending:" · …",sent:" · ✓",read:" · ✓✓",failed:" · Nicht gesendet"}[m.state]||""):"");
-        const options=node("button","time",stamp);
-        options.type="button";options.title="Nachrichtenoptionen";options.setAttribute("aria-label","Nachrichtenoptionen für "+senderName+", "+stamp);options.onclick=()=>openMessageActions(m.id,t.user.id);
-        if(!m.deleted&&validVoice(m.voice)){b.classList.add("voice-bubble");line.append(voicePlayerRow(t.user.id+":"+m.id,m.voice),options)}else line.append(node("span","message-body",m.deleted?"Diese Nachricht wurde gelöscht.":m.text),document.createTextNode(" "),options);
+        const meta=node("span","message-meta"),timestamp=node("span","time",stamp),options=node("button","message-menu-trigger","⋯");
+        options.type="button";options.title="Nachricht bearbeiten oder löschen";options.setAttribute("aria-label","Nachrichtenoptionen öffnen: "+senderName+", "+stamp);options.setAttribute("aria-haspopup","dialog");options.onclick=()=>openMessageActions(m.id,t.user.id);
+        meta.append(timestamp,options);
+        if(!m.deleted&&validVoice(m.voice)){b.classList.add("voice-bubble");line.append(voicePlayerRow(t.user.id+":"+m.id,m.voice),meta)}else line.append(node("span","message-body",m.deleted?"Diese Nachricht wurde gelöscht.":m.text),document.createTextNode(" "),meta);
         b.append(line);const translation=translationBubble(m);if(translation)b.append(translation);addReactionUI(b,m,t.user.id);items.push(b);
         previous={mine:m.mine,name:senderName,gender:senderGender,at,deleted:m.deleted};
     }
@@ -1145,7 +1146,9 @@ $("messageReact").onclick=()=>{const t=actionTarget;if(!t)return;$("messageActio
 $("messageDeleteLocal").onclick=()=>{
     const a=actionTarget,m=actionMessage(a);if(!m||!confirm("Diese Nachricht nur auf deinem Gerät löschen?"))return;
     const t=threads.get(a.peer);if(!m.mine&&!m.read)t.unread=Math.max(0,t.unread-1);
-    forgetTranslation(m);t.messages=t.messages.filter(x=>x!==m);updateMessageThread(t);$("messageActionDialog").close();notify("Nachricht für dich gelöscht.");
+    if(voiceKey===a.peer+":"+m.id)stopVoicePlayback();
+    if(replyDrafts.get(a.peer)===m.id)replyDrafts.delete(a.peer);
+    forgetTranslation(m);t.messages=t.messages.filter(x=>x!==m);updateMessageThread(t);$("messageActionDialog").close();actionTarget=null;notify("Nachricht für dich gelöscht.");
 };
 $("messageDeleteBoth").onclick=()=>{
     if(!actionTarget||!confirm("Diese Nachricht bei dir und deinem Chatpartner löschen?"))return;
