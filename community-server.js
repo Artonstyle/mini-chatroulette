@@ -29,7 +29,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, verif
         if (ws.bufferedAmount > MAX_QUEUE) { ws.close(1013, "Langsame Verbindung"); return false; }
         try { ws.send(JSON.stringify(payload)); return true; } catch { return false; }
     };
-    const publicUser = u => ({ id:u.id, name:u.name, gender:u.gender, city:u.city, status:u.status, guest:true,photoVersion:u.photoVersion||"",shopFrame:u.shopFrame||"" });
+    const publicUser = u => ({ id:u.id, name:u.name, gender:u.gender, city:u.city, status:u.status, guest:true,...(u.ws.galaxyRelayTV?{tvRelay:true}:{}),photoVersion:u.photoVersion||"",shopFrame:u.shopFrame||"" });
     const detailUser = u => ({...publicUser(u),age:u.age||"",interests:u.interests||"",bio:u.bio||"",intent:u.intent||"",languages:u.languages||""});
     const snapshot=u=>({name:u.name,gender:u.gender,city:u.city,age:u.age||"",interests:u.interests||"",bio:u.bio||"",kind:"Textchat-Gast"});
     function rejectSuspended(ws,id){const b=guestBan(id);if(!b)return false;send(ws,{type:"moderation-suspended",until:b.expires_at,reason:b.reason||""});ws.close(1008,"Gesperrt");return true;}
@@ -97,10 +97,12 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, verif
             const target=targetFor(self,d.to),now=Date.now();
             if(call||!target||calls.has(target.id)||target.status==="busy"){callError(self,id,"Nutzer ist gerade nicht erreichbar oder beschäftigt.");return}
             if(now-(self.ws.lastCallAt||0)<10000){callError(self,id,"Bitte warte 10 Sekunden vor dem nächsten Anruf.");return}
-            self.ws.lastCallAt=now;call={id,a:self,b:target,offerer:target.ws.galaxyLegacyOffer&&!self.ws.galaxyLegacyOffer?target:self,active:false,timer:null};
+            const relay=Boolean(self.ws.galaxyRelayTV||target.ws.galaxyRelayTV);
+            if(relay&&(self.ws.galaxyRelayTV&&target.ws.galaxyRelayTV||!self.ws.galaxyRelayTV&&!self.relaySupport||!target.ws.galaxyRelayTV&&!target.relaySupport)){callError(self,id,"Bitte die Chatseite am Handy aktualisieren.");return}
+            self.ws.lastCallAt=now;call={id,relay,a:self,b:target,offerer:target.ws.galaxyLegacyOffer&&!self.ws.galaxyLegacyOffer?target:self,active:false,timer:null};
             calls.set(self.id,call);calls.set(target.id,call);
             call.timer=setTimeout(()=>finishCall(call,"Keine Antwort auf den Anruf."),25000);call.timer.unref?.();
-            if(!send(target.ws,{type:"call-incoming",id,from:publicUser(self)})){finishCall(call,"Nutzer nicht erreichbar.");return}
+            if(!send(target.ws,{type:"call-incoming",id,from:publicUser(self),relay:call.relay})){finishCall(call,"Nutzer nicht erreichbar.");return}
             send(self.ws,{type:"call-ringing",id});return;
         }
         if(!call||call.id!==id)return;
@@ -110,10 +112,10 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, verif
         if(d.type==="call-response"&&call.b===self&&!call.active){
             if(d.accept!==true){finishCall(call,"Anruf abgelehnt.");return}
             call.active=true;clearTimeout(call.timer);
-            send(call.a.ws,{type:"call-connected",id,caller:call.offerer===call.a,peer:publicUser(call.b)});
-            send(call.b.ws,{type:"call-connected",id,caller:call.offerer===call.b,peer:publicUser(call.a)});return;
+            send(call.a.ws,{type:"call-connected",id,caller:call.offerer===call.a,peer:publicUser(call.b),relay:call.relay});
+            send(call.b.ws,{type:"call-connected",id,caller:call.offerer===call.b,peer:publicUser(call.a),relay:call.relay});return;
         }
-        if(d.type==="call-signal"&&call.active){
+        if(d.type==="call-signal"&&call.active&&!call.relay){
             if((d.kind==="offer"&&call.offerer===self||d.kind==="answer"&&call.offerer!==self)&&typeof d.sdp==="string"&&d.sdp.length<=12000){
                 send(other.ws,{type:"call-signal",id,kind:d.kind,sdp:d.sdp});return;
             }
@@ -122,6 +124,21 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, verif
                 send(other.ws,{type:"call-signal",id,kind:"ice",candidate:{candidate:c.candidate,sdpMid:typeof c.sdpMid==="string"?c.sdpMid.slice(0,100):null,sdpMLineIndex:Number.isInteger(c.sdpMLineIndex)?c.sdpMLineIndex:null,usernameFragment:typeof c.usernameFragment==="string"?c.usernameFragment.slice(0,100):null}});
             }
         }
+    }
+
+    function relayMedia(self,d){
+        const c=calls.get(self.id);if(!c||!c.relay||!c.active||c.id!==d.id)return;
+        const other=c.a===self?c.b:c.a;
+        if(blocked(self,other)||users.get(other.id)!==other||isBanned(self.ws.address))return;
+        const now=Date.now(),w=self.ws;
+        // A separate token bucket keeps audio from exhausting the text-chat limit.
+        const media=w.relayRate||(w.relayRate={time:now,a:36,v:9,all:48});
+        const elapsed=Math.max(0,now-media.time)/1000;media.time=now;
+        media.a=Math.min(36,media.a+elapsed*30);media.v=Math.min(9,media.v+elapsed*7);media.all=Math.min(48,media.all+elapsed*42);if(media.all<1)return;media.all--;
+        let payload;
+        if(d.kind==="audio"&&media.a>=1&&typeof d.pcm==="string"&&d.pcm.length===1708&&/^[A-Za-z0-9+/]{1707}=$/.test(d.pcm)){media.a--;payload={type:"call-media",id:c.id,kind:"audio",pcm:d.pcm}}
+        else if(d.kind==="frame"&&!w.galaxyRelayTV&&other.ws.galaxyRelayTV&&media.v>=1&&validPhoto(d.frame)){media.v--;payload={type:"call-media",id:c.id,kind:"frame",frame:d.frame}};
+        if(payload&&other.ws.readyState===WebSocket.OPEN&&other.ws.bufferedAmount<24000)try{other.ws.send(JSON.stringify(payload))}catch{}
     }
 
     // One temporary board per participant, no database, no stakes or rewards.
@@ -283,6 +300,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, verif
             // Preserve the smaller limit for every non-voice request.
             if(raw.length>16384&&!(d?.type==="message"&&d.voice)){ws.close(1009,"Nachricht zu groß");return;}
             if(!d||typeof d.type!=="string")return;
+            if(d.type==="call-media"&&ws.communityUser){const c=calls.get(ws.communityUser.id);if(c&&c.active&&c.relay&&c.id===d.id){relayMedia(ws.communityUser,d);return}}
             if(!allowed(ws,d.type)){
                 if(ws.rate.all>200){ws.terminate();return;}
                 if(d.type==="report"){send(ws,{type:"report-error",requestId:typeof d.requestId==="string"?d.requestId.slice(0,64):"",message:"Zu viele Meldungen. Bitte kurz warten."});return;}
@@ -299,7 +317,7 @@ module.exports = function createCommunity({ addressOf, isBanned, onReport, verif
                 const old=users.get(id);
                 if(users.size>=MAX_USERS&&!old){send(ws,{type:"error",message:"Textchat ist gerade voll. Bitte später erneut versuchen."});ws.close(1013);return;}
                 if(old){send(old.ws,{type:"replaced"});old.ws.close(1000,"Neue Sitzung");unlink(old.ws);}
-                const u={id,ws,gameVersion:d.gameVersion===2?2:0,name:chooseName(d.name,id),gender:d.gender,city:safeText(d.city,40),status:["online","away","busy"].includes(d.status)?d.status:"online",blocks:new Set(Array.isArray(d.blocks)?d.blocks.filter(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x)).slice(0,200):[])};
+                const u={id,ws,relaySupport:d.relayVersion===2,gameVersion:d.gameVersion===2?2:0,name:chooseName(d.name,id),gender:d.gender,city:safeText(d.city,40),status:["online","away","busy"].includes(d.status)?d.status:"online",blocks:new Set(Array.isArray(d.blocks)?d.blocks.filter(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x)).slice(0,200):[])};
                 updateDetails(u,d);
                 ws.communityUser=u;users.set(id,u);offlineReports.delete(id);names.set(key(u.name),id);
                 onCountChange();

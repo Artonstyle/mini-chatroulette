@@ -885,7 +885,7 @@ function connect(){
     if(joinInProgress&&!window.MiniAgeConsent.has()){stopJoinAttempt("Bitte bestätige, dass du mindestens 18 Jahre alt bist.",true);syncAgeConfirmation();return}
     const socket=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/community-ws");
     ws=socket;setConnection("Verbinde …");
-    socket.onopen=()=>{if(ws===socket)send({type:"join",secret,name:prefs.name,gender:prefs.gender,city:prefs.city,status:prefs.status,age:prefs.age,interests:prefs.interests,bio:prefs.bio,intent:prefs.intent,languages:prefs.languages,blocks:prefs.blocks,gameVersion:2})};
+    socket.onopen=()=>{if(ws===socket)send({type:"join",secret,name:prefs.name,gender:prefs.gender,city:prefs.city,status:prefs.status,age:prefs.age,interests:prefs.interests,bio:prefs.bio,intent:prefs.intent,languages:prefs.languages,blocks:prefs.blocks,gameVersion:2,relayVersion:2})};
     socket.onmessage=e=>{if(ws!==socket)return;try{handle(JSON.parse(e.data))}catch{notify("Eine Nachricht konnte nicht verarbeitet werden.")}};
     socket.onerror=()=>{};
     socket.onclose=e=>{if(ws!==socket)return;if(pendingReport)finishReport("Verbindung getrennt. Speicherung nicht bestätigt.",false,pendingReport.id);resetGame(gameState&&gameState.phase!=="finished"?"Spiel wegen Verbindungsabbruch beendet.":"");cancelVoice();clearMessageActions();endCall(false,"Verbindung getrennt.");visitors.clear();renderVisitors();if(pendingPhoto!==null){pendingPhoto=null;clearTimeout(photoAckTimer);notify("Foto konnte nicht bestätigt werden. Bitte erneut versuchen.")}if($("contactDialog").open){contactOffline("Verbindung unterbrochen.")}users.clear();photoCache.clear();photoRequested.clear();paintAvatar($("contactAvatar"),"",$("contactAvatar").dataset.photoInitial||"?");onlineCount=0;setConnection("Offline");for(const t of threads.values()){let changed=false;for(const m of t.messages)if(m.mine&&m.state==="pending"){m.state="failed";changed=true}if(changed)persist(t)}refresh();if(selected)renderMessages();if(e.code===1008)desired=false;if(desired){clearTimeout(retryTimer);retryTimer=setTimeout(connect,Math.min(15000,1000*2**Math.min(retry++,4)))}else if(joinInProgress||!self)stopJoinAttempt($("joinError").textContent||"Verbindung nicht möglich. Bitte erneut versuchen.")};
@@ -1174,6 +1174,31 @@ function addReactionUI(b,m,peer){
 }
 
 /* Private calls: mutual approval required; only WebRTC signaling goes through Render. */
+/* Ephemeral, 16-kHz mono PCM over the already authenticated call socket. */
+function makeRelayAudio(ac,stream,active,transmit,level){
+ var source=null,proc=null,silent=null,next=0,nodes=[],closed=false,phase=0,sum=0,count=0,used=0,bytes=new Uint8Array(1280),view=new DataView(bytes.buffer);
+ function resume(){try{var p=ac.resume&&ac.resume();if(p&&p.catch)p.catch(function(){})}catch(e){}}
+ function stop(){closed=true;if(proc)proc.onaudioprocess=null;[source,proc,silent].forEach(function(n){if(n)try{n.disconnect()}catch(e){}});nodes.slice().forEach(function(n){try{n.stop(0)}catch(e){}try{n.disconnect()}catch(e){}});nodes=[];next=0}
+ function play(data){if(closed||!active()||ac.state==="suspended"||typeof data!=="string"||data.length!==1708)return false;try{
+ var raw=atob(data);if(raw.length!==1280)return false;var now=ac.currentTime;if(next>now+.20)return false;
+ var buf=ac.createBuffer(1,640,16000),out=buf.getChannelData(0),power=0;
+ for(var i=0;i<640;i++){var n=raw.charCodeAt(2*i)|(raw.charCodeAt(2*i+1)<<8);if(n>=32768)n-=65536;out[i]=n/32768;power+=out[i]*out[i]}
+ var node=ac.createBufferSource();node.buffer=buf;node.connect(ac.destination);if(next<now+.01)next=now+.06;
+ nodes.push(node);node.onended=function(){try{node.disconnect()}catch(e){}var i=nodes.indexOf(node);if(i>=0)nodes.splice(i,1)};node.start(next);next+=.04;
+ if(level)level(Math.min(100,Math.round(Math.sqrt(power/640)*250)));return true
+ }catch(e){return false}}
+ var capture=false;
+ if(stream&&stream.getAudioTracks().length)try{
+ var track=stream.getAudioTracks()[0];source=ac.createMediaStreamSource(stream);proc=ac.createScriptProcessor(1024,1,1);silent=ac.createGain();silent.gain.value=0;
+ proc.onaudioprocess=function(e){if(closed||!active()||!track.enabled){used=phase=sum=count=0;return}
+ var input=e.inputBuffer.getChannelData(0),rate=e.inputBuffer.sampleRate||ac.sampleRate;
+ for(var i=0;i<input.length;i++){sum+=input[i];count++;phase+=16000;if(phase<rate)continue;phase-=rate;var sample=Math.max(-1,Math.min(1,sum/count));sum=count=0;view.setInt16(used*2,Math.round(sample*(sample<0?32768:32767)),true);
+ if(++used===640){used=0;var raw="";for(var j=0;j<bytes.length;j++)raw+=String.fromCharCode(bytes[j]);transmit(btoa(raw))}}
+ };source.connect(proc);proc.connect(silent);silent.connect(ac.destination);capture=true
+ }catch(e){if(proc)proc.onaudioprocess=null;[source,proc,silent].forEach(function(n){if(n)try{n.disconnect()}catch(e){}})}
+ resume();return {play:play,stop:stop,resume:resume,capture:capture}
+}
+
 let callState=null;
 let privateCallLayout="overlay";
 try{if(localStorage.getItem("mini-private-call-layout")==="split")privateCallLayout="split"}catch{}
@@ -1205,6 +1230,7 @@ function callDialog(status){
 }
 function endCall(tell=true,message=""){
     const state=callState;if(!state)return;
+    clearInterval(state.relayFrames);if(state.relayAudio)state.relayAudio.stop();if(state.relayAC)try{state.relayAC.close()}catch{}
     callState=null;clearTimeout(state.timer);clearTimeout(state.disconnectTimer);
     if(tell)send({type:"call-end",id:state.id});
     if(state.pc){state.pc.onconnectionstatechange=null;state.pc.oniceconnectionstatechange=null;state.pc.ontrack=null;state.pc.onicecandidate=null;state.pc.close()}
@@ -1216,8 +1242,10 @@ function endCall(tell=true,message=""){
 function requestCall(){
     const peer=users.get(selected);if(!peer||callState||voiceDraft||peer.status==="busy")return;
     if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){notify("Private Videoanrufe werden von diesem Browser nicht unterstützt.");return}
+    if(peer.tvRelay&&!confirm("TV-Kompatibilitätsanruf: Bild und Ton werden verschlüsselt über deinen Chatserver übertragen, nicht direkt zwischen den Geräten. Anrufen?"))return;
     const id=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
-    callState={id,peer,phase:"outgoing",signals:[],ice:[],chain:Promise.resolve()};
+    callState={id,peer,relay:!!peer.tvRelay,phase:"outgoing",signals:[],ice:[],chain:Promise.resolve()};
+    if(callState.relay)prepareRelayPhone(callState);
     if(!send({type:"call-request",id,to:peer.id})){endCall(false,"Keine Verbindung.");return}
     callState.timer=setTimeout(()=>endCall(true,"Keine Antwort auf den Anruf."),30000);
     callDialog("Warte auf Zustimmung. Kamera und Mikrofon bleiben bis dahin aus.");renderHeader();
@@ -1225,16 +1253,17 @@ function requestCall(){
 function handleCallEvent(d){
     if(d.type==="call-incoming"){
         if(callState||voiceDraft||prefs.blocks.includes(d.from.id)||!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){send({type:"call-response",id:d.id,accept:false});return}
-        callState={id:d.id,peer:d.from,phase:"incoming",signals:[],ice:[],chain:Promise.resolve()};
+        callState={id:d.id,peer:d.from,relay:!!d.relay,phase:"incoming",signals:[],ice:[],chain:Promise.resolve()};
         callState.timer=setTimeout(()=>endCall(true,"Keine Antwort auf den Anruf."),30000);
-        playNotice();callDialog(d.from.name+" möchte dich per Video anrufen. Kamera und Mikrofon starten erst nach Annahme.");if(selected)renderHeader();return;
+        playNotice();callDialog(d.relay?d.from.name+" · TV-Kompatibilitätsanruf. Bild und Ton über Chatserver (TLS, nicht Ende-zu-Ende).":d.from.name+" möchte dich per Video anrufen. Kamera und Mikrofon starten erst nach Annahme.");if(selected)renderHeader();return;
     }
     const st=callState;if(!st||st.id!==d.id)return;
     if(d.type==="call-ended"){endCall(false,d.message||"Anruf beendet.");return}
     if(d.type==="call-connected"&&["outgoing","accepting"].includes(st.phase)){
-        st.phase="starting";clearTimeout(st.timer);st.timer=setTimeout(()=>endCall(true,"Verbindung konnte nicht hergestellt werden."),45000);
-        callDialog("Kamera und Mikrofon werden geöffnet …");startPrivateMedia(st,d.caller);return;
+        st.phase="starting";st.relay=!!d.relay;clearTimeout(st.timer);st.timer=setTimeout(()=>endCall(true,"Verbindung konnte nicht hergestellt werden."),45000);
+        callDialog("Kamera und Mikrofon werden geöffnet …");if(st.relay)startRelayPhone(st);else startPrivateMedia(st,d.caller);return;
     }
+    if(d.type==="call-media"&&st.relay&&st.phase==="active"&&d.kind==="audio"&&st.relayAudio){if(st.relayAudio.play(d.pcm))st.relayRx++;return}
     if(d.type==="call-signal"&&["starting","active"].includes(st.phase)){
         if(!st.pc||!st.ready){if(st.signals.length<80)st.signals.push(d);else endCall(true,"Zu viele Verbindungsdaten.");return}
         queueCallSignal(st,d);
@@ -1256,6 +1285,28 @@ function queueCallSignal(st,d){
             if(callState===st)send({type:"call-signal",id:st.id,kind:"answer",sdp:pc.localDescription.sdp});
         }
     }).catch(()=>{if(callState===st)endCall(true,"Videoverbindung fehlgeschlagen.")});
+}
+function prepareRelayPhone(st){try{const AC=window.AudioContext||window.webkitAudioContext;if(!st.relayAC&&AC)st.relayAC=new AC();if(st.relayAC?.resume)st.relayAC.resume().catch(()=>{})}catch{}}
+async function startRelayPhone(st){
+    try{
+        prepareRelayPhone(st);if(!st.relayAC)throw Error("AudioContext");
+        let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:320},height:{ideal:240},frameRate:{ideal:10}},audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{echoCancellation:true,noiseSuppression:true}})}
+        if(callState!==st){stream.getTracks().forEach(t=>t.stop());return}
+        st.stream=stream;st.relayRx=0;st.relayTx=0;st.phase="active";
+        const active=()=>callState===st&&st.phase==="active"&&!document.hidden;
+        st.relayAudio=makeRelayAudio(st.relayAC,stream,active,pcm=>{if(ws?.bufferedAmount<24000&&send({type:"call-media",id:st.id,kind:"audio",pcm}))st.relayTx++});
+        if(!st.relayAudio.capture)throw Error("Audio capture");
+        clearTimeout(st.timer);$( "callLocal").srcObject=stream;$( "callLocal").play().catch(()=>{});
+        callDialog("TV-Kompatibilitätsmodus · Ton über Server");$("callPlay").hidden=false;
+        const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");canvas.width=256;canvas.height=144;
+        let ticks=0;
+        st.relayFrames=setInterval(()=>{
+            if(!active())return;
+            if(++ticks%6===0)$("callStatus").textContent="TV-Modus · Ton gesendet: "+st.relayTx+" · empfangen: "+st.relayRx;
+            const v=$("callLocal"),t=stream.getVideoTracks()[0];if(!t||!t.enabled||v.readyState<2||!ws||ws.bufferedAmount>=24000||!ctx)return;
+            try{ctx.drawImage(v,0,0,256,144);let frame=canvas.toDataURL("image/jpeg",.45);if(frame.length>12000)frame=canvas.toDataURL("image/jpeg",.25);if(frame.length<=12000)send({type:"call-media",id:st.id,kind:"frame",frame})}catch{}
+        },170);
+    }catch{if(callState===st)endCall(true,"TV-Kompatibilitätsanruf: Mikrofon nicht verfügbar.")}
 }
 async function startPrivateMedia(st,caller){
     try{
@@ -1281,11 +1332,11 @@ async function startPrivateMedia(st,caller){
     }catch{if(callState===st)endCall(true,"Kamera, Mikrofon oder Videoverbindung nicht verfügbar.")}
 }
 $("privateCallButton").onclick=requestCall;
-$("callAccept").onclick=()=>{if(callState?.phase!=="incoming")return;unlockSound();callState.phase="accepting";callDialog("Anruf angenommen …");if(!send({type:"call-response",id:callState.id,accept:true}))endCall(false,"Keine Verbindung.")};
+$("callAccept").onclick=()=>{if(callState?.phase!=="incoming")return;unlockSound();if(callState.relay)prepareRelayPhone(callState);callState.phase="accepting";callDialog("Anruf angenommen …");if(!send({type:"call-response",id:callState.id,accept:true}))endCall(false,"Keine Verbindung.")};
 $("callDecline").onclick=()=>{if(callState?.phase==="incoming")send({type:"call-response",id:callState.id,accept:false});endCall(false)};
 $("callClose").onclick=$("callEnd").onclick=()=>endCall(true);
 $("privateCallDialog").addEventListener("cancel",e=>{e.preventDefault();endCall(true)});
-$("callPlay").onclick=()=>{$("callRemote").play().then(()=>$("callPlay").hidden=true).catch(()=>{})};
+$("callPlay").onclick=()=>{if(callState?.relay){prepareRelayPhone(callState);callState.relayAudio?.resume();return}$("callRemote").play().then(()=>$("callPlay").hidden=true).catch(()=>{})};
 $("callMute").onclick=()=>{const t=callState?.stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;syncPrivateMediaButtons()}};
 $("callLayout").onclick=()=>{if(callState?.phase!=="active")return;privateCallLayout=privateCallLayout==="split"?"overlay":"split";try{localStorage.setItem("mini-private-call-layout",privateCallLayout)}catch{}syncPrivateCallLayout()};
 $("callCamera").onclick=()=>{const t=callState?.stream?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;syncPrivateMediaButtons()}};
