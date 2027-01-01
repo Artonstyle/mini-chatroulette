@@ -1,0 +1,1566 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><title>After Zero – Galaxy Spiele | V20 Beta</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05090b;color:#e9ece9;font-family:Arial,Helvetica,sans-serif}button{font:inherit;color:inherit;cursor:pointer;border:none;outline:0;background:none;-webkit-tap-highlight-color:transparent}#stage{width:1280px;height:720px;position:absolute;left:50%;top:50%;overflow:hidden;background:#101b1e;transform-origin:center center}canvas{position:absolute;top:0;right:0;bottom:0;left:0;width:1280px;height:720px}#ui{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none}#ui button,#ui .interactive{pointer-events:auto}.hidden{display:none!important}.top{height:92px;position:absolute;top:0;left:0;right:0;display:flex;align-items:center;padding:0 28px;background:linear-gradient(180deg,rgba(8,15,18,.98),rgba(8,15,18,.84),rgba(8,15,18,0));z-index:5}.brand{width:260px;line-height:1}.brand small{font-size:10px;letter-spacing:5px;color:#dcaa6a;font-weight:bold}.brand strong{display:block;font-size:34px;letter-spacing:-1px;font-weight:900;color:#f0ede4;margin-top:3px}.brand strong span{color:#e0a75b}.brand em{display:block;font-style:normal;font-size:11px;letter-spacing:2px;color:#a8b8b8;margin-top:5px}.resources{display:flex;gap:12px;flex:1;align-items:center;justify-content:center}.resource{min-width:132px;height:48px;background:rgba(13,25,29,.92);border:1px solid #3c4b4d;padding:7px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 12px rgba(0,0,0,0.333)}.resicon{width:25px;height:25px;border:1px solid currentColor;transform:rotate(45deg);display:flex;justify-content:center;align-items:center}.resicon b{transform:rotate(-45deg);font-size:15px}.resource caption,.resource .rlabel{display:block;color:#a5b1ae;font-size:10px;text-transform:uppercase;letter-spacing:1.6px}.resource strong{font-size:21px;letter-spacing:.5px;line-height:1.25}.profile{margin-left:17px;width:144px;border-left:1px solid #475456;padding-left:13px;font-size:11px;letter-spacing:1px;color:#96a49f}.profile b{display:block;color:#f5e1bb;font-size:18px;letter-spacing:0;margin-top:3px}.panel{background:linear-gradient(140deg,rgba(16,28,31,.96),rgba(6,14,17,.95));border:1px solid #4a5755;box-shadow:0 10px 24px rgba(0,0,0,0.467)}.leftpanel{position:absolute;top:112px;left:25px;width:202px;padding:17px 14px;z-index:4}.eyebrow{font-size:10px;letter-spacing:2px;color:#c5a16e;font-weight:bold}.panel h2{margin:8px 0 7px;font-size:19px;line-height:1.1}.muted{color:#a5b4b3;font-size:13px;line-height:1.45}.line{height:1px;background:#3d4c4a;margin:13px 0}.objective{font-size:15px;line-height:1.4;margin:8px 0}.progress{height:5px;background:#243336;margin:12px 0 5px}.progress span{display:block;background:#d9a25c;height:100%}.statusline{font-size:11px;color:#8dbf9f;letter-spacing:.5px}.rightpanel{position:absolute;right:25px;top:112px;width:237px;padding:17px;z-index:4}.rightpanel h2{font-size:22px;margin-top:7px}.lvl{display:inline-block;color:#d9b786;font-weight:bold;letter-spacing:1px;font-size:12px;margin:2px 0 9px}.costs{display:flex;gap:8px;margin:10px 0}.cost{font-size:13px;padding:6px 8px;background:#203236;border:1px solid #3d4d4d}.action{padding:13px 15px;min-height:44px;background:linear-gradient(180deg,#b77d3b,#8d5725);border:1px solid #f3bb76;color:#fff4dc;text-transform:uppercase;letter-spacing:1px;font-size:12px;font-weight:bold;box-shadow:0 4px 12px rgba(0,0,0,0.400)}.action.alt{background:linear-gradient(180deg,#274146,#1a2e33);border-color:#5a7071;color:#dbeae7}.action.danger{background:#622f29;border-color:#ad6550}.action.full{width:100%;display:block}.action.lock{opacity:.55}.action:focus,.nav:focus,.buildbtn:focus,.hero:focus,.mission:focus,.close:focus,.mini:focus,.touch:focus{outline:3px solid #ffe4a3;outline-offset:3px;box-shadow:0 0 19px rgba(229,171,82,0.502);filter:brightness(1.13)}.bottom{position:absolute;bottom:0;left:0;right:0;height:91px;background:linear-gradient(0deg,#070e11,#101b20 76%,rgba(16,27,32,0.000));padding:10px 25px 14px;display:flex;align-items:end;gap:12px;z-index:7}.nav{height:55px;flex:1;border:1px solid #425256;background:linear-gradient(180deg,#22363a,#15262a);text-align:left;padding:9px 16px;display:flex;align-items:center;gap:13px}.nav.active{border-color:#d5a361;background:linear-gradient(180deg,#594833,#302b24)}.nav b{display:block;letter-spacing:.5px;font-size:16px}.nav small{display:block;font-size:10px;color:#aebbb7;letter-spacing:1px;margin-top:3px}.navicon{width:32px;height:32px;border:1px solid #809395;display:flex;align-items:center;justify-content:center;color:#e8c28c;font-size:19px}.foothelp{width:204px;text-align:right;font-size:11px;color:#c4cfcc;line-height:1.7}.key{border:1px solid #5b6869;border-radius:4px;padding:1px 5px;font-size:10px;color:#ddd;white-space:nowrap}.buildbtn{position:absolute;transform:translate(-50%,-50%);z-index:3;min-width:116px;padding:7px 10px;border:1px solid #788b86;background:linear-gradient(180deg,rgba(15,28,31,.98),rgba(9,17,20,.96));box-shadow:0 5px 13px rgba(0,0,0,0.467);text-align:center;white-space:nowrap}.buildbtn.selected{border-color:#d7ad72;background:#4b3f2a}.buildbtn b{font-size:12px;display:block;letter-spacing:.2px}.buildbtn small{color:#c6a579;font-size:10px;display:block;margin-top:3px}.sect{position:absolute;left:28px;right:28px;top:98px;bottom:94px;z-index:4}.secthead{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.secthead h1{font-size:32px;letter-spacing:-.7px;margin:3px 0 2px}.secthead p{font-size:13px;color:#9daead;margin:3px 0}.hero-grid{display:flex;gap:16px;height:365px}.hero{position:relative;flex:1;border:1px solid #495d5d;background:#18282d;text-align:left;overflow:hidden;padding:0;min-width:0}.hero.selected{border-color:#d5a569}.portrait{position:absolute;top:0;left:0;right:0;height:100%;background-image:url('/after-zero-assets/portraits.webp');background-size:200% 200%;background-repeat:no-repeat;background-color:#34474a}.portrait.p0{background-position:0 0}.portrait.p1{background-position:100% 0}.portrait.p2{background-position:0 100%}.portrait.p3{background-position:100% 100%}.portrait.fallback{display:none}.hero:after{content:'';position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(0deg,#0a1215 0%,rgba(10,18,21,0.910) 17%,rgba(10,18,21,0.400) 40%,transparent 68%);pointer-events:none}.hero-info{position:absolute;bottom:17px;left:17px;right:17px;z-index:1}.hero-info h2{font-size:27px;margin:4px 0}.hero-info p{font-size:13px;color:#b9c9c4;line-height:1.4;margin:5px 0}.hero-tag{position:absolute;top:12px;left:12px;z-index:2;background:rgba(17,27,32,0.851);padding:7px 9px;border:1px solid #6f827e;font-size:11px;letter-spacing:1px}.hero-active{position:absolute;top:12px;right:12px;z-index:2;background:#b07f47;padding:7px 9px;color:#fff;font-size:11px;font-weight:bold}.hero-footer{margin-top:16px;display:flex;align-items:center;gap:12px;padding:12px 15px;height:74px}.hero-footer .textblock{flex:1}.hero-footer strong{font-size:19px}.hero-footer p{margin:4px 0;color:#aab8b4;font-size:13px}.mission-grid{display:flex;gap:16px}.mission{flex:1;height:288px;text-align:left;position:relative;overflow:hidden;border:1px solid #53615e;background:#172b30;padding:0}.mission.selected{border-color:#d7ad72}.mission-art{height:165px;position:relative;overflow:hidden;background:#283c42}.mission-art canvas{position:absolute;width:100%;height:100%;object-fit:cover}.mission-info{padding:13px 15px}.mission-info h3{margin:4px 0 6px;font-size:20px}.mission-info p{font-size:12px;margin:4px 0;color:#a8b9b6}.mission-info b{font-size:13px;color:#dfbb83}.mission-badge{position:absolute;top:10px;right:10px;z-index:2;background:rgba(22,34,37,0.910);padding:6px 9px;font-size:10px;letter-spacing:1px;border:1px solid #78807a}.mission-detail{margin-top:17px;padding:15px 20px;display:flex;gap:20px;align-items:center}.mission-detail .textblock{flex:1}.mission-detail h2{font-size:20px;margin:0 0 7px}.mission-detail p{font-size:13px;margin:0;color:#b0beb9}.mission-detail .action{min-width:190px}.mapbox{height:405px;border:1px solid #50615d;position:relative;overflow:hidden;background:#202e2d}.mapbox canvas{width:100%;height:100%;position:absolute}.mapnode{position:absolute;transform:translate(-50%,-50%);text-align:center;padding:10px 15px;min-width:145px;background:rgba(16,34,40,0.929);border:1px solid #8a9b91;box-shadow:0 3px 20px rgba(0,0,0,0.600);z-index:2}.mapnode b{display:block;font-size:14px}.mapnode small{font-size:11px;color:#d3b37e;display:block;margin-top:4px}.mapnode.locked{opacity:.62}.mapnode.selected{border-color:#e0b46e}.maplegend{position:absolute;bottom:14px;left:14px;padding:12px;background:rgba(13,27,30,0.859);font-size:12px;line-height:1.7;color:#b8c5c0}.toast{position:absolute;top:95px;left:50%;transform:translateX(-50%);background:rgba(20,41,39,0.961);border:1px solid #b5c990;color:#e7f2cd;padding:11px 22px;font-size:15px;z-index:30;box-shadow:0 5px 20px rgba(0,0,0,0.533);white-space:nowrap}.overlay{position:absolute;top:0;right:0;bottom:0;left:0;background:rgba(3,9,11,0.816);display:flex;align-items:center;justify-content:center;z-index:20;pointer-events:auto}.modal{width:530px;padding:26px 30px;text-align:center;border:1px solid #a68b60;background:linear-gradient(145deg,#283336,#111b1f);box-shadow:0 10px 60px rgba(0,0,0,0.733)}.modal h1{font-size:38px;letter-spacing:1px;margin:10px 0;color:#f2d4a0}.modal p{color:#c1cdca;font-size:16px;line-height:1.6}.modal .buttonrow{display:flex;gap:12px;margin-top:22px}.modal .action{flex:1}.battlehud{position:absolute;left:0;top:0;right:0;height:115px;padding:23px 27px;background:linear-gradient(180deg,rgba(7,16,20,0.949),rgba(7,16,20,0.000));display:flex;align-items:flex-start;gap:25px;z-index:4}.battlehud h2{font-size:21px;margin:4px 0 0}.battlehud small{color:#c4ae88;font-size:10px;letter-spacing:1.8px}.hudstat{min-width:115px;text-align:center}.hudstat b{display:block;font-size:29px;font-weight:800;line-height:1.05}.hudstat .green{color:#b4dba3}.hudstat .amber{color:#f1c47d}.hudprogress{flex:1;margin-top:11px}.hudprogress .progress{height:7px;margin:8px 0}.hudprogress .tiny{font-size:12px;color:#c1ceca}.battlehint{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);padding:10px 17px;border:1px solid #7d9696;background:rgba(11,28,33,0.867);z-index:4;font-size:13px;letter-spacing:.5px;white-space:nowrap}.touch{position:absolute;bottom:20px;width:84px;height:60px;background:rgba(12,26,33,0.702);border:1px solid #97a5a2;z-index:4;font-size:32px;color:#f4dfb3}.touch.left{left:28px}.touch.right{right:28px}.mini{font-size:12px;letter-spacing:.5px;border:1px solid #53656a;background:#132226;padding:9px 11px}.battlemsg{position:absolute;top:126px;left:50%;transform:translateX(-50%);font-weight:bold;font-size:26px;letter-spacing:2px;color:#d4fcba;text-shadow:0 3px 4px #000,0 0 22px #305837;z-index:5}.bossbar{position:absolute;top:113px;left:50%;transform:translateX(-50%);width:340px;text-align:center;z-index:4;font-size:11px;letter-spacing:2px;color:#f5c5a3}.bossbar .progress{height:9px;background:#442525}.bossbar .progress span{background:#db6551}.modal .reward{display:flex;justify-content:center;gap:10px;margin:18px 0}.reward span{padding:9px 16px;background:#182a2d;border:1px solid #61716e;font-weight:bold;color:#dccc9e}.subtle{font-size:11px;color:#9eafab}.noset{user-select:none;-webkit-user-select:none}
+
+.resources,.hero-grid,.mission-grid,.bottom,.hero-footer,.battlehud,.mission-detail,.buttonrow,.costs,.reward{gap:0}
+.resource+.resource{margin-left:12px}.resicon{margin-right:10px}.nav+.nav,.foothelp{margin-left:12px}.navicon{margin-right:13px}
+.hero+.hero,.mission+.mission{margin-left:16px}.hero-footer>.action{margin-left:12px}.battlehud>div+div,.battlehud>.mini{margin-left:25px}.mission-detail>.action{margin-left:20px}.buttonrow>.action+.action{margin-left:12px}.cost+.cost{margin-left:8px}.reward span+span{margin-left:10px}
+.portrait{background-size:auto 200%}.portrait.p0{background-position:8% 0}.portrait.p1{background-position:92% 0}.portrait.p2{background-position:8% 100%}.portrait.p3{background-position:92% 100%}
+
+/* V2: illustrated models make the new combat appearance visible immediately. */
+.hero-grid{height:375px}.hero{background:linear-gradient(180deg,#2c3b3e,#152226);overflow:hidden}
+.hero .portrait{height:100%;opacity:.39;filter:contrast(.9);background-size:auto 200%}
+.hero:after{background:linear-gradient(0deg,#081013 0%,rgba(8,16,19,.97) 13%,rgba(8,16,19,.77) 24%,rgba(8,16,19,0) 48%)}
+.hero-model{position:absolute;display:block;height:256px;width:auto;max-width:210px;object-fit:contain;top:24px;left:50%;transform:translateX(-50%);z-index:1;filter:drop-shadow(3px 12px 9px rgba(0,0,0,.7))}
+.hero-model-shadow{position:absolute;left:50%;top:251px;width:132px;height:24px;border-radius:50%;transform:translateX(-50%);background:rgba(0,0,0,.4);z-index:0}
+.hero-info{z-index:3;bottom:15px}.hero-info h2{font-size:25px}.hero-info p{font-size:12px;line-height:1.28;margin:3px 0}.hero-tag,.hero-active{z-index:4}
+.hero-footer{margin-top:13px;height:71px}.hero-footer .action{padding:12px;white-space:nowrap;font-size:11px}
+.hero-footer .textblock{min-width:0}.hero-footer strong{font-size:18px}
+.battlehud{background:linear-gradient(180deg,rgba(8,15,18,.94) 0%,rgba(8,15,18,.80) 50%,rgba(8,15,18,0) 100%);height:124px}
+.battlehint{bottom:13px;font-size:12px;background:rgba(9,18,21,.85)}.touch{bottom:13px;background:rgba(11,23,29,.68)}
+.battlemsg{font-size:25px;top:128px;text-shadow:0 2px 6px #000,0 0 16px #132a20}
+
+.hero-grid{height:344px}.secthead{margin-bottom:13px}.hero-footer{margin-top:11px;height:68px}
+.elite-card{background:#1b222a;position:relative}
+.elite-back{position:absolute;top:0;left:0;right:0;bottom:0;opacity:.13}
+.elite-front{position:absolute;height:305px;width:auto;left:4%;top:0;z-index:1;max-width:65%;object-fit:contain;filter:drop-shadow(3px 4px 8px rgba(0,0,0,.4))}
+.elite-combat{position:absolute;top:58px;right:14px;width:33%;height:174px;border-left:1px solid rgba(198,216,220,.22);z-index:2;text-align:center;padding-left:9px}
+.elite-combat img{display:block;height:150px;width:auto;max-width:100%;object-fit:contain;margin:0 auto}
+.elite-combat small{display:block;font-size:9px;color:#b1bfbd;letter-spacing:1px;margin-top:8px}
+.elite-card:after{z-index:2;background:linear-gradient(0deg,#080e14 0%,rgba(8,14,20,.96) 17%,rgba(8,14,20,.74) 27%,rgba(8,14,20,0) 48%)}
+.elite-card .hero-info{bottom:11px;z-index:3}.elite-card .hero-info h2{font-size:27px;margin:2px 0}.elite-card .hero-info p{max-width:95%}.elite-card.selected{box-shadow:0 0 29px rgba(109,186,202,.13)}
+
+.hudprogress .tiny{font-size:12px;line-height:1.3;display:block;max-width:380px;color:#d8e6e1}.hudstat small{display:block;margin-top:4px}.battlemsg{top:118px;font-size:23px}.bossbar{top:153px}
+.mission-stars{font-size:18px;letter-spacing:3px;color:#e6bc68;margin-top:5px}.mission{height:310px}.mission-art{height:155px}
+.mission-detail{margin-top:13px;padding:13px 15px}.mission-detail .action{min-width:145px}.mission-detail .textblock p{line-height:1.45}
+.result-stars{color:#ffd27f;font-size:38px;letter-spacing:7px;margin:10px 0}.modal p b{color:#f2d4a0}
+
+.battlehud{height:105px;background:linear-gradient(180deg,rgba(8,15,18,.97),rgba(8,15,18,.85) 65%,rgba(8,15,18,0))}
+.battlemsg{font-size:21px;top:104px;left:480px;right:480px}.bossbar{top:137px}.battlehint{font-size:12px}
+
+.weaponhud{color:#ffd39a!important;font-size:12px!important;font-weight:900;letter-spacing:1px;display:block;margin-top:3px}
+.battlehud{height:111px;padding-top:6px}
+.battlemsg{font-size:19px;top:110px;left:50%;right:auto;width:480px;text-align:center;line-height:1.16;letter-spacing:1px}
+
+.nav{padding:9px 10px}.navicon{width:26px;height:26px;margin-right:8px}.nav b{font-size:15px}.nav small{font-size:9px}.foothelp{width:174px;font-size:10px}
+.profile small{color:#c0cfc8;font-size:10px;display:block;margin-top:3px;letter-spacing:0}
+.pagecontrols{display:flex;align-items:center;color:#e3c18b}.pagecontrols b{padding:0 12px}.pagecontrols .mini.lock{opacity:.42}
+.mission{min-width:0;height:310px}.mission-info h3{font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mission-info p{font-size:11px;min-height:26px}.locked-mission .mission-art{filter:brightness(.63)}.mission-badge{font-size:9px;padding:5px 7px}
+.campnode{width:200px;min-width:0;text-align:left;padding:9px 12px;border-left:4px solid #aeb8b1}.campnode b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.campnode small{font-size:10px}.campnode.secured{border-color:#77cba0}.campnode.selected{border-color:#f0bb73}.campnode:focus,.weapon-card:focus{outline:3px solid #ffe4a3;outline-offset:3px;box-shadow:0 0 16px rgba(229,171,82,.48)}
+.arsenal-grid{display:flex}.weapon-card{flex:1;min-width:0;height:320px;background:linear-gradient(180deg,#263638,#142327);border:1px solid #53635f;padding:0;text-align:left;overflow:hidden}.weapon-card+.weapon-card{margin-left:16px}.weapon-card.selected{border-width:2px}.gunart{height:170px;position:relative;background:#141e22}.gunart img{width:100%;height:100%;object-fit:cover;display:block}.gunflag,.gunactive{position:absolute;top:10px;left:9px;font-size:10px;letter-spacing:.7px;color:#e9e9d9;padding:5px 8px;background:rgba(9,24,27,.89);border:1px solid #798e83}.gunactive{left:auto;right:9px;top:auto;bottom:8px;color:#b9f1d4}.guninfo{padding:13px}.guninfo small{font-size:10px;letter-spacing:1.2px;font-weight:bold}.guninfo h2{margin:4px 0;font-size:25px}.guninfo h2 em{font-size:14px;color:#aab8b2;font-style:normal}.guninfo p{font-size:12px;line-height:1.35;color:#aebdb7;min-height:31px;margin:6px 0}.guninfo b{font-size:12px;line-height:1.3;color:#e7c68e}.weapon-card.unavailable .gunart img{filter:brightness(.60)}.gun-fallback{height:100%;display:flex;align-items:center;justify-content:center;font-size:50px;color:#869a93;font-weight:bold}
+.daily-base{width:100%;margin-top:12px;text-align:center}.battlehud h2{font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ 
+.gun-fallback{position:relative;background:radial-gradient(ellipse at 68% 28%,#374b43,#111c20 63%);overflow:hidden}
+.gun-fallback-1{background:radial-gradient(ellipse at 68% 28%,#5f4830,#1a1b20 63%)}
+.gun-fallback-2{background:radial-gradient(ellipse at 68% 28%,#34516a,#102029 63%)}
+.gun-fallback-3{background:radial-gradient(ellipse at 68% 28%,#64403b,#1a191e 63%)}
+.gun-fallback img{width:63%;height:88%;object-fit:contain;position:absolute;left:2%;bottom:0;filter:drop-shadow(0 10px 12px rgba(0,0,0,.7))}
+.shotdemo{position:absolute;width:37%;height:72%;right:5%;top:12%;display:flex;flex-direction:column;justify-content:center;transform:rotate(-25deg)}
+.shotdemo i{display:block;width:91%;height:5px;border-radius:4px;background:#a0f4dc;box-shadow:0 0 11px #8df6d6;margin:11px 0}
+.shotdemo-1 i{width:70%;height:4px;background:#f6cb70;box-shadow:0 0 11px #ffba68;margin:7px 0}
+.shotdemo-2 i{width:99%;height:4px;background:#a1e2ff;box-shadow:0 0 13px #7ed2ff;margin:14px 0}
+.shotdemo-2 i+i{opacity:.25}
+.shotdemo-3 i{width:61%;height:12px;background:#ffb471;box-shadow:0 0 13px #f39b67;margin:10px 0}
+/* Phone: wide viewport with larger independent touch targets. */
+#stage.touch-layout .touch{width:118px;height:80px;bottom:22px;border-radius:10px;font-size:35px;touch-action:none;-webkit-user-select:none;user-select:none;background:rgba(13,25,30,.76)}
+#stage.touch-layout .touch.left{left:32px}#stage.touch-layout .touch.right{right:32px}
+#stage.touch-layout .battlehint{font-size:11px;bottom:14px;padding:8px 11px}
+#stage.touch-layout .battlehud{padding-left:32px;padding-right:32px}
+.full-btn{white-space:nowrap;min-width:98px;text-align:center;border-color:#789592;color:#d9ebe4}
+.top .full-btn{margin-left:12px}.battlehud .full-btn{margin-left:10px}
+#stage.touch-layout .full-btn{font-size:13px;padding:12px 14px;min-height:44px}
+#stage.touch-layout #pause{min-height:44px;padding:12px 14px}
+#stage.panorama .hudprogress .tiny{max-width:none}
+.weaponhud.boosted{color:#9dfdf0!important;text-shadow:0 0 11px #35c7c3;letter-spacing:.6px}
+.bossbar.boss-engaged{width:410px}.bossbar.boss-engaged .progress{height:8px}.bossbar.boss-engaged .progress span{background:linear-gradient(90deg,#ff956e,#e9bf83)}
+.weaponhud.nova-active{color:#e7adff!important;text-shadow:0 0 10px #c34aff}
+.nova-charge{font-size:10px!important;color:#c8b6dc!important;margin-top:3px;letter-spacing:.5px}
+.weapon-pad{display:none;position:absolute;bottom:22px;left:50%;transform:translateX(-50%);z-index:5;white-space:nowrap;pointer-events:none}
+#stage.touch-layout .weapon-pad{display:flex;align-items:center}
+#stage.touch-layout .battlehint{display:none}
+.weapon-pad button{pointer-events:auto!important;min-width:132px;height:66px;background:rgba(12,21,29,.84);border:1px solid #718a91;border-radius:8px;color:#d9e7e4;font-size:15px;font-weight:bold;touch-action:manipulation;-webkit-user-select:none;user-select:none;line-height:1.25}
+.weapon-pad button+button{margin-left:10px}.weapon-pad button small{display:block;font-size:11px;font-weight:normal;color:#a6bec2}
+.weapon-pad .selected{color:#f3e5ff;border-color:#d48af2;background:rgba(57,24,76,.82)}
+.weapon-pad .normal-selected{border-color:#9dd6aa;background:rgba(29,70,53,.78)}
+
+.research-link{margin-top:11px;font-size:11px;padding:10px 6px}
+.save-note{font-size:10px;color:#8fbaad;line-height:1.35;margin-top:12px}
+.lab .secthead p{max-width:900px}
+.research-grid{display:flex;height:330px}
+.research-card{position:relative;flex:1;min-width:0;text-align:left;background:linear-gradient(145deg,#23353b,#101b20 72%);border:1px solid #53656a;padding:20px 22px 18px;overflow:hidden}
+.research-card+.research-card{margin-left:16px}
+.research-card.selected{border:2px solid #d5bb91;box-shadow:0 0 16px rgba(230,194,125,.16)}
+.research-card:focus{outline:3px solid #ffe4a3;outline-offset:3px}
+.research-symbol{height:94px;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at center,#405157,#17262a 68%);border-bottom:1px solid #50636a;margin:-20px -22px 14px}
+.research-symbol img{height:88px;max-width:90%;object-fit:contain;filter:drop-shadow(0 5px 9px #0f191b);z-index:2}
+.research-symbol i{position:absolute;width:72px;height:72px;border:1px solid #7d9696;transform:rotate(45deg);background:rgba(130,180,185,.07)}
+.research-card:nth-child(1) .research-symbol{background:radial-gradient(ellipse at center,#59456e,#17262a 68%)}
+.research-card:nth-child(2) .research-symbol{background:radial-gradient(ellipse at center,#65533a,#17262a 68%)}
+.research-card:nth-child(3) .research-symbol{background:radial-gradient(ellipse at center,#376c61,#17262a 68%)}
+.research-meta{display:flex;justify-content:space-between;align-items:center}
+.research-meta small,.research-tier{font-weight:bold;font-size:11px;letter-spacing:1px;color:#abbcbd}
+.research-tier{color:#e6c690}
+.research-card h2{font-size:25px;margin:9px 0 7px}
+.research-card p{color:#b4c5c6;font-size:14px;line-height:1.35;margin:0;height:60px}
+.research-bars{display:flex;margin:14px 0 12px}
+.research-bars i{display:block;flex:1;height:7px;background:#33434a;border:1px solid #576669}
+.research-bars i+i{margin-left:5px}.research-bars .done{background:#a7d6b7;border-color:#cdf1d9}
+.research-card strong{font-size:13px;color:#e5cbaa;line-height:1.25}
+.lab-footer{margin-top:12px}
+.elite-grid .elite-front{max-width:62%;left:0;height:288px}
+.elite-grid .elite-combat{right:7px;width:34%;padding-left:6px;top:56px}
+.elite-grid .elite-combat img{max-width:100%;height:145px}
+.elite-grid .hero-info p{font-size:12px}
+.elite-grid .hero-info h2{font-size:26px}
+
+/* V17: HUD design 03 MINIMAL — no plates, no full-width shade. */
+.battlehud.clean-hud.minimal-hud{height:auto;min-height:0;padding:16px 28px 0;background:none!important;align-items:flex-start;justify-content:space-between;pointer-events:none;color:#fff;text-shadow:-1px -1px 0 #111b20,1px -1px 0 #111b20,-1px 1px 0 #111b20,1px 1px 0 #111b20,0 2px 4px rgba(0,0,0,.9)}
+.battlehud.clean-hud.minimal-hud>div+div{margin-left:0}
+#stage.touch-layout .battlehud.clean-hud.minimal-hud{padding:16px 28px 0}
+.minimal-hud .hud-identity{width:274px;min-width:0;padding:0;background:none;border:0;box-shadow:none}
+.minimal-hud .hud-hero{display:block;font-size:26px;line-height:1.04;font-weight:900;letter-spacing:.5px;text-transform:uppercase;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.minimal-hud .weaponhud{font-size:17px!important;color:#ffda91!important;line-height:1.15;font-weight:900;letter-spacing:.35px;margin:6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.minimal-hud .weaponhud.nova-active{color:#e8bcff!important;text-shadow:-1px -1px 0 #261341,1px 1px 0 #261341,0 0 10px #8f45bd}
+.minimal-hud .weaponhud.boosted{color:#a7fce9!important;text-shadow:-1px -1px 0 #183b35,1px 1px 0 #183b35,0 0 10px #339c93}
+.minimal-hud .nova-row{display:flex;align-items:center;margin-top:6px;color:#dab7ff}
+.minimal-hud .nova-symbol{display:block;font-size:21px;font-weight:bold;line-height:1;margin-right:5px;color:#dab7ff}
+.minimal-hud .nova-charge{font-size:17px!important;color:#dab7ff!important;letter-spacing:.3px;line-height:1;margin:0;font-weight:900;white-space:nowrap}
+.minimal-hud .hud-counters{position:absolute;left:46.5%;top:12px;transform:translateX(-50%);display:flex;align-items:flex-start}
+.minimal-hud .hudstat{width:153px;min-width:0;height:auto;padding:0;text-align:center;border:0!important;border-radius:0;background:none!important;box-shadow:none!important}
+.minimal-hud .hudstat+.hudstat{margin-left:20px}
+.minimal-hud .hudstat b{display:block;font-size:43px;line-height:1.04;font-weight:900;font-variant-numeric:tabular-nums;margin:0 0 3px;color:#fff;text-shadow:-2px -1px 0 #172027,2px -1px 0 #172027,-2px 1px 0 #172027,2px 1px 0 #172027,0 3px 4px rgba(0,0,0,.82)}
+.minimal-hud .hudstat .green{color:#b2ffdd}
+.minimal-hud .hudstat .amber{color:#ffda91}
+.minimal-hud .hudstat .stat-label{display:block;color:#fff;font-size:14px;letter-spacing:.8px;font-weight:900;line-height:1.2;margin:0}
+.minimal-hud .hudstat #shield,.minimal-hud .hudstat #loot{display:block;font-size:11px;letter-spacing:.35px;font-weight:800;line-height:1.25;color:#effaf8;margin:2px 0 0}
+.minimal-hud .hudstat #shield{color:#b2ffdd}
+.minimal-hud .hudprogress{flex:0 0 286px;width:286px;margin-top:0;padding:0;text-align:right;background:none;border:0;border-radius:0;box-shadow:none}
+.minimal-hud .hud-mission{display:block;font-size:17px;font-weight:900;letter-spacing:.6px;line-height:1.15;text-transform:uppercase;color:#ffda91;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.minimal-hud .hudprogress #stage-title{display:block;color:#fff;font-size:17px;font-weight:900;letter-spacing:0;line-height:1.15;margin:6px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.minimal-hud .hudprogress .progress{height:6px;border-radius:4px;background:rgba(15,24,27,.76);margin:8px 0 5px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.minimal-hud .hudprogress .progress span{background:#ffda91;border-radius:4px}
+.minimal-hud .hudprogress .tiny{color:#fff;font-size:12px;font-weight:800;line-height:1.2;max-width:none;display:block}
+.battlemsg{top:103px;width:430px;font-size:18px;line-height:1.15;color:#e5f8dd;text-shadow:0 2px 6px #071113,0 1px 3px #000;pointer-events:none}
+.battlemsg.with-boss{top:146px}
+.bossbar{top:100px;border-radius:6px;padding:5px 10px 6px;background:none;box-shadow:none;text-shadow:0 2px 3px #000,-1px -1px 0 #391a17,1px 1px 0 #391a17;font-weight:800;width:350px;box-sizing:border-box}
+.bossbar.boss-engaged{width:410px}
+.bossbar .progress{margin:5px 0 0}
+.weapon-announcement{position:absolute;top:104px;left:50%;transform:translateX(-50%);display:flex;align-items:center;z-index:6;min-width:334px;max-width:470px;padding:12px 18px 12px 13px;border:1px solid #dcaaff;border-left:4px solid #dcaaff;border-radius:8px;background:rgba(34,22,48,.94);box-shadow:0 4px 14px rgba(18,10,30,.5);pointer-events:none}
+.weapon-announcement.with-boss{top:151px}
+.weapon-announcement .weapon-signal{display:flex;align-items:center;justify-content:center;min-width:35px;height:35px;border-radius:50%;border:1px solid #d5b9ef;color:#f0d7ff;font-size:22px;margin-right:11px}
+.weapon-announcement strong{font-size:17px;color:#faf0ff;letter-spacing:.8px;display:block;white-space:nowrap;font-weight:800}
+.weapon-announcement small{display:block;font-size:12px;color:#d6c6e7;line-height:1.2;margin-top:4px}
+.weapon-announcement.normal{background:rgba(17,44,37,.94);border-color:#9bdab7}
+.weapon-announcement.normal .weapon-signal{color:#b4ffda;border-color:#94d4b8}
+.weapon-announcement.normal strong{color:#e0fff0}
+.weapon-announcement.normal small{color:#c3dfd1}
+.weapon-announcement.warning{background:rgba(52,36,21,.94);border-color:#eac18b}
+.weapon-announcement.warning .weapon-signal{color:#ffe0ac;border-color:#efc684}
+.weapon-announcement.warning strong{color:#ffe3b4}
+.weapon-announcement.warning small{color:#f1d8b8}
+.touch,.battlehint,.weapon-pad{display:none!important}
+#stage.touch-layout .touch{display:block!important}
+#stage.touch-layout .weapon-pad{display:flex!important}
+#stage.touch-layout .weapon-pad .touch-pause{min-width:66px;width:66px;font-size:22px}
+
+/* Keep all four hero controls comfortable on a 1280x720 TV. */
+.hero-footer .action{padding:10px;font-size:10px;min-width:110px}
+.hero-footer #boss-test{border-color:#f0d093;color:#fff4d9}
+/* V20 headquarters: the illustrated settlement is the focal point, not the menu. */
+.hq-screen{position:absolute;top:0;right:0;bottom:0;left:0;color:#e9ece8}
+.hq-screen .top{height:80px;padding:0 24px;background:rgba(12,19,21,.96);border-bottom:1px solid rgba(148,173,165,.16)}
+.hq-screen .brand{width:245px}
+.hq-screen .brand small{font-size:10px;letter-spacing:2px;color:#99aaa3}
+.hq-screen .brand strong{font-size:29px;letter-spacing:1.1px}
+.hq-screen .brand em{display:none}
+.hq-screen .resource{height:48px;min-width:139px;padding:6px 12px;border:0;border-left:1px solid #43514d;background:transparent;box-shadow:none}
+.hq-screen .resource .resicon{width:24px;height:24px;border:0;background:#293735;transform:none;border-radius:4px}
+.hq-screen .resource .resicon b{transform:none;font-size:12px}
+.hq-screen .resource .rlabel{font-size:11px;letter-spacing:.7px;line-height:1.2}
+.hq-screen .resource strong{font-size:25px;line-height:1.13}
+.hq-screen .profile{width:123px;flex-shrink:0;font-size:10px}
+.hq-screen .full-btn{min-width:90px;font-size:10px;background:transparent}
+.hq-map{position:absolute;left:24px;top:96px;width:861px;height:525px;overflow:hidden;border:1px solid #63706a;background:transparent;box-shadow:0 8px 35px rgba(0,0,0,.4)}
+.hq-map:before{content:'';position:absolute;left:0;right:0;top:0;height:100px;background:linear-gradient(180deg,rgba(8,16,19,.90),rgba(8,16,19,.1));pointer-events:none}
+.hq-map-title{position:absolute;top:16px;left:19px;text-shadow:0 2px 6px #000;z-index:2}
+.hq-map-title h1{font-size:31px;letter-spacing:-.7px;line-height:1.1;margin:0 0 5px}
+.hq-map-title p{margin:0;color:#d7e4dc;font-size:13px;font-weight:bold}
+.hq-map-status{position:absolute;z-index:2;right:17px;top:19px;padding:8px 11px;background:rgba(12,26,25,.86);border:1px solid #7e9f8c;font-size:12px;font-weight:bold;color:#bcf3ce;white-space:nowrap}
+.hq-pin{position:absolute;transform:translate(-50%,-50%);z-index:3;display:flex;align-items:center;text-align:left;white-space:nowrap;min-width:130px;padding:8px 11px 8px 8px;background:rgba(13,25,24,.92);border:1px solid rgba(193,217,197,.72);box-shadow:0 3px 11px #0008;color:#fff;transition:background .12s,border-color .12s}
+.hq-pin:after{content:'';position:absolute;left:50%;bottom:-10px;width:1px;height:9px;background:#d2dfd3}
+.hq-pin .pin-symbol{display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px;width:27px;height:27px;color:#dbebdc;background:#43564b;border:1px solid #809485;margin-right:8px}
+.hq-pin b{display:block;font-size:14px;letter-spacing:.1px}
+.hq-pin small{display:block;margin-top:3px;font-size:10px;color:#aecab8;letter-spacing:.8px;font-weight:bold}
+.hq-pin.selected{background:#e5c28a;color:#1c211d;border-color:#ffe8b7;box-shadow:0 0 0 2px rgba(230,194,139,.28),0 5px 15px #0008}
+.hq-pin.selected small{color:#4b4c3b}
+.hq-pin.selected .pin-symbol{color:#fff7de;background:#786744;border-color:#ac945e}
+.hq-pin.selected:after{height:12px;background:#ffe8b7;bottom:-13px;width:2px}
+.hq-pin:focus{outline:3px solid #fff3cc;outline-offset:3px;box-shadow:0 0 18px rgba(255,215,145,.65)}
+.hq-map-tools{position:absolute;bottom:0;left:0;right:0;padding:13px 15px;display:flex;align-items:center;background:linear-gradient(0deg,rgba(5,12,14,.98),rgba(12,20,20,.89));border-top:1px solid rgba(164,189,169,.32);z-index:4}
+.hq-map-tools button{flex:1;min-width:0;height:51px;display:flex;align-items:center;text-align:left;padding:7px 10px;background:rgba(42,56,52,.84);border:1px solid #63786d;white-space:nowrap}
+.hq-map-tools button+button{margin:0 0 0 9px}
+.hq-map-tools .tool-icon{font-size:24px;width:29px;color:#c5dbc8;text-align:center;margin-right:7px}
+.hq-map-tools strong{display:block;font-size:13px;letter-spacing:.15px}
+.hq-map-tools small{display:block;font-size:10px;margin-top:4px;color:#b1c6b6}
+.hq-map-tools #sound{flex:0 0 58px;justify-content:center;font-size:19px}
+.hq-map-tools .research-link{margin-top:0}
+.hq-panel{position:absolute;top:96px;right:24px;width:351px;height:525px;background:#121d20;border:1px solid #4d6158;box-shadow:0 8px 35px rgba(0,0,0,.38);display:flex;flex-direction:column;overflow:hidden}
+.hq-building{padding:18px 17px 15px;flex:1;background:linear-gradient(140deg,rgba(42,58,51,.88),rgba(19,31,33,.93))}
+.hq-building-head{display:flex;align-items:center;justify-content:space-between}
+.hq-building-head small,.hq-operation .operation-label{font-size:11px;color:#91ac9f;letter-spacing:1.4px;font-weight:bold}
+.hq-building h2{font-size:26px;font-weight:800;line-height:1.12;margin:9px 0 8px;letter-spacing:-.6px}
+.hq-level{font-size:11px;color:#f5d6a0;background:#34443a;padding:5px 7px;border:1px solid #617968;font-weight:bold;white-space:nowrap}
+.hq-bars{display:flex;margin:7px 0 12px}
+.hq-bars i{display:block;height:5px;flex:1;background:#3c4d48}
+.hq-bars i+i{margin-left:4px}
+.hq-bars .done{background:#bfdbbf}
+.hq-building .hq-desc{color:#b7c8bf;font-size:13px;line-height:1.35;height:35px;margin:0 0 10px;overflow:hidden}
+.hq-benefit{background:rgba(8,17,17,.42);border-left:2px solid #99b99c;padding:9px 10px;min-height:63px;margin-bottom:12px}
+.hq-benefit small{display:block;font-size:11px;color:#b0c6b6;margin-bottom:5px}
+.hq-benefit strong{display:block;font-size:20px;letter-spacing:-.2px;color:#ddf0d7}
+.hq-benefit strong span{color:#f3d099}
+.hq-costs{display:flex;justify-content:space-between;align-items:center;color:#e0e6dd;font-size:13px;font-weight:bold;line-height:1.3;margin:0 0 9px}
+.hq-costs span{color:#acbeb1;font-size:12px;font-weight:normal}
+.hq-costs b{font-size:13px;white-space:nowrap}
+.hq-costs .missing{color:#e6a492}
+.hq-panel .action{box-shadow:none;letter-spacing:.4px}
+.hq-panel #upgrade{width:100%;height:44px;background:linear-gradient(180deg,#415f4b,#2a4639);border-color:#9bbda0;text-align:center;font-size:13px}
+.hq-panel #upgrade.lock{opacity:.6}
+.hq-operation{padding:14px 17px 16px;border-top:1px solid #4b5e53;background:linear-gradient(145deg,#172425,#10191d);flex-shrink:0}
+.operation-title-row{display:flex;align-items:center;justify-content:space-between;margin:5px 0 9px}
+.operation-title-row h3{margin:0;font-size:23px;letter-spacing:-.4px}
+.operation-title-row > span{font-size:12px;color:#c5d0c3}
+.hq-hero-row{display:flex;align-items:center;text-align:left;padding:0 8px 0 0;background:#263631;border:1px solid #50685a;width:100%;height:46px;margin:0 0 10px}
+.hq-hero-thumb{display:block;height:44px;width:50px;object-fit:contain;object-position:center top;background:#344b43;margin-right:9px}
+.hq-hero-row strong{display:block;font-size:14px;line-height:1.18}
+.hq-hero-row small{display:block;font-size:10px;color:#b9cbbf;margin-top:3px}
+.hq-hero-row .hero-arrow{margin-left:auto;font-size:21px;color:#dfc795}
+.hq-panel #quick{height:48px;display:block;width:100%;font-size:15px;letter-spacing:.4px;background:linear-gradient(180deg,#e1bc7d,#bc8d4a);border:1px solid #f1d2a0;color:#20251d;font-weight:900}
+.hq-screen .bottom{height:83px;padding:8px 24px 12px;background:rgba(9,17,19,.98);align-items:center;border-top:1px solid #33443c}
+.hq-screen .nav{height:56px;box-shadow:none;text-align:center;border:1px solid #41544a;border-radius:2px;background:#152423}
+.hq-screen .nav+.nav{margin-left:9px}
+.hq-screen .nav.active{border-color:#d6b77d;background:#3c3d2c}
+.hq-screen .navicon{border:0;width:29px;height:29px;color:#c2d6c6;font-size:22px}
+.hq-screen .nav.active .navicon{color:#eacb8d}
+.hq-screen .nav b{font-size:16px}
+.hq-screen .nav small{display:none}
+.hq-screen .foothelp{font-size:10px;line-height:1.6;width:186px;color:#a6bbaa}
+.hq-screen .save-note{position:absolute;left:24px;bottom:86px;margin:0;font-size:10px;color:#b4c4b8;opacity:.8}
+
+
+.game-select{flex:0 0 174px}.game-select:focus{outline:3px solid #ffe4a3;outline-offset:3px}.az-portrait-hint{display:none;position:fixed;top:max(14px,env(safe-area-inset-top));left:12px;right:12px;text-align:center;padding:11px 10px;border:1px solid #4a5755;color:#f5e1bb;background:#101b1e;border-radius:8px;font-size:13px;z-index:100;pointer-events:none}@media(pointer:coarse) and (orientation:portrait){.az-portrait-hint{display:block}}
+</style></head>
+<body class="noset"><div class="az-portrait-hint">Drehe dein Handy ins Querformat für die volle Spielansicht.</div><div id="stage"><canvas id="scene" width="1280" height="720"></canvas><div id="ui"></div></div>
+<script src="/after-zero-assets/art-00.js"></script>
+<script src="/after-zero-assets/art-01.js"></script>
+<script src="/after-zero-assets/art-02.js"></script>
+<script src="/after-zero-assets/art-03.js"></script>
+<script src="/after-zero-assets/art-04.js"></script>
+<script src="/after-zero-assets/art-05.js"></script>
+<script src="/after-zero-assets/art-06.js"></script>
+<script src="/after-zero-assets/art-07.js"></script>
+<script src="/after-zero-assets/art-08.js"></script>
+<script src="/after-zero-assets/art-09.js"></script>
+<script src="/after-zero-assets/art-10.js"></script>
+<script src="/after-zero-assets/art-11.js"></script>
+<script src="/after-zero-assets/art-12.js"></script>
+<script src="/after-zero-assets/art-13.js"></script>
+<script src="/after-zero-assets/art-14.js"></script>
+<script src="/after-zero-assets/art-15.js"></script>
+<script src="/after-zero-assets/art-16.js"></script>
+<script src="/after-zero-assets/art-17.js"></script>
+<script>
+(function(){
+"use strict";
+var W=1280,H=720, stage=document.getElementById('stage'), ui=document.getElementById('ui'), canvas=document.getElementById('scene'),ctx=canvas.getContext('2d'), view='base',selectedBuilding=2,selectedHero=0,selectedMission=0,selectedWeapon=0,selectedResearch=0,saveOK=false,toastTimer=0,keys={},battle=null,paused=false,modal=false,elapsed=0,last=0;
+var BUILD=[{name:'Kommandozentrale',desc:'Das Herz deiner Zuflucht. Verbessere sie, um weitere Ausbauten zu ermöglichen.',x:-1.6,y:-1.6,w:2.1,d:1.8,h:77,type:'hq',cost:140,prod:'Maximale Gebäudestufe'},
+{name:'Werkstatt',desc:'Entwickelt Ausrüstung und verstärkt den Schaden deiner Truppe.',x:-2.95,y:2.0,w:1.85,d:1.7,h:43,type:'work',cost:85,prod:'Waffenschaden'},
+{name:'Kaserne',desc:'Trainiert Soldaten. Jede Stufe erhöht deine Starttruppe.',x:2.1,y:-2.9,w:1.9,d:1.65,h:44,type:'barracks',cost:90,prod:'Startsoldaten'},
+{name:'Gewächshaus',desc:'Versorgt die Zuflucht mit Nahrung und erhöht die laufende Produktion.',x:.55,y:4.7,w:1.9,d:1.7,h:28,type:'farm',cost:55,prod:'Nahrung / Minute'},
+{name:'Materiallager',desc:'Sammelt Schrott und Stahl für den Ausbau deiner Gebäude.',x:4.6,y:.6,w:1.75,d:1.6,h:39,type:'depot',cost:65,prod:'Stahl / Minute'},
+{name:'Feldlazarett',desc:'Bereitet die Soldaten vor und verbessert ihre Widerstandskraft.',x:1.8,y:1.8,w:1.6,d:1.35,h:36,type:'med',cost:75,prod:'Schutz bei Treffern'}];
+var HERO=[{name:'Marcus',role:'KOMMANDANT',description:'Erfahrene Führung. Verstärkt die gesamte Starttruppe.',bonus:'+2 Startsoldaten',color:'#b3a36b'},
+{name:'Luna',role:'FERNKAMPF',description:'Präzise Schüsse mit höherer Durchschlagskraft.',bonus:'+35 % Schaden',color:'#cd8d73'},
+{name:'Titan',role:'VERTEIDIGUNG',description:'Schwere Rüstung schützt seine Einheit vor Verlusten.',bonus:'Weniger Verluste',color:'#bdab80'},
+{name:'Sarah',role:'SANITÄTERIN',description:'Rettet Soldaten und hält die Einheit im Kampf.',bonus:'Regeneration im Kampf',color:'#a7c7af'},
+{name:'Raven',role:'KUNDSCHAFTERIN',description:'Blitzschnelle Feuerstöße und flinke Bewegungen.',bonus:'Schnellfeuer',color:'#76c9ba'},
+{name:'Vesper',role:'ELITE-KÄMPFERIN',description:'Glühende Energiegeschosse mit erhöhter Durchschlagskraft.',bonus:'+20 % Energieschaden',color:'#ed8e83'},
+{name:'Nyx',role:'PRÄZISION',description:'Eiskalte Präzision. Treffer bremsen Infizierte kurzzeitig.',bonus:'Eisschüsse · Verlangsamung',color:'#9cddff'},
+{name:'Sable',role:'TECHNIKERIN',description:'Energieexpertin mit optimiertem NOVA-Reaktor.',bonus:'NOVA: −4 Energie · +25 % Ladung',color:'#e4ad67'}];
+/* Each campaign entry is authored; terrain, difficulty, wave pattern and final boss vary. */
+var CAMPAIGN=[
+ ['Sektor 07',0,'vorstoss','alpha',0,'Befreie die ersten Depots und erobere die Trasse.'],
+ ['Industriehafen',1,'arsenal','panzer',1,'Kämpfe durch die Lagerhallen und knacke den Panzerwächter.'],
+ ['Die Sperrzone',2,'rettung','frost',1,'Rette Eingeschlossene vor dem Frostmutanten.'],
+ ['Norddamm',0,'flanke','alpha',1,'Halte beide Fahrspuren gegen Flankenangriffe.'],
+ ['Vermisstenkonvoi',1,'rettung','titan',1,'Öffne Rettungskapseln und weiche dem Angriff des Titans aus.'],
+ ['Weißer Pass',2,'blockade','frost',2,'Durchbrich die Barrikaden im verschneiten Korridor.'],
+ ['Schleuse 12',0,'arsenal','panzer',2,'Rüste deine Feuerkraft auf, bevor der Panzerwächter kommt.'],
+ ['Stahlhafen',1,'belagerung','titan',2,'Überlebe schwere Kolonnen und den Stoßangriff.'],
+ ['Eiswache',2,'flanke','frost',2,'Halte die Seiten frei und vermeide Frostwellen.'],
+ ['Flutlinie',0,'blockade','panzer',2,'Öffne Nachschubwege und bezwinge den gepanzerten Mutanten.'],
+ ['Kranfeld',1,'arsenal','alpha',2,'Sichere die Waffenlager im Containergebiet.'],
+ ['Winterkonvoi',2,'rettung','titan',3,'Befreie Überlebende unter dauerndem Beschuss.'],
+ ['Schwarzwasser',0,'belagerung','panzer',3,'Verteidige die Hochwassertrasse gegen schwere Wellen.'],
+ ['Dock 19',1,'flanke','titan',3,'Wehre Angriffe von beiden Seiten ab.'],
+ ['Polarnacht',2,'arsenal','frost',3,'Nutze die Waffenlager gegen den eisigen Mutanten.'],
+ ['Dammbruch',0,'blockade','titan',3,'Zerstöre Hindernisse und weiche markierten Angriffen aus.'],
+ ['Letzter Kran',1,'belagerung','panzer',3,'Überstehe eine dichte Kolonne gepanzerter Infizierter.'],
+ ['Eisfestung',2,'blockade','frost',4,'Nimm die letzte verschneite Verteidigungslinie ein.'],
+ ['Operation Null',0,'flanke','titan',4,'Räume beide Spuren für den letzten Vorstoß.'],
+ ['Omega-Protokoll',2,'finale','omega',4,'Die letzte Schlacht gegen den gepanzerten Omega-Mutanten.']
+];
+var TERRAIN=['Hochwassertrasse','Containerhafen','Sperrzone'];
+var THEMES={vorstoss:'Verstärkung',arsenal:'Waffenbergung',rettung:'Rettungsmission',flanke:'Flankenangriff',blockade:'Barrikaden',belagerung:'Belagerung',finale:'Finale'};
+var BOSS_NAMES={alpha:'Alpha-Mutant',panzer:'Panzerwächter',frost:'Frostbestie',titan:'Zerstörer',omega:'Omega-Mutant'};
+var MISSIONS=[];
+for(var mi=0;mi<CAMPAIGN.length;mi++){
+  var c=CAMPAIGN[mi],d=c[4];
+  MISSIONS.push({name:c[0],terrain:c[1],style:c[2],boss:c[3],hard:d,sub:TERRAIN[c[1]]+' · '+THEMES[c[2]],desc:c[5],duration:116+(d*6),steel:180+mi*24,food:100+mi*14,credits:80+mi*9,diff:mi<3?'NORMAL':mi<8?'FORTGESCHRITTEN':mi<14?'SCHWER':mi<19?'EXPERT':'FINALE',color:['#6e8d82','#807d69','#9cc4d0'][c[1]]});
+}
+var RESEARCH=[
+ {name:'NOVA-Reaktor',icon:'N',accent:'#d5a5ff',desc:'Optimiert den Energieverbrauch der Spezialwaffe und beschleunigt das Aufladen.',steel:160,credits:110},
+ {name:'Zielcomputer',icon:'Z',accent:'#f2bb79',desc:'Analysiert die Schwachstellen großer Mutanten. Alle Kämpfer richten mehr Schaden gegen Bosse an.',steel:180,credits:130},
+ {name:'Einsatzpanzerung',icon:'S',accent:'#83d7c7',desc:'Dein ganzer Trupp erhält zusätzlichen Schutz zu Beginn jedes Einsatzes.',steel:140,credits:100}
+];
+function researchLevel(i){return save.research[i]||0;}
+function researchCost(i){var r=RESEARCH[i],l=researchLevel(i);return {steel:Math.round(r.steel*Math.pow(1.7,l)),credits:Math.round(r.credits*Math.pow(1.7,l))};}
+function researchEffect(i,l){return i===0?'−'+(l*2)+' Energie pro NOVA-Schuss · +'+(l*15)+' % Ladetempo':i===1?'+'+(l*8)+' % Schaden gegen Bosse':'+'+(l*2)+' Startschutz';}
+function novaCost(){return 16-researchLevel(0)*2-(save.activeHero===7?4:0);}
+function novaRate(){return (1+researchLevel(0)*.15)*(save.activeHero===7?1.25:1);}
+var WEAPONS=[
+ {name:'CINDER',code:'C1',role:'STURMGEWEHR',desc:'Ausgewogenes Dauerfeuer. Zuverlässig bei allen Gegnern.',dmg:1,rate:1,unlock:0,color:'#91dcc4'},
+ {name:'WASP',code:'V2',role:'SCHNELLFEUER',desc:'Schnelle Feuerstöße, besonders gut gegen große Gruppen und Depots.',dmg:.84,rate:.73,unlock:3,color:'#ffca85'},
+ {name:'GLACIER',code:'S3',role:'PRÄZISION',desc:'Langsamere, dafür besonders starke einzelne Treffer.',dmg:1.75,rate:1.30,unlock:7,color:'#a8dbff'},
+ {name:'PULSE',code:'P4',role:'IMPULSWAFFE',desc:'Durchschlagsstarke Treffer mit kleinem Flächeneffekt.',dmg:1.33,rate:1.08,unlock:12,color:'#f0b78c'}
+];
+function weaponAvailable(i){return i>=0&&i<WEAPONS.length&&securedCount()>=WEAPONS[i].unlock;}
+function weaponCost(i){var l=save.weaponLevels[i];return{steel:45*l,credits:55*l};}
+function playerRank(){return 1+Math.floor(save.xp/300);}
+function rankName(){var n=playerRank();return n>=20?'KOMMANDANT':n>=12?'VETERAN':n>=6?'SERGEANT':n>=3?'SCOUT':'REKRUT';}
+function todayKey(){var d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+function syncDaily(){var day=todayKey();if(!save.daily||save.daily.day!==day)save.daily={day:day,wins:0,claimed:false};}
+function dailyReady(){syncDaily();return save.daily.wins>=2&&!save.daily.claimed;}
+function missionNumber(i){return (i+1<10?'0':'')+(i+1);}
+function migrateV8(){
+  if(!Array.isArray(save.missions))save.missions=[];
+  if(!Array.isArray(save.missionStars))save.missionStars=[];
+  if(!Array.isArray(save.bestTimes))save.bestTimes=[];
+  if(!Array.isArray(save.bestSquads))save.bestSquads=[];
+  while(save.missions.length<MISSIONS.length)save.missions.push(0);
+  while(save.missionStars.length<MISSIONS.length)save.missionStars.push(0);
+  while(save.bestTimes.length<MISSIONS.length)save.bestTimes.push(0);
+  while(save.bestSquads.length<MISSIONS.length)save.bestSquads.push(0);
+  save.unlocked=Math.max(0,Math.min(MISSIONS.length-1,Number(save.unlocked)||0));
+  if(!Array.isArray(save.weaponLevels)||save.weaponLevels.length!==4)save.weaponLevels=[1,1,1,1];
+  if(typeof save.weaponId!=='number'||!weaponAvailable(save.weaponId))save.weaponId=0;
+  if(typeof save.xp!=='number')save.xp=Math.max(0,(save.wins||0)*80);
+  if(typeof save.totalKills!=='number')save.totalKills=0;
+  syncDaily();
+}
+
+function missionChallenge(m,b){
+ var a=MISSIONS[m],style=a.style,target=0,label='',ok=false;
+ if(style==='rettung'){target=10;label='Rette mindestens 10 Überlebende';ok=!!b&&b.rescued>=target;}
+ else if(style==='arsenal'){label='Öffne beide Waffenlager';ok=!!b&&b.weaponCrates>=2;}
+ else if(style==='blockade'){label='Zerstöre beide Barrikaden';ok=!!b&&b.barriers>=2;}
+ else if(style==='flanke'||style==='belagerung'){target=(style==='belagerung'?135:105)+a.hard*5;label='Eliminiere '+target+' Gegner';ok=!!b&&b.kills>=target;}
+ else if(style==='finale'){label='Öffne alle Depots und erreiche MK III';ok=!!b&&b.relays===5&&b.weaponLevel===3;}
+ else{label='Öffne alle fünf Funkdepots';ok=!!b&&b.relays===5;}
+ return {label:label,ok:ok};
+}
+
+function defaultSave(){return{steel:550,food:380,credits:220,levels:[1,1,1,1,1,1],heroes:[1,1,1,1,1,1,1,1],research:[0,0,0],activeHero:4,unlocked:0,wins:0,missions:[0,0,0],missionStars:[0,0,0],sound:true};}
+var save=defaultSave(),heroPack='elite';
+try{var raw=localStorage.getItem('afterzeroTV1');if(raw){var parsed=JSON.parse(raw);if(parsed&&parsed.levels.length===6&&(parsed.heroes.length===4||parsed.heroes.length===7||parsed.heroes.length===8)){save=parsed;while(save.heroes.length<HERO.length)save.heroes.push(1);if((typeof save.activeHero!=='number'||Math.floor(save.activeHero)!==save.activeHero)||save.activeHero<0||save.activeHero>=HERO.length)save.activeHero=4;}}}catch(e){}
+migrateV8();
+if(!Array.isArray(save.research)||save.research.length!==3)save.research=[0,0,0];
+for(var ri=0;ri<3;ri++)save.research[ri]=Math.max(0,Math.min(3,Math.floor(Number(save.research[ri])||0)));
+if(typeof save.collectAt!=='number'||save.collectAt<0)save.collectAt=0;
+
+var ART_DATA = {"hero":[[AZ_ART[1],AZ_ART[2]],[AZ_ART[3],AZ_ART[4]],[AZ_ART[5],AZ_ART[6]],[AZ_ART[7],AZ_ART[8]],[AZ_ART[9],AZ_ART[10]],[AZ_ART[11],AZ_ART[12]],[AZ_ART[13],AZ_ART[14]],[AZ_ART[15],AZ_ART[16]]],"enemy":[[AZ_ART[17],AZ_ART[18]],[AZ_ART[19],AZ_ART[20]],[AZ_ART[21],AZ_ART[22]]],"road":AZ_ART[23],"front":[AZ_ART[24],AZ_ART[25],AZ_ART[26],AZ_ART[27]],"idle":[AZ_ART[28],AZ_ART[29],AZ_ART[30],AZ_ART[31],AZ_ART[32],AZ_ART[33],AZ_ART[34],AZ_ART[35]],"strafe":[[AZ_ART[36],AZ_ART[37]],[AZ_ART[38],AZ_ART[39]],[AZ_ART[40],AZ_ART[41]],[AZ_ART[42],AZ_ART[43]]],"props":[AZ_ART[44],AZ_ART[45],AZ_ART[46],AZ_ART[47]],"muzzles":{"idle":[[0.084,0.994],[0.09,0.991],[0.097,0.991],[0.081,0.991],[0.136,0.988],[0.126,0.988],[0.138,0.988],[0.17,0.87]],"strafe":[[[0.135,0.988],[0.147,0.994]],[[0.114,0.988],[0.028,0.991]],[[0.112,0.985],[0.018,0.994]],[[-0.23,0.87],[0.23,0.91]]]}};
+ART_DATA.extraRoads=[AZ_ART[48], AZ_ART[49]];
+ART_DATA.weapons=[];
+ART_DATA.bossRoads=[AZ_ART[50],AZ_ART[51],AZ_ART[52]];
+ART_DATA.bosses=[AZ_ART[53], AZ_ART[54], AZ_ART[55], AZ_ART[56]];
+ART_DATA.base=AZ_ART[57];
+var art={hero:[],enemy:[],road:null,ready:false,pending:0,bosses:[]};
+function loadArtImage(data){var img=new Image();art.pending++;img.onload=function(){art.pending--;art.ready=art.pending===0;if(art.ready&&view==='missions')drawMissionArts();};img.onerror=function(){art.pending--;art.ready=art.pending===0;};img.src=data;return img;}
+for(var artI=0;artI<ART_DATA.hero.length;artI++){art.hero[artI]=[];for(var artF=0;artF<ART_DATA.hero[artI].length;artF++)art.hero[artI].push(loadArtImage(ART_DATA.hero[artI][artF]));}
+for(var artI=0;artI<ART_DATA.enemy.length;artI++){art.enemy[artI]=[];for(var artF=0;artF<ART_DATA.enemy[artI].length;artF++)art.enemy[artI].push(loadArtImage(ART_DATA.enemy[artI][artF]));}
+for(var bi=0;bi<ART_DATA.bosses.length;bi++)art.bosses.push([loadArtImage(ART_DATA.bosses[bi])]);
+art.base=loadArtImage(ART_DATA.base);art.road=loadArtImage(ART_DATA.road);art.roads=[art.road];for(var ri=0;ri<ART_DATA.extraRoads.length;ri++)art.roads.push(loadArtImage(ART_DATA.extraRoads[ri]));
+art.bossRoads=[];for(var ri=0;ri<ART_DATA.bossRoads.length;ri++)art.bossRoads.push(loadArtImage(ART_DATA.bossRoads[ri]));
+art.idle=[];art.strafe=[];art.props=[];for(var i=0;i<ART_DATA.idle.length;i++)art.idle.push(loadArtImage(ART_DATA.idle[i]));for(var i=0;i<ART_DATA.strafe.length;i++){art.strafe[i]=[];for(var j=0;j<ART_DATA.strafe[i].length;j++)art.strafe[i].push(loadArtImage(ART_DATA.strafe[i][j]));}for(var i=0;i<ART_DATA.props.length;i++)art.props.push(loadArtImage(ART_DATA.props[i]));
+
+function persist(){try{localStorage.setItem('afterzeroTV1',JSON.stringify(save));saveOK=true;}catch(e){saveOK=false;}}
+function clamp(a,l,h){return Math.max(l,Math.min(h,a));}function rnd(a,b){return a+Math.random()*(b-a);}
+function noise(i){var x=Math.sin(i*12.9898+78.233)*43758.5453;return x-Math.floor(x);}
+/* A variable-width logical canvas, with a fixed vertical field of view.
+   Sprites keep their native aspect. Only lane spacing and the background panorama widen. */
+function fullscreenActive(){return !!(document.fullscreenElement||document.webkitFullscreenElement||document.webkitIsFullScreen);}
+function fullButton(){
+ var root=document.documentElement;
+ if(!root||!(root.requestFullscreen||root.webkitRequestFullscreen||root.webkitRequestFullScreen))return '';
+ return '<button id="full" class="mini full-btn" data-action="fullscreen" aria-label="Vollbild umschalten" title="Vollbild umschalten">'+(fullscreenActive()?'VOLLBILD AUS':'&#x26F6; VOLLBILD')+'</button>';
+}
+/* The remote / keyboard battle has no virtual controls.
+   A touchscreen laptop with a fine primary pointer is not a phone. */
+function useTouchControls(){
+ var n=typeof navigator==='undefined'?{}:navigator,ua=n.userAgent||'',points=n.maxTouchPoints||n.msMaxTouchPoints||0;
+ if(/smart[- ]?tv|tizen|webos|web0s|netcast|hbbtv|android tv|googletv|aft[a-z]|bravia/i.test(ua))return false;
+ var phone=/android|iphone|ipad|ipod|mobile/i.test(ua);
+ if(window.matchMedia){
+   if(window.matchMedia('(pointer:coarse)').matches)return points>0||(phone&&'ontouchstart' in window);
+   if(window.matchMedia('(pointer:fine)').matches)return false;
+ }
+ return (phone&&(points>0||'ontouchstart' in window))||points>1;
+}
+function resize(){
+ var vw=Math.max(1,window.innerWidth||1280),vh=Math.max(1,window.innerHeight||720);
+ var nextW=Math.max(1280,Math.min(2304,Math.round(vw*H/vh)));
+ var changed=W!==nextW;
+ W=nextW;
+ if(canvas.width!==W)canvas.width=W;
+ if(canvas.height!==H)canvas.height=H;
+ stage.style.width=W+'px';stage.style.height=H+'px';
+ if(canvas.style){canvas.style.width=W+'px';canvas.style.height=H+'px';}
+ var scale=Math.min(vw/W,vh/H);
+ stage.style.transform='translate(-50%,-50%) scale('+scale+')';
+ var inset=view==='battle'?0:(W-1280)*.5;
+ ui.style.left=inset+'px';ui.style.right=inset+'px';
+ var touch=useTouchControls();
+ stage.className=(touch?'touch-layout ':'')+(W>1280?'panorama':'');
+ if(changed&&battle){battle.particles=[];battle.bursts=[];}
+ if(changed&&typeof lastPaint!=='undefined')lastPaint=-1;
+ var btn=document.getElementById('full');if(btn&&btn.getAttribute&&btn.getAttribute('data-action')==='fullscreen')btn.innerHTML=fullscreenActive()?'VOLLBILD AUS':'&#x26F6; VOLLBILD';
+}
+function toggleFullscreen(){
+ var root=document.documentElement,action,result;
+ try{
+   if(fullscreenActive()){
+     action=document.exitFullscreen||document.webkitExitFullscreen||document.webkitCancelFullScreen;
+     if(action)result=action.call(document);
+     if(typeof screen!=='undefined'&&screen.orientation&&screen.orientation.unlock)try{screen.orientation.unlock();}catch(e){}
+   }else{
+     action=root&&(root.requestFullscreen||root.webkitRequestFullscreen||root.webkitRequestFullScreen);
+     if(!action){toast('Vollbild wird von diesem Browser nicht unterstützt.');return;}
+     result=action.call(root);
+     if(result&&typeof result.then==='function'){
+       result.then(function(){try{if(typeof screen!=='undefined'&&screen.orientation&&screen.orientation.lock){var lock=screen.orientation.lock('landscape');if(lock&&lock.catch)lock.catch(function(){});}}catch(e){}},function(){toast('Dieser Browser erlaubt hier kein Vollbild.');});
+     }
+   }
+   if(result&&typeof result.catch==='function')result.catch(function(){});
+ }catch(e){toast('Dieser Browser erlaubt hier kein Vollbild.');}
+ resize();
+}
+window.addEventListener('resize',resize);
+window.addEventListener('orientationchange',resize);
+document.addEventListener('fullscreenchange',resize);
+document.addEventListener('webkitfullscreenchange',resize);
+if(window.visualViewport&&window.visualViewport.addEventListener)window.visualViewport.addEventListener('resize',resize);
+resize();
+
+function html(x){return String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+var AC=null;
+function beep(freq,seconds,vol,type){if(!save.sound)return;try{var Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;if(!AC)AC=new Audio();if(AC.state==='suspended'&&AC.resume)AC.resume();var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=type||'sine';o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+seconds);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+seconds);}catch(e){}}
+function totalLevel(){var s=0;for(var i=0;i<6;i++)s+=save.levels[i];return s;}
+function resources(){return '<div class="top"><div class="brand"><small>PUBLIC BETA · V20</small><strong>AFTER <span>ZERO</span></strong><em>ÜBERLEBEN IST EIN ANFANG</em></div><div class="resources">'+resource('S','Stahl',save.steel,'#b4c4c7')+resource('N','Nahrung',save.food,'#b9d1a0')+resource('C','Credits',save.credits,'#efd29a')+'</div><div class="profile">'+rankName()+'<b>Rang '+playerRank()+'</b><small>'+save.xp+' EP</small></div>'+fullButton()+'</div>';}
+function resource(icon,label,amount,color){return '<div class="resource"><div class="resicon" style="color:'+color+'"><b>'+icon+'</b></div><div><span class="rlabel">'+label+'</span><strong id="res-'+label+'">'+Math.floor(amount)+'</strong></div></div>';}
+function nav(){var names=[['base','⌂','Basis','AUSBAU'],['heroes','✚','Helden','EINHEIT'],['weapons','◇','Waffen','ARSENAL'],['missions','⚑','Kampagne','KAMPF'],['map','◎','Karte','MISSIONEN']];var s='<div class="bottom">';for(var i=0;i<names.length;i++){var n=names[i];s+='<button id="nav-'+n[0]+'" data-focus="1" class="nav '+((view===n[0]||(view==='research'&&n[0]==='base'))?'active':'')+'" data-action="view:'+n[0]+'"><span class="navicon">'+n[1]+'</span><span><b>'+n[2]+'</b><small>'+n[3]+'</small></span></button>';}return s+'<button id="game-select" data-focus="1" data-action="games" class="nav game-select"><span class="navicon">‹</span><span><b>Spiele</b><small>ZUR AUSWAHL</small></span></button></div>';}
+function fmtCost(b){var lv=save.levels[b];return {s:Math.round(BUILD[b].cost*Math.pow(1.45,lv-1)),f:Math.round(BUILD[b].cost*.40*Math.pow(1.45,lv-1))};}
+function buildStat(i){var l=save.levels[i];return [Math.min(10,l+1),'+'+(l*12)+' %','+'+l,'+'+(l*8),'+'+(l*6),'-'+Math.min(45,(l*5))+' %'][i];}
+function iso(x,y,z){return{x:W/2+(x-y)*48,y:355+(x+y)*24-(z||0)};}
+/* Base artwork is a map of the six clickable buildings. Positions are normalized
+   inside the same illustration rectangle that is drawn on the canvas. */
+var BASE_MAP={x:24,y:96,w:861,h:525};
+var BASE_PINS=[
+  {x:21,y:36,icon:'⌂'}, // command center
+  {x:20,y:70,icon:'⚒'}, // workshop
+  {x:50,y:36,icon:'◆'}, // barracks
+  {x:50,y:70,icon:'✿'}, // greenhouse
+  {x:80,y:36,icon:'▣'}, // warehouse
+  {x:81,y:70,icon:'✚'}  // hospital
+];
+function baseEffect(i,l){
+  if(i===0)return 'Stufe '+Math.min(10,l+1);
+  if(i===1)return '+'+(l*12)+' %';
+  if(i===2)return Math.min(12,l+(save.activeHero===0?2:0))+' Soldaten';
+  if(i===3)return '+'+(l*3)+' Nahrung';
+  if(i===4)return '+'+(l*2)+' Stahl';
+  return l>=4?'−1 Verlust':'Ab Stufe 4';
+}
+function baseEffectTitle(i){
+  return ['Max. Ausbaustufe anderer Gebäude','Waffenschaden-Basisbonus','Starttruppe im Einsatz','Grundproduktion / 15 Sek.','Grundproduktion / 15 Sek.','Schutz bei Feindkontakt'][i];
+}
+function baseUI(){
+  var i=selectedBuilding,b=BUILD[i],lv=save.levels[i],c=fmtCost(i);
+  var max=lv>=10,locked=max||(i!==0&&lv>=save.levels[0]+1),afford=save.steel>=c.s&&save.food>=c.f;
+  var m=MISSIONS[save.unlocked],allSecured=securedCount()===MISSIONS.length,hero=HERO[save.activeHero];
+  var portrait=save.activeHero>=4?ART_DATA.front[save.activeHero-4]:ART_DATA.hero[save.activeHero][0];
+  var s='<div class="hq-screen">'+resources()+'<section class="hq-map"><div class="hq-map-title"><h1>Zuflucht 07</h1><p>'+(!save.wins&&save.levels[2]===1?'Bereite deine Truppe auf den ersten Einsatz vor.':securedCount()+' von '+MISSIONS.length+' Sektoren gesichert')+'</p></div><div class="hq-map-status">● BASIS GESICHERT</div>';
+  for(var j=0;j<BUILD.length;j++){
+    var p=BASE_PINS[j],suggested=!save.wins&&save.levels[2]===1&&j===2;
+    s+='<button id="b'+j+'" data-focus="1" data-action="build:'+j+'" class="hq-pin '+(j===i?'selected':'')+'" style="left:'+p.x+'%;top:'+p.y+'%" aria-label="'+BUILD[j].name+', Stufe '+save.levels[j]+'"><span class="pin-symbol">'+p.icon+'</span><span><b>'+BUILD[j].name+'</b><small>'+ (suggested?'EMPFOHLEN · ':'')+'STUFE '+save.levels[j]+'</small></span></button>';
+  }
+  s+='<div class="hq-map-tools"><button id="collect" data-focus="1" class="mini" data-action="collect"><span class="tool-icon">▣</span><span><strong>Vorräte sichern</strong><small>+'+(save.levels[4]*10)+' Stahl / +'+(save.levels[3]*12)+' Nahrung</small></span></button>'+
+    '<button id="research-link" data-focus="1" class="mini research-link" data-action="view:research"><span class="tool-icon">⌬</span><span><strong>Forschungslabor</strong><small>NOVA &amp; Schutz verbessern</small></span></button>'+
+    '<button id="daily-base" data-focus="1" class="mini" data-action="daily"><span class="tool-icon">◈</span><span><strong>Tagesauftrag</strong><small>'+(save.daily.claimed?'Abgeholt':dailyReady()?'Belohnung bereit':Math.min(2,save.daily.wins)+' / 2 Einsätze')+'</small></span></button>'+
+    '<button id="sound" data-focus="1" data-action="sound" class="mini" aria-label="Ton '+(save.sound?'aus':'an')+'"><span>'+(save.sound?'♫':'♪̸')+'</span></button></div></section>';
+  s+='<aside class="hq-panel"><div class="hq-building"><div class="hq-building-head"><small>GEBÄUDEAUSBAU</small><span class="hq-level">STUFE '+lv+' / 10</span></div><h2>'+b.name+'</h2><div class="hq-bars" aria-hidden="true">';
+  for(var k=1;k<=10;k++)s+='<i class="'+(k<=lv?'done':'')+'"></i>';
+  var desc=i===2&&!save.wins&&lv===1?'Empfohlen: Eine stärkere Kaserne bringt dir sofort einen zusätzlichen Startsoldaten.':b.desc;
+  var current=baseEffect(i,lv),next=baseEffect(i,Math.min(10,lv+1));
+  s+='</div><p class="hq-desc">'+desc+'</p><div class="hq-benefit"><small>'+baseEffectTitle(i)+'</small><strong>'+current+(!max&&next!==current?' <span>→ '+next+'</span>':'')+'</strong></div>';
+  s+='<div class="hq-costs">'+(locked?'<span>'+(max?'Maximale Stufe erreicht':'Kommandozentrale zuerst ausbauen')+'</span>':'<span>Ausbaukosten</span><b class="'+(!afford?'missing':'')+'">'+c.s+' Stahl · '+c.f+' Nahrung</b>')+'</div><button id="upgrade" data-focus="1" data-action="upgrade" class="action '+(locked||!afford?'lock':'')+'">'+(max?'MAX. STUFE':locked?'AUSBAU GESPERRT':'AUF STUFE '+(lv+1)+' VERBESSERN')+'</button></div>';
+  s+='<div class="hq-operation"><div class="operation-label">'+(allSecured?'KAMPAGNE ABGESCHLOSSEN':save.wins?'NÄCHSTER EINSATZ':'ERSTER EINSATZ')+'</div><div class="operation-title-row"><h3>'+m.name+'</h3><span>'+missionNumber(save.unlocked)+' / 20</span></div>'+
+    '<button id="base-hero" data-focus="1" data-action="view:heroes" class="hq-hero-row"><img class="hq-hero-thumb" alt="" src="'+portrait+'"><span><strong>'+hero.name+'</strong><small>'+WEAPONS[save.weaponId].name+' · Held wechseln</small></span><span class="hero-arrow">›</span></button>'+
+    '<button id="quick" data-focus="1" class="action" data-action="base-launch">'+(allSecured?'EINSATZ WIEDERHOLEN':'EINSATZ STARTEN')+' &nbsp; ›</button></div></aside>';
+  s+='<div class="save-note">'+(saveOK?'● Spielstand lokal gespeichert':'! Lokaler Speicher nicht verfügbar')+'</div>'+nav()+'</div>';return s;
+}
+function researchUI(){
+ var r=RESEARCH[selectedResearch],l=researchLevel(selectedResearch),c=researchCost(selectedResearch),ok=l<3&&save.steel>=c.steel&&save.credits>=c.credits;
+ var s=resources()+'<div class="sect lab"><div class="secthead"><div><div class="eyebrow">HAUPTQUARTIER / FORSCHUNG</div><h1>Technologie-Labor</h1><p>Dauerhafte Verbesserungen für alle Einsätze. Wähle eine Technologie und forsche mit erbeuteten Ressourcen.</p></div><button id="lab-back" data-focus="1" data-action="view:base" class="action alt">‹ ZUR BASIS</button></div><div class="research-grid">';
+ for(var i=0;i<RESEARCH.length;i++){
+  var a=RESEARCH[i],lv=researchLevel(i);
+  s+='<button id="research'+i+'" data-focus="1" data-action="research:'+i+'" class="research-card '+(selectedResearch===i?'selected':'')+'" style="--accent:'+a.accent+'"><div class="research-symbol"><img alt="" src="'+ART_DATA.props[[0,3,2][i]]+'"><i></i></div><div class="research-meta"><small>TECHNOLOGIE</small><span class="research-tier">STUFE '+lv+' / 3</span></div><h2>'+a.name+'</h2><p>'+a.desc+'</p><div class="research-bars">'+[1,2,3].map(function(n){return '<i class="'+(n<=lv?'done':'')+'"></i>';}).join('')+'</div><strong>'+(lv?researchEffect(i,lv):'Noch nicht erforscht')+'</strong></button>';
+ }
+ s+='</div><div class="mission-detail panel lab-footer"><div class="textblock"><h2>'+r.name+' · '+(l===3?'Vollständig erforscht':'Nächste Stufe '+(l+1))+'</h2><p>'+(l===3?researchEffect(selectedResearch,l):researchEffect(selectedResearch,l+1))+'</p></div><button id="research-up" data-focus="1" data-action="researchUp" class="action '+(!ok?'lock':'')+'">'+(l===3?'MAX. STUFE':'FORSCHEN · '+c.steel+' S / '+c.credits+' C')+'</button></div></div>'+nav();return s;
+}
+function heroesUI(){var h=HERO[selectedHero],elite=heroPack==='elite',start=elite?4:0,end=elite?HERO.length:4,s=resources()+'<div class="sect"><div class="secthead"><div><div class="eyebrow">EINHEITSVERWALTUNG</div><h1>'+ (elite?'Die Elite':'Deine Überlebenden')+'</h1><p>'+(elite?'Spezialfähigkeiten für drei Kampfabschnitte. Neu: Sable mit effizienterem NOVA-Reaktor.':'Wähle deinen Einsatzleiter und verbessere seine Fähigkeiten.')+'</p></div><button id="hero-set" data-focus="1" data-action="hero-set" class="action alt">'+(elite?'4 BISHERIGE HELDEN  ›':'‹  4 ELITE-HELDINNEN')+'</button></div><div class="hero-grid '+(elite?'elite-grid':'')+'">';
+for(var i=start;i<end;i++){var a=HERO[i],artHTML=elite?'<div class="elite-back" style="background-color:'+a.color+'"></div><img class="elite-front" alt="" src="'+ART_DATA.front[i-4]+'"><div class="elite-combat"><img alt="" src="'+ART_DATA.idle[i]+'"><small>KAMPFANSICHT</small></div>':'<div class="portrait p'+i+'"></div><div class="hero-model-shadow"></div><img class="hero-model" alt="" src="'+ART_DATA.hero[i][0]+'">';
+s+='<button id="hero'+i+'" data-focus="1" data-action="hero:'+i+'" class="hero '+(elite?'elite-card ':'')+(i===selectedHero?'selected':'')+'" style="border-color:'+(i===selectedHero?a.color:'#495d5d')+'">'+artHTML+'<div class="hero-tag">STUFE '+save.heroes[i]+'</div>'+(save.activeHero===i?'<div class="hero-active">AKTIV</div>':'')+'<div class="hero-info"><div class="eyebrow" style="color:'+a.color+'">'+a.role+'</div><h2>'+a.name+'</h2><p>'+a.description+'</p><b style="color:'+a.color+';font-size:13px">'+a.bonus+'</b></div></button>';}
+var cost=save.heroes[selectedHero]*55;s+='</div><div class="hero-footer panel"><div class="textblock"><strong>'+h.name+' · Stufe '+save.heroes[selectedHero]+'</strong><p>'+h.bonus+' · höhere Stufen verbessern Kampfleistung</p></div><button id="activate" data-focus="1" data-action="activate" class="action alt">'+(save.activeHero===selectedHero?'AKTIVER HELD':'HELD EINSETZEN')+'</button><button id="hero-up" data-focus="1" data-action="heroUp" class="action '+(save.credits<cost||save.heroes[selectedHero]>=10?'lock':'')+'">'+(save.heroes[selectedHero]>=10?'MAX. STUFE':'TRAINIEREN · '+cost+' C')+'</button><button id="test-battle" data-focus="1" data-action="test-battle" class="action alt">KAMPF TESTEN</button><button id="boss-test" data-focus="1" data-action="boss-test" class="action">BOSS TESTEN</button></div></div>'+nav();return s;}
+function starsText(n){var a='';for(var i=0;i<3;i++)a+=i<n?'★':'☆';return a;}
+function securedCount(){var n=0;for(var i=0;i<save.missions.length;i++)if(save.missions[i]>0)n++;return n;}
+function missionUI(){
+ var m=MISSIONS[selectedMission],page=Math.floor(selectedMission/4),start=page*4,end=Math.min(MISSIONS.length,start+4);
+ var s=resources()+'<div class="sect"><div class="secthead"><div><div class="eyebrow">KAMPAGNE · '+securedCount()+' / 20 GESICHERT</div><h1>Operationen</h1><p>Schalte neue Missionen frei und sammle Sterne. Waffe: '+WEAPONS[save.weaponId].name+' · Held: '+HERO[save.activeHero].name+'</p></div><div class="pagecontrols"><button id="prev-page" data-focus="1" data-action="page:-1" class="mini '+(page===0?'lock':'')+'">‹ ZURÜCK</button><b>'+ (page+1)+' / 5</b><button id="next-page" data-focus="1" data-action="page:1" class="mini '+(page===4?'lock':'')+'">WEITER ›</button></div></div><div class="mission-grid">';
+ for(var i=start;i<end;i++){var a=MISSIONS[i];s+='<button id="mission'+i+'" data-focus="1" data-action="mission:'+i+'" class="mission '+(i===selectedMission?'selected ':'')+(i>save.unlocked?'locked-mission':'')+'"><div class="mission-art"><canvas id="missionart'+i+'" width="480" height="205"></canvas><div class="mission-badge">'+(i>save.unlocked?'GESPERRT':save.missions[i]?'GESICHERT':'VERFÜGBAR')+'</div></div><div class="mission-info"><span class="eyebrow">EINSATZ '+missionNumber(i)+'</span><h3>'+a.name+'</h3><p>'+a.sub+'</p><b>+'+a.credits+' C · +'+a.steel+' Stahl</b><div class="mission-stars">'+starsText(save.missionStars[i])+'</div></div></button>';}
+ s+='</div><div class="mission-detail panel"><div class="textblock"><h2>'+m.name+' · '+m.diff+'</h2><p>'+m.desc+' · Boss: '+BOSS_NAMES[m.boss]+' · ★ '+missionChallenge(selectedMission).label+(save.bestTimes[selectedMission]?' · Bestzeit '+Math.round(save.bestTimes[selectedMission])+' s':'')+'</p></div><button id="rules" data-focus="1" data-action="rules" class="action alt">SPIELREGELN</button><button id="launch" data-focus="1" data-action="launch" class="action '+(selectedMission>save.unlocked?'lock':'')+'">'+(selectedMission>save.unlocked?'NOCH GESPERRT':'EINSATZ STARTEN')+'</button></div></div>'+nav();return s;
+}
+function mapCoords(i){var row=Math.floor(i/5),col=i%5;if(row%2)col=4-col;return{x:12+col*19,y:15+row*23};}
+function mapUI(){
+ var s=resources()+'<div class="sect"><div class="secthead"><div><div class="eyebrow">KAMPAGNENKARTE</div><h1>Der Weg zu Omega</h1><p>'+securedCount()+' von 20 Einsätzen abgeschlossen · '+save.missionStars.reduce(function(a,b){return a+b;},0)+' / 60 Sterne</p></div><button id="daily-map" data-focus="1" class="action alt" data-action="daily">TAGESAUFTRAG</button></div><div class="mapbox campaign-map"><canvas id="mapcanvas" width="1224" height="405"></canvas>';
+ for(var i=0;i<MISSIONS.length;i++){var p=mapCoords(i),a=MISSIONS[i];s+='<button id="map'+i+'" data-focus="1" data-action="map:'+i+'" class="mapnode campnode '+(i>save.unlocked?'locked':save.missions[i]?'secured':'selected')+'" style="left:'+p.x+'%;top:'+p.y+'%"><b>'+missionNumber(i)+' · '+a.name+'</b><small>'+starsText(save.missionStars[i])+' · '+(i>save.unlocked?'GESPERRT':save.missions[i]?'GESICHERT':'BEREIT')+'</small></button>';}
+ return s+'</div></div>'+nav();
+}
+function weaponsUI(){
+ var a=WEAPONS[selectedWeapon],l=save.weaponLevels[selectedWeapon],cost=weaponCost(selectedWeapon),unlocked=weaponAvailable(selectedWeapon);
+ var s=resources()+'<div class="sect"><div class="secthead"><div><div class="eyebrow">WAFFENKAMMER</div><h1>Dein Arsenal</h1><p>Waffen bleiben dauerhaft verbessert. Im Einsatz steigern goldene Kisten die Feuerkraft zusätzlich.</p></div><div class="muted">AKTIV: <b style="color:#e0c393">'+WEAPONS[save.weaponId].name+'</b></div></div><div class="arsenal-grid">';
+ for(var i=0;i<WEAPONS.length;i++){var w=WEAPONS[i],lv=save.weaponLevels[i],ok=weaponAvailable(i),img=ART_DATA.weapons&&ART_DATA.weapons[i];s+='<button id="gun'+i+'" data-focus="1" data-action="weapon:'+i+'" class="weapon-card '+(selectedWeapon===i?'selected ':'')+(!ok?'unavailable':'')+'" style="border-color:'+(selectedWeapon===i?w.color:'#53635f')+'"><div class="gunart">'+(img?'<img alt="" src="'+img+'">':'<div class="gun-fallback gun-fallback-'+i+'"><img alt="" src="'+ART_DATA.props[0]+'"><div class="shotdemo shotdemo-'+i+'"><i></i><i></i><i></i></div></div>')+'<span class="gunflag">'+(ok?'STUFE '+lv:'AB '+w.unlock+' SIEGEN')+'</span>'+(save.weaponId===i?'<span class="gunactive">AUSGERÜSTET</span>':'')+'</div><div class="guninfo"><small style="color:'+w.color+'">'+w.role+'</small><h2>'+w.name+' <em>'+w.code+'</em></h2><p>'+w.desc+'</p><b>Schaden '+Math.round(w.dmg*(1+(lv-1)*.09)*100)+'% · Tempo '+Math.round(100/w.rate)+'%</b></div></button>';}
+ s+='</div><div class="mission-detail panel"><div class="textblock"><h2>'+a.name+' · Stufe '+l+' / 8</h2><p>'+(unlocked?'Permanenter Schadensbonus: +'+((l-1)*9)+'% · '+a.desc:'Freischaltung nach '+a.unlock+' verschiedenen gesicherten Einsätzen.')+'</p></div><button id="equip" data-focus="1" data-action="equip" class="action alt '+(!unlocked?'lock':'')+'">'+(save.weaponId===selectedWeapon?'AUSGERÜSTET':'AUSRÜSTEN')+'</button><button id="weapon-up" data-focus="1" data-action="weaponUp" class="action '+(!unlocked||l>=8||save.steel<cost.steel||save.credits<cost.credits?'lock':'')+'">'+(l>=8?'MAX. STUFE':'VERBESSERN · '+cost.steel+' S / '+cost.credits+' C')+'</button></div></div>'+nav();
+ return s;
+}
+function dailyModal(){
+ syncDaily();var ready=dailyReady(),body='<b>Gewinne heute 2 Kampagneneinsätze.</b><br>Fortschritt: '+Math.min(2,save.daily.wins)+' / 2<br><br>Belohnung: 100 Stahl · 80 Credits · 100 EP<br>'+ (save.daily.claimed?'Heute bereits abgeholt.':ready?'Du kannst die Belohnung jetzt abholen.':'Du kannst jederzeit weiterspielen; kein Zeitdruck.');
+ modal=true;showModal('TAGESAUFTRAG',body,'<button id="daily-close" class="action alt" data-focus="1" data-action="daily-close">SCHLIESSEN</button>'+(ready?'<button id="daily-claim" class="action" data-focus="1" data-action="daily-claim">ABHOLEN</button>':''),ready?'daily-claim':'daily-close');
+}
+
+function setFocus(id){var e=id&&document.getElementById(id);if(e&&e.focus){e.focus();return;}var a=ui.querySelector('[data-focus]');if(a)a.focus();}
+function render(focusId){lastPaint=-1;resize();if(view==='battle'){renderBattleUI();return;}modal=false;syncDaily();var current=document.activeElement&&document.activeElement.id;ui.innerHTML=view==='base'?baseUI():view==='research'?researchUI():view==='heroes'?heroesUI():view==='missions'?missionUI():view==='weapons'?weaponsUI():mapUI();if(view==='missions')drawMissionArts();if(view==='map')drawMap();setFocus(focusId||current||(view==='base'?'b'+selectedBuilding:view==='research'?'research'+selectedResearch:view==='heroes'?'hero'+selectedHero:view==='missions'?'mission'+selectedMission:view==='weapons'?'gun'+selectedWeapon:'map'+selectedMission));}
+function switchView(v){view=v;keys={};render(v==='base'?'b'+selectedBuilding:v==='research'?'research'+selectedResearch:v==='heroes'?'hero'+selectedHero:v==='missions'?'mission'+selectedMission:v==='weapons'?'gun'+selectedWeapon:'map0');}
+function toast(msg){var t=document.getElementById('toast');if(t)t.parentNode.removeChild(t);t=document.createElement('div');t.className='toast';t.id='toast';t.textContent=msg;ui.appendChild(t);clearTimeout(toastTimer);toastTimer=setTimeout(function(){if(t.parentNode)t.parentNode.removeChild(t);},2100);}
+var collectAt=Math.max(0,Math.min(Date.now(),save.collectAt||0));
+function act(action){if(!action)return;beep(540,.07,.045);var a=action.split(':'),v=+a[1];
+if(a[0]==='fullscreen'){toggleFullscreen();return;}
+if(a[0]==='games'){persist();location.href='/galaxy-runner-25d.html';return;}
+if(a[0]==='base-launch'){if(view==='base')startBattle(save.unlocked,false);return;}
+if(a[0]==='weapon-up-tap'||a[0]==='weapon-down-tap'){if(view==='battle'&&battle)weaponTap(battle,a[0]==='weapon-up-tap'?38:40);return;}
+if(a[0]==='view'){if(a[1]==='weapons')selectedWeapon=save.weaponId;if(a[1]==='heroes'){selectedHero=save.activeHero;heroPack=selectedHero>=4?'elite':'classic';}switchView(a[1]);return;}
+
+if(a[0]==='research'){if(v>=0&&v<RESEARCH.length){selectedResearch=v;render('research'+v);}return;}
+if(a[0]==='researchUp'){var i=selectedResearch,l=researchLevel(i),c=researchCost(i);if(l>=3){toast('Forschung abgeschlossen.');return;}if(save.steel<c.steel||save.credits<c.credits){toast('Nicht genug Stahl oder Credits.');return;}save.steel-=c.steel;save.credits-=c.credits;save.research[i]++;persist();render('research-up');toast(RESEARCH[i].name+': Stufe '+save.research[i]+' dauerhaft aktiv.');return;}
+if(a[0]==='page'){var pg=clamp(Math.floor(selectedMission/4)+v,0,4);selectedMission=pg*4;render('mission'+selectedMission);return;}
+if(a[0]==='weapon'){if(v>=0&&v<WEAPONS.length){selectedWeapon=v;render('gun'+v);}return;}
+if(a[0]==='equip'){if(!weaponAvailable(selectedWeapon)){toast('Sichere weitere Einsätze, um die Waffe freizuschalten.');return;}save.weaponId=selectedWeapon;persist();render('equip');toast(WEAPONS[save.weaponId].name+' ausgerüstet.');return;}
+if(a[0]==='weaponUp'){var i=selectedWeapon,l=save.weaponLevels[i],c=weaponCost(i);if(!weaponAvailable(i)||l>=8){toast(l>=8?'Maximale Waffenstufe.':'Waffe noch gesperrt.');return;}if(save.steel<c.steel||save.credits<c.credits){toast('Nicht genug Stahl oder Credits.');return;}save.steel-=c.steel;save.credits-=c.credits;save.weaponLevels[i]++;persist();render('weapon-up');toast(WEAPONS[i].name+' permanent verbessert!');return;}
+if(a[0]==='daily'){dailyModal();return;}
+if(a[0]==='daily-close'){modal=false;render(view==='base'?'daily-base':'daily-map');return;}
+if(a[0]==='daily-claim'){if(!dailyReady()){toast('Belohnung nicht verfügbar.');return;}save.daily.claimed=true;save.steel+=100;save.credits+=80;save.xp+=100;persist();modal=false;render(view==='base'?'daily-base':'daily-map');toast('Tagesbelohnung erhalten!');return;}
+if(a[0]==='build'){selectedBuilding=v;render('b'+v);return;}if(a[0]==='hero'){selectedHero=v;heroPack=v>=4?'elite':'classic';render('hero'+v);return;}if(a[0]==='hero-set'){heroPack=heroPack==='elite'?'classic':'elite';selectedHero=heroPack==='elite'?4:0;render('hero'+selectedHero);return;}if(a[0]==='mission'){selectedMission=clamp(v,0,MISSIONS.length-1);render('mission'+selectedMission);return;}if(a[0]==='map'){selectedMission=clamp(v,0,MISSIONS.length-1);switchView('missions');return;}
+if(a[0]==='upgrade'){var i=selectedBuilding,l=save.levels[i],c=fmtCost(i);if(l>=10){toast('Maximale Stufe erreicht.');return;}if(i!==0&&l>=save.levels[0]+1){toast('Verbessere zuerst die Kommandozentrale.');return;}if(save.steel<c.s||save.food<c.f){toast('Nicht genug Ressourcen. Gewinne einen Einsatz!');return;}save.steel-=c.s;save.food-=c.f;save.levels[i]++;persist();render('upgrade');toast(BUILD[i].name+' auf Stufe '+save.levels[i]+' verbessert!');beep(784,.18,.07);return;}
+if(a[0]==='activate'){save.activeHero=selectedHero;persist();render('activate');toast(HERO[selectedHero].name+' übernimmt das Kommando.');return;}
+if(a[0]==='heroUp'){var cost=55*save.heroes[selectedHero];if(save.heroes[selectedHero]>=10){toast('Maximale Stufe erreicht.');return;}if(save.credits<cost){toast('Nicht genug Credits.');return;}save.credits-=cost;save.heroes[selectedHero]++;persist();render('hero-up');toast(HERO[selectedHero].name+' trainiert!');return;}
+if(a[0]==='collect'){var now=Date.now();if(now-collectAt<30000){toast('Neue Vorräte sind bald bereit.');return;}collectAt=now;save.collectAt=now;save.steel+=save.levels[4]*10;save.food+=save.levels[3]*12;persist();render('collect');toast('Vorräte gesichert: +'+(save.levels[4]*10)+' Stahl / +'+(save.levels[3]*12)+' Nahrung');return;}
+if(a[0]==='rules'){modal=true;showModal('SO SPIELST DU','<b>1. Vorstoß:</b> Ziele zunächst links auf die Funkdepots. Sobald ihre Trefferanzeige leer ist, treten die angezeigten Soldaten deinem Trupp sofort bei. Steuere nur deine Hauptfigur. Deine Soldaten sichern eigene Stellungen und reagieren selbst auf Feinde. Wechsle dann nach rechts und stoppe die Infizierten. Waffen feuern nur auf Ziele. Drücke zweimal ↑ für den Nova-Impuls und zweimal ↓ für die Standardwaffe. Später laden Schüsse auch die Verstärkungstore auf.<br><br><b>2. Bergung:</b> Schieße Waffenlager auf, um deine Feuerkraft auf MK II und MK III zu erhöhen. Befreie Überlebende, sammle Schutz und Vorräte.<br><br><b>3. Kontrollpunkt:</b> Besiege den Mutanten und befreie den Sektor. Achte auf markierte Bossangriffe. Bei Siegen erhältst du EP, Ressourcen und neue Einsätze. Die Waffenkammer und das neue Forschungslabor in der Basis bieten dauerhafte Verbesserungen.','<button id="help-close" class="action" data-focus="1" data-action="help-close">VERSTANDEN</button>','help-close');return;}if(a[0]==='help-close'){modal=false;render('rules');return;}if(a[0]==='sound'){save.sound=!save.sound;persist();render('sound');return;}
+if(a[0]==='boss-test'){save.activeHero=selectedHero;persist();startBossPractice(2);return;}if(a[0]==='test-battle'){save.activeHero=selectedHero;persist();startBattle(0,true);return;}if(a[0]==='launch'){if(selectedMission>save.unlocked){toast('Sichere zuerst den vorherigen Sektor.');return;}startBattle(selectedMission);return;}
+if(a[0]==='pause'){pauseBattle();return;}if(a[0]==='resume'){paused=false;modal=false;keys={};renderBattleUI();return;}if(a[0]==='abort'){var showcase=battle&&battle.showcase;battle=null;paused=false;modal=false;switchView(showcase?'heroes':'base');return;}if(a[0]==='retry'){if(battle&&battle.bossPractice){startBossPractice(selectedMission);}else startBattle(selectedMission,battle&&battle.showcase);return;}if(a[0]==='return'){var showcase=battle&&battle.showcase;battle=null;paused=false;modal=false;switchView(showcase?'heroes':'base');return;}if(a[0]==='next'){battle=null;paused=false;modal=false;selectedMission=Math.min(save.unlocked,selectedMission+1);switchView('missions');return;}}
+ui.addEventListener('click',function(e){var target=e.target;while(target&&target!==ui&&!target.getAttribute('data-action'))target=target.parentNode;if(target&&target!==ui)act(target.getAttribute('data-action'));});
+function moveFocus(dx,dy){var list=ui.querySelectorAll(modal?'#overlay [data-focus]':'[data-focus]'),a=document.activeElement;if(!a||!a.getAttribute('data-focus')){if(list.length)list[0].focus();return;}var r=a.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,best=null,score=1e9;for(var i=0;i<list.length;i++){var e=list[i];if(e===a||e.offsetParent===null)continue;var q=e.getBoundingClientRect(),vx=q.left+q.width/2-x,vy=q.top+q.height/2-y,forward=dx*vx+dy*vy,side=Math.abs(dy*vx-dx*vy);if(forward<3)continue;var s=forward+side*2.7+side*side/(forward+1)*.08;if(s<score){score=s;best=e;}}if(best)best.focus();}
+function back(){if(modal&&view!=='battle'){modal=false;render(view==='missions'?'rules':view==='base'?'daily-base':'daily-map');return;}if(view==='battle'){if(modal){if(battle&&battle.finished)act('return');else act('resume');}else pauseBattle();}else if(view!=='base')switchView('base');}
+window.addEventListener('keydown',function(e){var k=e.keyCode||e.which;if(k===10009||k===27||k===8||k===461){e.preventDefault();back();return;}if(k===37||k===38||k===39||k===40){e.preventDefault();if(view==='battle'&&!paused&&!modal){if((k===38||k===40)&&!e.repeat&&!keys[k])weaponTap(battle,k);keys[k]=true;}else moveFocus(k===37?-1:k===39?1:0,k===38?-1:k===40?1:0);return;}if(k===13||k===32){e.preventDefault();if(e.repeat)return;if(view==='battle'&&!paused&&!modal)pauseBattle();else{var el=document.activeElement;if(el&&el.getAttribute('data-action'))act(el.getAttribute('data-action'));}}});
+window.addEventListener('keyup',function(e){keys[e.keyCode||e.which]=false;});
+window.addEventListener('blur',function(){keys={};if(view==='battle'&&!paused&&!modal)pauseBattle();});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&view==='battle'&&!paused&&!modal)pauseBattle();});
+function poly(c,p,fill,stroke,width){c.beginPath();c.moveTo(p[0].x,p[0].y);for(var i=1;i<p.length;i++)c.lineTo(p[i].x,p[i].y);c.closePath();if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.lineWidth=width||1;c.stroke();}}
+function rect(c,x,y,w,h,fill){c.fillStyle=fill;c.fillRect(x,y,w,h);}
+function line(c,a,b,col,width){c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.strokeStyle=col;c.lineWidth=width||1;c.stroke();}
+function ellipse(c,x,y,rx,ry,col){c.save();c.translate(x,y);c.scale(rx,ry);c.beginPath();c.arc(0,0,1,0,Math.PI*2);c.fillStyle=col;c.fill();c.restore();}
+function groundTile(x,y,w,d,color,stroke){poly(ctx,[iso(x-w/2,y-d/2),iso(x+w/2,y-d/2),iso(x+w/2,y+d/2),iso(x-w/2,y+d/2)],color,stroke);}
+function shade(hex,k){var n=parseInt(hex.replace('#',''),16);return 'rgb('+clamp(Math.round((n>>16)*k),0,255)+','+clamp(Math.round(((n>>8)&255)*k),0,255)+','+clamp(Math.round((n&255)*k),0,255)+')';}
+function cube(x,y,w,d,h,col,z){z=z||0;var a=iso(x-w/2,y-d/2,z),b=iso(x+w/2,y-d/2,z),c=iso(x+w/2,y+d/2,z),dd=iso(x-w/2,y+d/2,z),at=iso(x-w/2,y-d/2,z+h),bt=iso(x+w/2,y-d/2,z+h),ct=iso(x+w/2,y+d/2,z+h),dt=iso(x-w/2,y+d/2,z+h);
+poly(ctx,[dd,c,ct,dt],shade(col,.65),'#283337');poly(ctx,[b,c,ct,bt],shade(col,.83),'#2d393b');poly(ctx,[at,bt,ct,dt],shade(col,1.20),'#697375');return {a:at,b:bt,c:ct,d:dt};}
+function roofWindow(x,y,w,d,h,col){var p=iso(x,y,h);rect(ctx,p.x-8,p.y-6,16,6,col);}
+function drawBuilding(b,i,t){var l=save.levels[i],baseh=b.h+Math.min(4,l-1)*7, x=b.x,y=b.y;
+var sh=iso(x+.38,y+.40,0);ellipse(ctx,sh.x+13,sh.y+6,85,33,'rgba(9,18,19,.32)');groundTile(x+.13,y+.22,b.w+0.65,b.d+0.65,'#1a2724','#748077');groundTile(x,y,b.w+0.38,b.d+0.38,'#555d53','#899082');if(i===selectedBuilding){var p=iso(x,y,0);ellipse(ctx,p.x,p.y+5,84,37,'rgba(215,166,89,.18)');groundTile(x,y,b.w+.55,b.d+.55,null,'#d7ad72');}
+if(b.type==='hq'){cube(x,y,b.w,b.d,14,'#53615c');cube(x,y,b.w*.92,b.d*.89,baseh,'#737d76',14);cube(x-.25,y-.15,.9,.8,17,'#414e4e',baseh+14);cube(x+.48,y+.40,.38,.35,28,'#5e716b',baseh+14);var p=iso(x+.48,y+.4,baseh+42);line(ctx,p,{x:p.x,y:p.y-28},'#b6b9a5',2);line(ctx,{x:p.x,y:p.y-22},{x:p.x+22,y:p.y-16},'#b6b9a5',1);ellipse(ctx,p.x,p.y-28,2.5,2.5,Math.sin(t*5)>0?'#ffbf6f':'#9b6250');for(var j=0;j<4;j++){var v=iso(x-.65+j*.42,y+b.d/2+.01,baseh*.52);poly(ctx,[{x:v.x-7,y:v.y-7},{x:v.x+8,y:v.y},{x:v.x+8,y:v.y+11},{x:v.x-7,y:v.y+4}],'#b4c582','#364a43');}var door=iso(x+.10,y+b.d/2+.01,11);poly(ctx,[{x:door.x-12,y:door.y-21},{x:door.x+13,y:door.y-9},{x:door.x+13,y:door.y+11},{x:door.x-12,y:door.y-1}],'#1e2c2d','#82918a');}
+else if(b.type==='farm'){for(var j=0;j<4;j++){groundTile(x-.64+j*.43,y,.31,b.d*.86,'#4c623b','#89936c');for(var k=0;k<6;k++){var f=iso(x-.64+j*.43,y-.63+k*.24,4);ellipse(ctx,f.x,f.y,6,3,'#9baf60');ellipse(ctx,f.x-2,f.y-2,3,4,'#718f4d');}}cube(x,y-.68,b.w,.28,baseh,'#789b89');cube(x-.83,y,.14,b.d,baseh*.8,'#6e9686');var q1=iso(x-b.w/2,y-b.d/2,baseh),q2=iso(x+b.w/2,y-b.d/2,baseh),q3=iso(x+b.w/2,y+b.d/2,baseh*.75),q4=iso(x-b.w/2,y+b.d/2,baseh*.75);poly(ctx,[q1,q2,q3,q4],'rgba(145,188,171,.32)','#b5c8b0',2);line(ctx,iso(x,y-b.d/2,baseh),iso(x,y+b.d/2,baseh*.75),'#93ac9b',2);}
+else if(b.type==='depot'){cube(x,y,b.w,b.d,baseh,'#65716a');for(var j=0;j<3;j++){cube(x-.55+j*.52,y+.55,.36,.38,16,['#8d7659','#687e71','#82714d'][j],baseh);}var d=iso(x,y+b.d/2+.02,0);poly(ctx,[{x:d.x-27,y:d.y-33},{x:d.x+25,y:d.y-7},{x:d.x+25,y:d.y+5},{x:d.x-27,y:d.y-21}],'#354745','#7f8980');}
+else {var col=b.type==='work'?'#73736b':b.type==='barracks'?'#7b816d':'#7c8b83';cube(x,y,b.w,b.d,baseh,col);cube(x,y,b.w+.12,b.d+.12,6,b.type==='med'?'#7b9b90':'#4c5a55',baseh);for(var j=0;j<3;j++){var v=iso(x-.5+j*.5,y+b.d/2+.02,baseh*.45);poly(ctx,[{x:v.x-7,y:v.y-4},{x:v.x+7,y:v.y+3},{x:v.x+7,y:v.y+12},{x:v.x-7,y:v.y+5}],'#d2bd8c','#394947');}if(b.type==='work'){cube(x+.45,y-.4,.3,.3,30,'#665b48',baseh+6);var smoke=iso(x+.45,y-.4,baseh+39);for(var j=0;j<4;j++)ellipse(ctx,smoke.x+j*3+Math.sin(t+j)*5,smoke.y-j*7,5+j*3,3+j*2,'rgba(150,166,157,'+(.18-j*.032)+')');}if(b.type==='med'){var p=iso(x,y,baseh+7);rect(ctx,p.x-13,p.y-4,26,8,'#c7cfc0');rect(ctx,p.x-4,p.y-13,8,26,'#c7cfc0');rect(ctx,p.x-10,p.y-3,20,6,'#a74f43');rect(ctx,p.x-3,p.y-10,6,20,'#a74f43');}if(b.type==='barracks'){cube(x-.6,y-.51,.42,.42,10,'#4e6259',baseh+7);cube(x+.55,y-.45,.43,.42,10,'#4e6259',baseh+7);}}
+if(b.type!=='farm'){
+var roof=baseh+(b.type==='hq'?14:6);
+for(var rr=0;rr<3;rr++){line(ctx,iso(x-b.w*.43,y-b.d*.33+rr*b.d*.23,roof+.1),iso(x+b.w*.43,y-b.d*.33+rr*b.d*.23,roof+.1),'rgba(175,189,176,.25)',1);}
+for(var rr=0;rr<4;rr++){var pv=iso(x+b.w/2+.015,y-b.d*.4+rr*b.d*.24,baseh*.22);line(ctx,{x:pv.x,y:pv.y},{x:pv.x,y:pv.y-8},'rgba(29,40,39,.32)',1);}
+}
+if(l>1){var p=iso(x-b.w/2,y+b.d/2,baseh+5);for(var k=0;k<Math.min(5,l-1);k++)rect(ctx,p.x+k*7,p.y-2,5,4,'#e1c282');}
+}
+function drawBackdrop(t){var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1d3036');g.addColorStop(.24,'#52645e');g.addColorStop(.54,'#2e3e3b');g.addColorStop(1,'#101d20');rect(ctx,0,0,W,H,g);
+var sun=ctx.createRadialGradient(1030,145,5,1030,145,300);sun.addColorStop(0,'rgba(246,192,117,.32)');sun.addColorStop(1,'rgba(246,192,117,0)');rect(ctx,720,0,560,400,sun);
+for(var layer=0;layer<3;layer++){var color=['#405150','#334544','#263a3a'][layer];for(var j=0;j<37;j++){var x=j*40+(layer*13),w=22+noise(j+layer*90)*40,h=18+noise(j+layer*60)*83,base=188+layer*26;rect(ctx,x,base-h,w,h,color);if(j%3===0)rect(ctx,x+w*.4,base-h-13,2,13,color);}}
+rect(ctx,0,201,W,8,'rgba(143,161,146,.1)');}
+function drawBase(t){
+  // The main image always occupies exactly the map hit-area: the same
+  // coordinate mapping works at any widescreen aspect ratio.
+  rect(ctx,0,0,W,H,'#0d1517');
+  if(!imageReady(art.base))return;
+  var im=art.base;
+  if(view==='base'){
+    var inset=(W-1280)/2,x=inset+BASE_MAP.x,y=BASE_MAP.y,w=BASE_MAP.w,h=BASE_MAP.h;
+    var ratio=Math.max(w/im.naturalWidth,h/im.naturalHeight),iw=im.naturalWidth*ratio,ih=im.naturalHeight*ratio;
+    ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.drawImage(im,x+(w-iw)/2,y+(h-ih)/2,iw,ih);ctx.restore();
+  }else{
+    var ratio=Math.max(W/im.naturalWidth,H/im.naturalHeight),iw=im.naturalWidth*ratio,ih=im.naturalHeight*ratio;
+    ctx.drawImage(im,(W-iw)/2,(H-ih)/2,iw,ih);
+  }
+}
+function drawFigure(c,x,y,scale,col,phase,zombie,seed){var frames=zombie?art.enemy[0]:art.hero[(Math.floor(seed||0)+4)%4],im=frames[phase>0?1:0];if(!imageReady(im))return;var h=58*scale,w=h*im.naturalWidth/im.naturalHeight;ellipse(c,x,y,h*.22,h*.075,'rgba(10,18,19,.43)');c.drawImage(im,x-w/2,y-h,w,h);}
+function drawMissionArts(){var start=Math.floor(selectedMission/4)*4;for(var i=start;i<Math.min(MISSIONS.length,start+4);i++){var cn=document.getElementById('missionart'+i);if(!cn)continue;var c=cn.getContext('2d'),w=cn.width,h=cn.height;var map=art.roads[MISSIONS[i].terrain]||art.road;if(imageReady(map)){c.drawImage(map,0,0,w,h);}else rect(c,0,0,w,h,'#354644');
+if(MISSIONS[i].terrain&&art.roads.length<3)rect(c,0,0,w,h,MISSIONS[i].terrain===1?'rgba(75,90,66,.23)':'rgba(119,65,41,.25)');
+for(var j=0;j<5;j++){var im=art.hero[j%4][0];if(imageReady(im)){var sh=66+j%2*13,sw=sh*im.naturalWidth/im.naturalHeight,x=160+j*36,y=h-15-(j%2)*12;ellipse(c,x,y,17,5,'rgba(0,0,0,.35)');c.drawImage(im,x-sw/2,y-sh,sw,sh);}}
+for(var j=0;j<3;j++){var im=j===1?bossFrames(MISSIONS[i].boss)[0]:art.enemy[MISSIONS[i].hard>=1?1:0][0];if(imageReady(im)){var sh=(j===1?91:44),sw=sh*im.naturalWidth/im.naturalHeight,x=170+j*65,y=85+j%2*8;c.drawImage(im,x-sw/2,y-sh,sw,sh);}}
+var f=c.createLinearGradient(0,0,0,h);f.addColorStop(0,'rgba(0,0,0,0)');f.addColorStop(1,'rgba(5,14,16,.48)');rect(c,0,0,w,h,f);}}
+function drawMap(){
+ var cn=document.getElementById('mapcanvas');if(!cn)return;var c=cn.getContext('2d'),w=cn.width,h=cn.height;
+ var g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#1b3939');g.addColorStop(1,'#17282d');rect(c,0,0,w,h,g);
+ for(var j=0;j<39;j++)for(var k=0;k<14;k++){var x=j*32,y=k*31,v=noise(j*23+k*17);rect(c,x+1,y+1,29,28,v>.63?'#354842':'#263936');}
+ c.beginPath();for(var i=0;i<MISSIONS.length;i++){var p=mapCoords(i),x=p.x*w/100,y=p.y*h/100;if(!i)c.moveTo(x,y);else c.lineTo(x,y);}c.strokeStyle='#bba372';c.lineWidth=3;c.setLineDash&&c.setLineDash([6,8]);c.stroke();c.setLineDash&&c.setLineDash([]);
+ for(var i=0;i<MISSIONS.length;i++){var p=mapCoords(i);ellipse(c,p.x*w/100,p.y*h/100,75,30,save.missions[i]?'rgba(118,216,169,.16)':'rgba(208,179,128,.08)');}
+}
+
+function startBattle(index,showcase){selectedMission=index;var m=MISSIONS[index];view='battle';paused=false;modal=false;keys={};resize();battle={mission:index,terrain:m.terrain,difficulty:m.hard,weaponId:save.weaponId,weaponPermanent:save.weaponLevels[save.weaponId],chilled:0,contactCooldown:0,moveV:0,unitTracks:{},supportOrders:{},reactiveThreats:[],cameraMix:0,thirdPerson:false,cameraFollowX:0,cameraCut:0,boostActive:false,weaponMode:"normal",novaEnergy:100,novaNextFire:0,novaLastFire:-10,tapKey:0,tapTime:-10,fireEffects:{},formation:null,showcase:!!showcase,time:0,duration:m.duration,x:-.60,squad:Math.min(12,1+Math.max(0,save.levels[2]-1)+(save.activeHero===0?2:0)),kills:0,enemies:[],gates:[],objects:[],particles:[],shots:[],fire:0,gateCount:0,gateUpgrades:0,volley:0,fireMarks:{},flash:0,notice:'',noticeTime:0,weaponNotice:null,finished:false,bossSpawned:false,bossDefeated:false,boss:null,heal:0,ground:0,stage:0,phaseTime:0,eventIndex:0,plan:operationPlan(index),stageNotice:0,moveDir:0,walkClock:0,lootSteel:0,lootCredits:0,rescued:0,shield:researchLevel(2)*2,losses:0,relays:0,recruited:0,pops:[],arrivals:{},weaponLevel:1,weaponCrates:0,barriers:0,bursts:[],waveCount:0,peakEnemies:0};beginPhase(battle,0);updateOperation(battle,0);updateFormation(battle,0);renderBattleUI();}
+function startBossPractice(index){
+ startBattle(index,true);
+ var b=battle;b.bossPractice=true;b.objects=[];b.gates=[];b.enemies=[];b.shots=[];b.particles=[];b.bursts=[];
+ b.squad=20;b.x=-.14;b.moveV=0;b.shield=4;b.weaponLevel=3;b.relays=5;b.arrivals={};b.supportOrders={};b.unitTracks={};
+ beginPhase(b,2);var phase=b.plan[2];b.phaseTime=phase.min;b.eventIndex=phase.events.length;
+ spawnCampaignBoss(b);b.boss.z=.10;b.boss.x=-.08;
+ for(var j=0;j<6;j++){spawnEnemy();var e=b.enemies[b.enemies.length-1];e.x=[-.63,.61,-.37,.35,-.73,.72][j];e.z=-.21+(j%3)*.10;e.speed=.034;}
+ updateCampaignBoss(b,0);updateBossCamera(b,.25);updateFormation(b,0);renderBattleUI();
+}
+function hudNumber(n){return n<10?'0'+n:String(n);}
+function renderBattleUI(){
+ var b=battle;if(!b)return;resize();
+ ui.innerHTML='<div class="battlehud clean-hud minimal-hud">'+
+ '<div class="hud-identity"><span class="hud-hero">'+HERO[save.activeHero].name+'</span><span id="weapon" class="weaponhud">WAFFE MK I</span><div class="nova-row"><span class="nova-symbol" aria-hidden="true">ϟ</span><span id="nova-charge" class="nova-charge">NOVA 100 %</span></div></div>'+
+ '<div class="hud-counters"><div class="hudstat stat-squad"><b class="green" id="squad">'+hudNumber(b.squad)+'</b><small class="stat-label">TRUPP</small><small id="shield">SCHUTZ 0</small></div><div class="hudstat stat-kills"><b id="kills">'+hudNumber(b.kills)+'</b><small class="stat-label">KILLS</small><small id="loot">BEUTE 0</small></div><div class="hudstat stat-stage"><b class="amber" id="time">1/3</b><small class="stat-label">PHASE</small></div></div>'+
+ '<div class="hudprogress"><span class="hud-mission">'+MISSIONS[b.mission].name+'</span><span id="stage-title">Vorstoß</span><div class="progress"><span id="battleprogress" style="width:0%"></span></div><span class="tiny" id="wave">Verstärkung sichern</span></div></div>'+
+ '<div id="bossbar" class="bossbar hidden"><span id="bossname">BOSS</span><div class="progress"><span id="bosshp"></span></div></div><div id="battlemsg" class="battlemsg"></div>'+
+ '<div id="weapon-announcement" class="weapon-announcement hidden" role="status" aria-live="polite"><div class="weapon-signal" id="weapon-signal">✦</div><div><strong id="weapon-announcement-title"></strong><small id="weapon-announcement-detail"></small></div></div>'+
+ '<button id="touch-left" aria-label="Nach links" class="touch left">◀</button><button id="touch-right" aria-label="Nach rechts" class="touch right">▶</button><div class="weapon-pad"><button id="nova-up" data-action="weapon-up-tap" aria-label="Zweimal für Nova drücken">▲ NOVA<small>2× tippen</small></button><button id="nova-down" data-action="weapon-down-tap" aria-label="Zweimal für Standardwaffe drücken">▼ NORMAL<small>2× tippen</small></button><button class="touch-pause" id="touch-pause" data-action="pause" aria-label="Pause">Ⅱ</button></div>';
+ bindTouch('touch-left',37);bindTouch('touch-right',39);updateBattleUI();
+}
+function bindTouch(id,key){var e=document.getElementById(id);if(!e)return;function down(ev){ev.preventDefault();keys[key]=true;}function up(ev){if(ev)ev.preventDefault();keys[key]=false;}e.addEventListener('touchstart',down);e.addEventListener('touchend',up);e.addEventListener('touchcancel',up);e.addEventListener('mousedown',down);e.addEventListener('mouseup',up);e.addEventListener('mouseleave',up);}
+function updateBattleUI(){if(!battle)return;var b=battle,e=document.getElementById('squad');if(!e)return;var p=b.plan[b.stage];e.textContent=hudNumber(b.squad);var wh=document.getElementById('weapon');wh.textContent=b.weaponMode==='nova'?'NOVA-IMPULS':b.boostActive?'OVERDRIVE · BOSSWAFFE':WEAPONS[b.weaponId].name+' '+weaponMark(b.weaponLevel);wh.className='weaponhud'+(b.weaponMode==='nova'?' nova-active':b.boostActive?' boosted':'');
+var charge=document.getElementById('nova-charge');if(charge)charge.textContent='NOVA '+Math.floor(b.novaEnergy)+' %';
+var up=document.getElementById('nova-up'),down=document.getElementById('nova-down');if(up)up.className=b.weaponMode==='nova'?'selected':'';if(down)down.className=b.weaponMode==='normal'?'normal-selected':'';document.getElementById('kills').textContent=hudNumber(b.kills);document.getElementById('shield').textContent='SCHUTZ '+b.shield;document.getElementById('loot').textContent='BEUTE '+b.lootSteel;document.getElementById('time').textContent=(b.stage+1)+'/3';document.getElementById('stage-title').textContent=p.name;document.getElementById('battleprogress').style.width=clamp((b.stage+Math.min(.97,b.phaseTime/p.estimate))/3*100,0,100)+'%';document.getElementById('wave').textContent=b.stage===0?'DEPOTS '+b.relays+' / 5':b.boss?(b.boss.engaged?'BOSS AKTIV':'BOSS · SCHILD AKTIV'):p.goal;var announcement=b.weaponNotice&&b.time<b.weaponNotice.until,bm=document.getElementById('battlemsg');
+bm.textContent=!announcement&&b.noticeTime>0?b.notice:'';
+bm.className='battlemsg'+(b.boss?' with-boss':'')+(bm.textContent?'':' hidden');
+var wnotice=document.getElementById('weapon-announcement');
+if(wnotice){
+ wnotice.className='weapon-announcement'+(announcement?' '+b.weaponNotice.mode+(b.boss?' with-boss':''):' hidden');
+ if(announcement){
+ var title=document.getElementById('weapon-announcement-title'),detail=document.getElementById('weapon-announcement-detail'),signal=document.getElementById('weapon-signal');
+ if(title.textContent!==b.weaponNotice.title)title.textContent=b.weaponNotice.title;
+ if(detail.textContent!==b.weaponNotice.detail)detail.textContent=b.weaponNotice.detail;
+ signal.textContent=b.weaponNotice.mode==='nova'?'✦':b.weaponNotice.mode==='warning'?'!':'✓';
+ }
+}
+var bar=document.getElementById('bossbar');bar.className='bossbar'+(b.boss?(b.boss.engaged?' boss-engaged':''):' hidden');if(b.boss){var e=b.boss;document.getElementById('bossname').textContent=e.name.toUpperCase()+(!e.engaged?' · ENERGIESCHILD':e.armor>0?' · PANZER '+Math.ceil(e.armor):'');document.getElementById('bosshp').style.width=Math.max(0,(e.hp+e.armor)/(e.max+e.maxArmor)*100)+'%';}}
+function notice(msg){battle.notice=msg;battle.noticeTime=2.1;}
+function pauseBattle(){if(!battle||battle.finished||paused)return;paused=true;modal=true;keys={};battle.moveDir=0;battle.moveV=0;for(var k in battle.unitTracks)battle.unitTracks[k].walking=false;showModal('EINSATZ PAUSIERT','Deine Einheit wartet auf den nächsten Befehl.','<button id="resume" class="action" data-focus="1" data-action="resume">WEITERSPIELEN</button><button id="abort" class="action alt" data-focus="1" data-action="abort">ABBRECHEN</button>','resume');}
+function showModal(title,body,buttons,focus,reward){var old=document.getElementById('overlay');if(old)old.parentNode.removeChild(old);var el=document.createElement('div');el.className='overlay';el.id='overlay';el.innerHTML='<div class="modal"><div class="eyebrow">AFTER ZERO</div><h1>'+title+'</h1><p>'+body+'</p>'+(reward||'')+'<div class="buttonrow">'+buttons+'</div></div>';ui.appendChild(el);setFocus(focus);}
+function finish(win){
+ var b=battle;if(!b||b.finished)return;b.finished=true;paused=true;modal=true;keys={};b.moveDir=0;b.moveV=0;for(var k in b.unitTracks)b.unitTracks[k].walking=false;var m=MISSIONS[b.mission],backLabel=b.showcase?'NEUE HELDIN WÄHLEN':'ZUR BASIS';
+ var backButton='<button id="return" class="action alt" data-focus="1" data-action="return">'+backLabel+'</button>';
+ if(win){
+   var challenge=missionChallenge(b.mission,b),stars=1+(challenge.ok?1:0)+(b.squad>=12&&b.losses<=(b.difficulty>=3?5:8)?1:0);
+   if(b.showcase){showModal('TRAINING BESTANDEN','Sehr gut! '+b.kills+' Gegner besiegt · '+b.squad+' Soldaten überlebt.<br>Training verbraucht nichts, schaltet aber keine Einsätze frei.',backButton+'<button id="retry" class="action" data-focus="1" data-action="retry">NOCH EINMAL</button>','return','<div class="result-stars">'+starsText(stars)+'</div>');return;}
+   var first=save.missions[b.mission]===0,steel=m.steel+b.lootSteel,credits=m.credits+b.lootCredits+(first?40:0),xp=70+b.mission*4+stars*25+(first?80:0),rank=playerRank();
+   save.steel+=steel;save.food+=m.food;save.credits+=credits;save.xp+=xp;save.totalKills+=b.kills;
+   save.wins++;save.missions[b.mission]++;save.missionStars[b.mission]=Math.max(save.missionStars[b.mission],stars);
+   if(!save.bestTimes[b.mission]||b.time<save.bestTimes[b.mission])save.bestTimes[b.mission]=b.time;
+   save.bestSquads[b.mission]=Math.max(save.bestSquads[b.mission],b.squad);
+   save.unlocked=Math.min(MISSIONS.length-1,Math.max(save.unlocked,b.mission+1));syncDaily();save.daily.wins++;persist();
+   var reward='<div class="result-stars">'+starsText(stars)+'</div><div class="reward"><span>+'+steel+' Stahl</span><span>+'+credits+' C</span><span>+'+xp+' EP</span></div>';
+   var msg=BOSS_NAMES[m.boss]+' besiegt. '+b.kills+' Gegner eliminiert · '+b.squad+' Soldaten überlebt.<br>'+ (challenge.ok?'★ Bonusziel erreicht: ':'Bonusziel: ')+challenge.label+'<br>'+(first?'Erstabschlussbonus · ': '')+'Bestzeit '+Math.round(save.bestTimes[b.mission])+' s · '+(playerRank()>rank?'NEUER RANG '+playerRank():'Rang '+playerRank())+(dailyReady()?' · Tagesauftrag bereit!':'');
+   beep(740,.25,.08);showModal(b.mission===MISSIONS.length-1?'OMEGA GESICHERT':'EINSATZ GESICHERT',msg,backButton+'<button id="next" class="action" data-focus="1" data-action="next">WEITERE EINSÄTZE</button>','return',reward);
+ }else{beep(130,.4,.08);showModal('EINSATZ GESCHEITERT',(b.failReason||'Deine Einheit wurde überwältigt.')+'<br>Stärke deine Basis oder versuche es erneut.',backButton+'<button id="retry" class="action" data-focus="1" data-action="retry">ERNEUT VERSUCHEN</button>','retry');}
+}
+
+function addParticles(x,z,col,n){var p=roadPoint(x,z);for(var i=0;i<n;i++)if(battle.particles.length<200)battle.particles.push({x:p.x,y:p.y-49*p.scale,vx:rnd(-90,90),vy:rnd(-100,15),life:rnd(.18,.5),color:col,size:rnd(1.5,4)});}
+/* The field uses a perspective warp in boss mode. The original sprites are scaled,
+   never stretched; the road and all world-space objects share the same projection. */
+/* V18: fixed, straight, ground-level perspective for boss combat.
+   All actors and shots use a single projective depth transform. The normal
+   overview remains untouched. The background never receives a vertical warp. */
+function cameraMix(){return battle?battle.cameraMix||0:0;}
+function bossThirdPerson(){return !!(battle&&battle.thirdPerson);}
+function rawRoadY(z){var p=clamp(z,-.80,1.12),e=p*.94+p*p*.06;return 168+450*e;}
+function overviewRoadHalf(z){var p=clamp(z,-.80,1.12),e=p*.94+p*p*.06,m=battle?battle.terrain:0;return Math.max(75,m===1?184+166*e:m===2?221+169*e:300+105*e)*(W/1280);}
+function bossHorizon(){return [224,253,252][battle?battle.terrain:0]||248;}
+function bossDepth(z){return Math.max(.23,.40+( .985-clamp(z,-1.7,1.15))*1.13);}
+function bossGroundY(z){var h=bossHorizon();return h+(650-h)*.40/bossDepth(z);}
+function bossRoadSlope(){return 1.85*W/1280;}
+function roadHalf(z){return bossThirdPerson()?bossRoadSlope()*(bossGroundY(z)-bossHorizon()):overviewRoadHalf(z);}
+function roadPoint(x,z){
+ if(bossThirdPerson()){
+   var y=bossGroundY(z),follow=battle.cameraFollowX||0;
+   return{x:W/2+(x-follow)*roadHalf(z),y:y,scale:1.40/bossDepth(z)};
+ }
+ var p=clamp(z,-.80,1.12),e=p*.94+p*p*.06;
+ return{x:W/2+x*overviewRoadHalf(p),y:rawRoadY(p),scale:Math.max(.49,.76+.25*e)};
+}
+function updateBossCamera(b,dt){
+ var desired=b.boss&&b.boss.z>-.30?1:0,old=b.cameraMix||0,
+     ready=!!(art.bossRoads&&imageReady(art.bossRoads[b.terrain])),behind=!!(desired&&ready);
+ b.cameraMix=old+(desired-old)*(1-Math.exp(-dt*3.1));
+ if(Math.abs(desired-b.cameraMix)<.004)b.cameraMix=desired;
+ if(b.thirdPerson!==behind){
+   b.thirdPerson=behind;b.cameraCut=.22;b.cameraFollowX=behind?clamp(b.x*.45,-.20,.20):0;
+   b.particles=[];b.bursts=[];
+ }else b.cameraCut=Math.max(0,(b.cameraCut||0)-dt);
+ if(behind){var goal=clamp(b.x*.45,-.20,.20);b.cameraFollowX+=(goal-b.cameraFollowX)*(1-Math.exp(-dt*6.2));}
+}
+function bossBaseHeight(e){return e.bossType==='omega'?207:e.bossType==='titan'?183:e.bossType==='panzer'?178:168;}
+function bossDisplayHeight(e,p){
+ var h=bossBaseHeight(e)*p.scale*(bossThirdPerson()?1.24:1);
+ return bossThirdPerson()?Math.min(h,Math.max(120,p.y-142)):h;
+}
+function drawBossPanorama(im,dw,dh,drift){ctx.drawImage(im,(W-dw)/2+drift,(H-dh)/2,dw,dh);}
+function drawThirdPersonRoad(b){
+ var im=art.bossRoads[b.terrain],dw=W*1.32,h=bossHorizon(),shear=-(b.cameraFollowX||0)*bossRoadSlope();
+ // Affine lateral adjustment about the fixed vanishing point. Straight
+ // road edges and the center stripe remain straight at every player X.
+ ctx.save();ctx.transform(1,0,shear,1,-shear*h,0);ctx.drawImage(im,(W-dw)/2,0,dw,H);ctx.restore();
+}
+function bossInSight(b){return !!(b.boss&&b.boss.engaged&&Math.abs(b.boss.x-b.x)<.29);}
+function drawBossAim(b){
+ var e=b.boss;if(!e||!e.engaged||!bossThirdPerson())return;
+ var p=roadPoint(e.x,e.z),h=bossDisplayHeight(e,p),cy=p.y-h*.55,cx=p.x;
+ if(cy<96)return;
+ var r=clamp(h*.19,22,53),locked=bossInSight(b),col=locked?'#8ff5e7':'#ffc784';
+ ctx.save();ctx.globalAlpha=.94;ctx.strokeStyle=col;ctx.lineWidth=2;ctx.shadowColor=locked?'#32d5cb':'#b7772e';ctx.shadowBlur=6;
+ ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0;
+ var h1=r*.64;
+ ctx.beginPath();ctx.moveTo(cx-r-8,cy);ctx.lineTo(cx-r+5,cy);ctx.moveTo(cx+r-5,cy);ctx.lineTo(cx+r+8,cy);ctx.moveTo(cx,cy-r-8);ctx.lineTo(cx,cy-r+5);ctx.moveTo(cx,cy+r-5);ctx.lineTo(cx,cy+r+8);ctx.stroke();
+ ctx.fillStyle=col;ctx.beginPath();ctx.arc(cx,cy,locked?3:2,0,Math.PI*2);ctx.fill();
+ 
+ ctx.restore();
+}
+
+function spawnEnemy(){var b=battle,hard=b.difficulty;var x=rnd(-.82,.82),speed=rnd(.056,.079)+hard*.004+b.time*.00010,kind=Math.random()<.14+hard*.08?1:0;var hp=(kind?5:2)+hard;b.enemies.push({x:x,z:rnd(-.46,-.43),hp:hp,max:hp,speed:speed*(kind ? .78 : 1),kind:kind,seed:Math.random()*40});}
+/* V3 combat pipeline: actual flight, wall collision, per-weapon flash. */
+/* V9 uses continuous physical positions rather than rebuilding visible troop coordinates on every draw. */
+/* A few independent support fighters take short, staggered cover positions.
+   They remain members of the player's squad; the leader is always controlled by the player. */
+/* Reactive fireteams: support fighters reconsider threats independently. Nearby enemies
+   take priority over distant targets. The leader never receives an AI movement order. */
+/* Each ally has its own persistent road post and tactical orders.
+   No ally destination depends on the leader's X position. */
+function fieldPost(j){
+ var lanes=[-.48,.48,-.17,.17,-.72,.72,-.34,.34,0];
+ var row=Math.floor(j/lanes.length),col=j%lanes.length;
+ return{x:clamp(lanes[col]+(row%2===1?(col%2===0 ? .045:-.045):0),-.84,.84),z:.805-row*.052-(col%3)*.035};
+}
+function liveTarget(b,e){
+ return !!(e&&enemyOnRoad(e)&&((e===b.boss&&e.engaged)||b.enemies.indexOf(e)>=0));
+}
+function supportOrder(b,j,post){
+ var key='u'+j,orders=b.supportOrders||(b.supportOrders={}),o=orders[key],tr=b.unitTracks[key];
+ if(b.arrivals[key]){if(o)delete orders[key];return null;}
+ if(!o)o=orders[key]={target:null,next:b.time+.035+(j%8)*.038};
+ var sx=tr?tr.x:post.x,sz=tr?tr.z:post.z,old=o.target;
+ if(old&&(!liveTarget(b,old)||old.z>.93)){o.target=null;o.next=b.time;}
+ if(b.time>=o.next){
+   var threats=b.reactiveThreats||b.enemies,best=1e9,target=null;
+   if(o.target)o.target.aiClaims=Math.max(0,(o.target.aiClaims||0)-1);
+   for(var k=0;k<threats.length;k++){
+     var e=threats[k],dx=Math.abs(e.x-sx),gap=sz-e.z,near=gap<.24&&gap>-.08&&dx<.30;
+     if(e.z>.93||!enemyOnRoad(e))continue;
+     // Pick local danger first, distribute independent firing positions, retain a viable order.
+     var score=dx*.68+Math.abs(gap)*.24+Math.abs(e.x-post.x)*.24+(e===b.boss ? .10:0);
+     score+=(e.aiClaims||0)*(e===b.boss ? .018:near ? .055:.12)-(near ? .48:0)-(e===o.target ? .11:0);
+     if(score<best){best=score;target=e;}
+   }
+   o.target=target;
+   if(target)target.aiClaims=(target.aiClaims||0)+1;
+   o.next=b.time+.19+(j%7)*.043;
+ }
+ if(!o.target)return null;
+ var e=o.target,gap=sz-e.z,offset=((j%5)-2)*.072,offsetZ=(Math.floor(j/5)%4)*.042;
+ var close=gap<.17&&gap>-.08&&Math.abs(e.x-sx)<.27;
+ var x=clamp(e.x+offset+(post.x-e.x)*.17,-.86,.86);
+ if(bossThirdPerson()&&e===b.boss){
+   var flank=post.x<-.04?-1:post.x>.04?1:(j%2?1:-1);
+   x=clamp(flank*(.42+(j%4)*.105)+e.x*.12,-.84,.84);
+ }else if(bossThirdPerson()&&Math.abs(x)<.23&&!close){
+   var flank=post.x<0?-1:post.x>0?1:(j%2?1:-1);
+   x=flank*(.24+(j%3)*.055);
+ }
+ // Keep a useful firing distance; don't run directly into an advancing enemy.
+ var z=clamp(Math.max(e.z+.19+offsetZ,post.z-.15),.40,.94);
+ if(close){
+   var side=sx>e.x?1:sx<e.x?-1:(j%2?1:-1);
+   if(e.x+side*.20>.86||e.x+side*.20<-.86)side=-side;
+   x=clamp(e.x+side*(.14+(j%3)*.035),-.86,.86);
+   z=clamp(Math.max(sz+.04,e.z+.17),.43,.94);
+ }
+ return{x:x,z:z,target:e,urgent:gap<.28&&Math.abs(e.x-sx)<.40,evading:close};
+}
+function formationTargets(b){
+ var count=Math.min(48,b.squad),others=Math.max(0,count-1),out=[];
+ var leaderType=save.activeHero,team=leaderType>=4?[4,5,6].filter(function(i){return i!==leaderType;}):[];
+ var bossWarn=b.boss&&b.boss.warn>0?b.boss:null;
+ b.reactiveThreats=b.enemies.filter(enemyOnRoad);
+ if(b.reactiveThreats.length>30)b.reactiveThreats.sort(function(a,b){return b.z-a.z;}).splice(30);
+ if(b.boss&&b.boss.engaged&&enemyOnRoad(b.boss))b.reactiveThreats.push(b.boss);
+ for(var k=0;k<b.reactiveThreats.length;k++)b.reactiveThreats[k].aiClaims=0;
+ for(var id in b.supportOrders){
+   var order=b.supportOrders[id];if(+id.slice(1)>=others){delete b.supportOrders[id];continue;}
+   if(liveTarget(b,order.target))order.target.aiClaims=(order.target.aiClaims||0)+1;
+ }
+ for(var j=0;j<others;j++){
+   var post=fieldPost(j),order=supportOrder(b,j,post),x=order?order.x:post.x,z=order?order.z:post.z,evade=false;
+   var track=b.unitTracks['u'+j];
+   if(track&&track.retreatUntil>b.time){x=track.retreatX;z=track.retreatZ;evade=true;}
+
+   // Gates never pull the team back to the leader. Boss telegraphs do make
+   // individual fighters leave the dangerous lane.
+   if(bossWarn&&!b.arrivals['u'+j]){
+     var r=bossAttackRadius(bossWarn);
+     var tr=b.unitTracks['u'+j],sx=tr?tr.x:x;
+     if(Math.abs(sx-bossWarn.targetX)<r+.09||Math.abs(x-bossWarn.targetX)<r+.07){
+       var side=sx>=bossWarn.targetX?1:-1,goal=bossWarn.targetX+side*(r+.10+(j%3)*.032);
+       if(goal>.86||goal<-.86)goal=bossWarn.targetX-side*(r+.10+(j%3)*.032);
+       x=clamp(goal,-.86,.86);evade=true;
+     }
+   }
+   out.push({kind:'ally',x:x,z:z,type:leaderType>=4?(j<team.length?team[j]:(j-team.length)%4):(leaderType+1+j%3)%4,id:j,lead:false,key:'u'+j,support:!!order,supportTarget:order?order.target:null,urgent:!!(order&&order.urgent),evading:evade||!!(order&&order.evading)});
+ }
+ if(count>0)out.push({kind:'ally',z:.985,x:b.x,type:leaderType,id:0,lead:true,key:'lead'});
+ return out;
+}
+/* Incoming enemies steer toward the nearest defender rather than following
+   the leader wherever she goes. They can make contact with independent troops. */
+function enemyDefender(b,e){
+ var units=b.formation||[],target=null,best=1e9;
+ for(var i=0;i<units.length;i++){
+   var u=units[i],dz=u.z-e.z;
+   if(u.arriving||dz<-.025)continue;
+   var x=u.lead?b.x:u.x,score=Math.abs(x-e.x)+dz*.38;
+   if(score<best){best=score;target=u;}
+ }
+ return target?(target.lead?b.x:target.x):b.x;
+}
+function enemyContact(b,e,oldZ){
+ var units=b.formation||[],best=null,dist=1e9,reach=e.kind ? .085:.067;
+ for(var i=0;i<units.length;i++){
+   var u=units[i];if(u.arriving)continue;
+   var x=u.lead?b.x:u.x,dx=Math.abs(e.x-x);
+   if(dx>reach+(u.lead ? .025:0)||e.z<u.z-.027||oldZ>u.z+.025)continue;
+   if(dx<dist){dist=dx;best=u;}
+ }
+ return best;
+}
+
+function updateFormation(b,dt){
+ var target=formationTargets(b),tracks=b.unitTracks||(b.unitTracks={}),out=[],live={};
+ for(var i=0;i<target.length;i++){
+   var u=target[i];applyArrival(b,u);var tr=tracks[u.key],tx=u.x,tz=u.z;
+   if(!tr)tr=tracks[u.key]={x:tx,z:tz,walkClock:0,walking:false,dir:1};
+   var ox=tr.x,oz=tr.z;
+   if(u.arriving){tr.x=tx;tr.z=tz;}
+   else if(u.lead){tr.x=tx;tr.z=tz;}
+   else{
+     // Soldiers follow smoothly; widening or shrinking the formation does not teleport them.
+     var gap=Math.abs(tx-tr.x),rate=u.evading?8.2:u.urgent?6.6:u.support?5.0:6.0+(u.id%5)*.65;
+     var f=1-Math.exp(-dt*rate),maxX=(u.evading ? .82:u.urgent ? .66:u.support&&gap<.38 ? .52+(u.id%3)*.05:.73+(u.id%4)*.035)*dt,maxZ=(u.evading ? .24:u.support ? .18:.30)*dt;
+     tr.x+=clamp((tx-tr.x)*f,-maxX,maxX);
+     tr.z+=clamp((tz-tr.z)*f,-maxZ,maxZ);
+     if(Math.abs(tx-tr.x)<.0015)tr.x=tx;if(Math.abs(tz-tr.z)<.0015)tr.z=tz;
+   }
+   var dx=tr.x-ox,dz=tr.z-oz,dist=Math.sqrt(dx*dx+dz*dz);
+   tr.walking=dt>0&&dist/dt>.025;
+   if(tr.walking){tr.dir=Math.abs(dx)>.0005?(dx<0?-1:1):(u.travelDir||tr.dir);tr.walkClock+=dt; }
+   else tr.walkClock=0;
+   u.x=tr.x;u.z=tr.z;u.walking=tr.walking;u.walkClock=tr.walkClock;u.travelDir=tr.dir;
+   live[u.key]=true;out.push(u);
+ }
+ for(var k in tracks)if(Object.prototype.hasOwnProperty.call(tracks,k)&&!live[k])delete tracks[k];
+ b.formation=out;
+}
+function squadFormation(b){
+ if(!b.formation)updateFormation(b,0);
+ return b.formation;
+}
+function steerSquad(b,dt){
+ var input=(keys[39]?1:0)-(keys[37]?1:0),old=b.x;
+ var desired=input*.66*(b.chilled>0 ? .57:1),accel=input?2.10:5.6;
+ b.moveV+=clamp(desired-b.moveV,-accel*dt,accel*dt);
+ if(!input&&Math.abs(b.moveV)<.025)b.moveV=0;
+ b.x=clamp(b.x+b.moveV*dt,-.81,.81);
+ if((b.x<=-.81&&b.moveV<0)||(b.x>=.81&&b.moveV>0))b.moveV=0;
+ b.moveDir=Math.abs(b.x-old)>.00001?(b.x>old?1:-1):0;
+ if(b.moveDir)b.walkClock+=dt;else b.walkClock=0;
+}
+
+function unitHeight(o){var h=(o.lead?(o.type>=4?91:82):(o.type>=4?80:63))*(o.type===2?1.07:1);return bossThirdPerson()&&!o.lead?h*.85:h;}
+
+function unitPose(o){
+  var b=battle,type=o.type,tr=b&&b.unitTracks[o.key],moving=tr?tr.walking:!!o.walking,clock=tr?tr.walkClock:(o.walkClock||0),dir=tr?tr.dir:(o.travelDir||1),phase=moving?Math.floor(clock*3.55+o.id*.16)%2:0,im,meta;
+  if(!moving||phase===0){im=art.idle[type];meta=ART_DATA.muzzles.idle[type];}
+  else if(type>=4){var side=dir<0?0:1;im=art.strafe[type-4][side];meta=ART_DATA.muzzles.strafe[type-4][side];}
+  else {var f=Math.floor(clock*2.4+o.id*.31)%2;im=art.hero[type][f];meta=[ [.085,.96],[.074,.96],[.095,.96],[.082,.96] ][type];}
+  if(!imageReady(im)){im=art.hero[type][0];meta=meta||[.10,.96];}
+  return {image:im,meta:meta||[.10,.96],moving:!!moving};
+}
+function gunPoint(o,t){var p=roadPoint(o.x,o.z),h=unitHeight(o)*p.scale,pose=unitPose(o),offset=pose.meta[0]*h;
+  var recoil=battle?Math.max(0,(battle.fireMarks[o.key]||0)-battle.time)*25:0,mult=1-recoil*.0025,alt=unitHeight(o)*pose.meta[1]*mult;
+  return {x:p.x+offset,y:p.y-alt*p.scale,h:alt,worldX:o.x+offset/roadHalf(o.z)};
+}
+function drawUnit(o,t){
+  var b=battle,p=roadPoint(o.x,o.z),h=unitHeight(o)*p.scale,pose=unitPose(o),im=pose.image;if(!imageReady(im))return;
+  var w=h*im.naturalWidth/im.naturalHeight,recoil=Math.max(0,(b.fireMarks[o.key]||0)-b.time)*25;
+  if(o.arriving){ellipse(ctx,p.x,p.y+1,h*.28,h*.10,'rgba(112,245,194,.25)');}
+  if(o.lead&&!bossThirdPerson()){ellipse(ctx,p.x,p.y+1,h*.35,h*.12,'rgba(90,229,199,.20)');ctx.strokeStyle='rgba(137,255,225,.89)';ctx.lineWidth=2;ctx.beginPath();if(ctx.ellipse)ctx.ellipse(p.x,p.y+1,h*.34,h*.11,0,0,Math.PI*2);else{ctx.save();ctx.translate(p.x,p.y+1);ctx.scale(h*.34,h*.11);ctx.arc(0,0,1,0,Math.PI*2);ctx.restore();}ctx.stroke();}
+  ellipse(ctx,p.x+h*.065,p.y+3,h*.24,h*.092,'rgba(24,30,30,.28)');ellipse(ctx,p.x,p.y+1,h*.19,h*.060,'rgba(10,18,19,.43)');
+  /* The feet are fixed; slight firing compression pivots around the feet. */
+  ctx.save();ctx.translate(p.x,p.y);ctx.scale(1,1-recoil*.0025);ctx.drawImage(im,-w/2,-h,w,h);ctx.restore();drawMuzzle(o,t);
+}
+function drawObject(o){
+  if(o.broke)return;if(o.type==='relay'){drawRelay(o);return;}if(o.type==='weapon'){drawWeaponCrate(o);return;}var p=roadPoint(o.x,o.z),kind=o.type==='supply'?0:o.type==='rescue'?1:o.type==='shield'?2:3,im=art.props[kind],h=(o.type==='barrier'?82:72)*p.scale,w;
+  if(imageReady(im)){w=h*im.naturalWidth/im.naturalHeight;ellipse(ctx,p.x,p.y+1,w*.44,h*.12,'rgba(14,20,20,.43)');ctx.drawImage(im,p.x-w/2,p.y-h,w,h);}
+  else{w=104*p.scale;rect(ctx,p.x-w/2,p.y-h,w,h,'#4e6160');}
+  var col=objectColor(o.type),ww=Math.max(35,Math.min(120,w*.75)),yy=p.y-h-14*p.scale;
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+Math.max(11,17*p.scale)+'px Arial';ctx.lineWidth=3;ctx.strokeStyle='rgba(10,20,22,.95)';ctx.strokeText(objectLabel(o.type),p.x,yy-9*p.scale);ctx.fillStyle=col;ctx.fillText(objectLabel(o.type),p.x,yy-9*p.scale);
+  rect(ctx,p.x-ww/2,yy,ww,6,'rgba(10,18,20,.90)');rect(ctx,p.x-ww/2,yy,ww*clamp(o.hp/o.max,0,1),6,col);
+  if(o.flash>0){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.strokeRect(p.x-w/2,p.y-h,w,h);}
+  ctx.restore();
+}
+
+function gateOption(n,m){return{add:n,mult:m||0,charge:0,hits:0,flash:0,pop:0};}
+function gateLabel(o){return o.mult?'×'+o.mult:(o.add>0?'+'+o.add:o.add<0?'−'+Math.abs(o.add):'0');}
+function gateThreshold(o){return o.need||(o.mult?54:15);}
+function gateMaxed(o){return o.mult?o.mult>=3:o.add>=20;}
+function addImpact(px,py,col,n){var b=battle;if(!b)return;n=Math.min(n,Math.max(0,200-b.particles.length));for(var k=0;k<n;k++)b.particles.push({x:px,y:py,vx:rnd(-105,105),vy:rnd(-105,35),life:rnd(.12,.34),color:col,size:rnd(1.2,3.8)});}
+function hitGate(g,side,shot){
+  var b=battle,o=side===0?g.left:g.right;if(g.used)return;
+  o.hits++;o.flash=.12;if(!gateMaxed(o))o.charge++;
+  var pts=shotScreen(shot),col=o.add>=0||o.mult?'#bcffe5':'#ffd7bc';addImpact(pts.x,pts.y,col,3);
+  if(o.charge>=gateThreshold(o)){
+    o.charge=0;var before=gateLabel(o);
+    if(o.mult){o.mult=Math.min(3,o.mult+1);}else{o.add=Math.min(20,o.add+1);}
+    if(gateLabel(o)!==before){o.pop=.38;b.gateUpgrades++;addImpact(pts.x,pts.y,'#fff4c2',10);}
+  }
+}
+function gunSound(){
+  if(!save.sound)return;
+  try{
+    var Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;if(!AC)AC=new Audio();if(AC.state==='suspended'&&AC.resume)AC.resume();
+    if(!gunSound.sample){var n=Math.floor(AC.sampleRate*.075),buf=AC.createBuffer(1,n,AC.sampleRate),d=buf.getChannelData(0);for(var i=0;i<n;i++){var t=i/n;d[i]=(Math.random()*2-1)*Math.pow(1-t,4);if(i<AC.sampleRate*.013)d[i]+=.45*Math.sin(i*.065)*Math.pow(1-t,8);}gunSound.sample=buf;}
+    var src=AC.createBufferSource(),gain=AC.createGain(),now=AC.currentTime;src.buffer=gunSound.sample;src.playbackRate.value=.92+Math.random()*.17;gain.gain.setValueAtTime(.055,now);gain.gain.exponentialRampToValueAtTime(.002,now+.071);src.connect(gain);gain.connect(AC.destination);src.start(now);
+  }catch(e){}
+}
+var SHOT_END_Z=-.52;
+function enemyOnRoad(e){return rawRoadY(e.z)>=6;}
+/* Double-tap weapon controls shared by TV remote, keyboard and touch buttons. */
+function announceWeapon(b,mode,title,detail){
+ b.weaponNotice={mode:mode,title:title,detail:detail,until:b.time+2.6};
+ updateBattleUI();
+}
+function setWeaponMode(b,mode,quiet){
+ if(!b||b.finished)return false;
+ if(mode==='nova'&&b.novaEnergy<novaCost()){
+   if(!quiet)announceWeapon(b,'warning','NOVA WIRD GELADEN',Math.floor(b.novaEnergy)+' % Energie · bitte warten');
+   return false;
+ }
+ var changed=b.weaponMode!==mode;
+ b.weaponMode=mode;b.boostActive=mode==='overdrive';
+ if(mode==='nova'&&changed)b.novaNextFire=b.time;
+ // Even a repeated explicit double press gives a clear confirmation,
+ // but it never resets the firing cooldown.
+ if(!quiet){
+   if(mode==='nova')announceWeapon(b,'nova','NOVA-WAFFE AKTIVIERT','Spezialwaffe · 3,8× Schaden pro Treffer');
+   else if(mode==='normal')announceWeapon(b,'normal','STANDARDWAFFE AKTIVIERT',WEAPONS[b.weaponId].name+' '+weaponMark(b.weaponLevel));
+   else announceWeapon(b,'overdrive','OVERDRIVE AKTIVIERT','Verstärkte Bosswaffe');
+   beep(mode==='nova'?1050:640,.12,.07);
+ }
+ return true;
+}
+function weaponTap(b,key){
+ if(!b||b.finished||paused||modal)return;
+ if(b.tapKey===key&&b.time-b.tapTime<=.68){
+   b.tapKey=0;b.tapTime=-10;
+   setWeaponMode(b,key===38?'nova':'normal',false);
+ }else{b.tapKey=key;b.tapTime=b.time;}
+}
+function updateNova(b,dt){
+ if(b.time-b.novaLastFire>.70)b.novaEnergy=Math.min(100,b.novaEnergy+dt*(b.weaponMode==='nova'?8:15)*novaRate());
+}
+function gateInRange(b,x,z){
+ var best=null;
+ if(Math.abs(x)>=.98)return null;
+ for(var i=0;i<b.gates.length;i++){var g=b.gates[i];if(!g.used&&g.z<z-.012&&g.z>=0&&(!best||g.z>best.z))best=g;}
+ return best;
+}
+function targetCanBeHit(e,x,z,slope){
+ if(!e||e.z>=z+.008)return false;
+ var radius=e.type ? .18:e.kind===2 ? .22:e.kind===1 ? .105:.09;
+ var gap=Math.max(.015,z-e.z),limit=radius+gap*(e.type==='relay' ? .90:slope);
+ return Math.abs(e.x-x)<=limit+.012;
+}
+function nearestAhead(b,x,z,independent){
+ var target=null,best=1e9,gate=gateInRange(b,x,z),slope=independent ? .48:.40;
+ if(b.stage===0&&b.x<-.13&&!independent){
+   var relay=null;
+   for(var k=0;k<b.objects.length;k++){var r=b.objects[k];if(r.type==='relay'&&!r.broke&&Math.abs(r.x-x)<.42&&targetCanBeHit(r,x,z,slope)&&(!relay||r.z>relay.z))relay=r;}
+   if(relay)return relay;
+ }
+ for(var j=0;j<b.objects.length;j++){
+   var o=b.objects[j],dx=Math.abs(o.x-x);
+   if(!o.broke&&dx<.23&&targetCanBeHit(o,x,z,slope)){var score=dx*1.6+(z-o.z)*.18;if(score<best){best=score;target=o;}}
+ }
+ for(var i=0;i<b.enemies.length;i++){
+   var e=b.enemies[i],dx=Math.abs(e.x-x);
+   if(enemyOnRoad(e)&&dx<(independent ? .26:.22)&&targetCanBeHit(e,x,z,slope)){var score=dx*1.8+(z-e.z)*.18;if(score<best){best=score;target=e;}}
+ }
+ if(b.boss&&b.boss.engaged&&enemyOnRoad(b.boss)&&Math.abs(b.boss.x-x)<(independent&&bossThirdPerson()?.84:.29)&&targetCanBeHit(b.boss,x,z,independent&&bossThirdPerson()?.95:.46)){
+   var score=Math.abs(b.boss.x-x)*1.5+(z-b.boss.z)*.18;if(score<best)target=b.boss;
+ }
+ return target;
+}
+function fireVolley(b){
+ var units=squadFormation(b).filter(function(o){return !o.arriving;});if(!units.length)return;
+ var count=Math.min(8,Math.max(1,Math.ceil(units.length/2))),lead=units[units.length-1],chosen=[lead],others=units.length-1,fired=false;
+ var guards=units.filter(function(u){return !u.lead&&u.support&&u.supportTarget;}).sort(function(a,b){return (+b.urgent)-(+a.urgent)||a.id-b.id;});
+ var guardN=Math.min(guards.length,count-1,Math.max(1,Math.floor(count*.72)));
+ for(var k=0;k<guardN;k++){var idx=(b.volley+k)%guards.length;chosen.push(guards[idx]);}
+ for(var k=0;k<others&&chosen.length<count;k++){var idx=(Math.floor(k*others/Math.max(1,count-1))+b.volley)%others;if(chosen.indexOf(units[idx])<0)chosen.push(units[idx]);}
+ for(var k=0;k<others&&chosen.length<count;k++){var idx=(b.volley+k)%others;if(chosen.indexOf(units[idx])<0)chosen.push(units[idx]);}
+ b.volley++;
+ var damage=.48*(1+save.levels[1]*.12+save.heroes[save.activeHero]*.08)*(1+Math.min(64,units.length)*.012)*(save.activeHero===1?1.35:1)*(1+(b.weaponLevel-1)*.35)*WEAPONS[b.weaponId].dmg*(1+(b.weaponPermanent-1)*.09);
+ for(var i=0;i<chosen.length;i++){
+   var o=chosen[i],m=gunPoint(o,b.time),e=o.supportTarget,boost=!!(o.lead&&b.weaponMode==='overdrive');
+   if(!liveTarget(b,e)||!targetCanBeHit(e,m.worldX,o.z,bossThirdPerson()&&!o.lead&&e===b.boss?.95:.48))e=nearestAhead(b,m.worldX,o.z,!o.lead);
+   if(o.lead&&(boost||b.weaponMode==='nova')&&bossInSight(b)&&targetCanBeHit(b.boss,m.worldX,o.z,.46))e=b.boss;
+   var gate=gateInRange(b,m.worldX,o.z);
+   if(gate&&(!e||gate.z>e.z))e=null;
+   // No target, no bullet, no muzzle flash and no weapon sound.
+   if(!e&&!gate)continue;
+   var nova=!!(o.lead&&b.weaponMode==='nova'&&liveTarget(b,e));
+   if(nova&&b.novaEnergy<novaCost()){setWeaponMode(b,'normal',true);announceWeapon(b,'warning','NOVA-ENERGIE VERBRAUCHT','Standardwaffe automatisch aktiviert');nova=false;}
+   if(nova&&b.time+1e-6<b.novaNextFire)continue;
+   if(nova){b.novaEnergy=Math.max(0,b.novaEnergy-novaCost());b.novaNextFire=b.time+.36;b.novaLastFire=b.time;}
+   var tx=e?e.x:m.worldX,speed=(nova?3.40:boost?3.65:[2.4,2.8,3.2,1.95][b.weaponId])+Math.random()*.2;
+   var aimZ=e?e.z+(e.speed||0)*Math.max(0,o.z-e.z)/(speed+(e.speed||0)):gate?gate.z:SHOT_END_Z;
+   var aimAlt=e?(e===b.boss?bossDisplayHeight(e,roadPoint(e.x,e.z))*.54/roadPoint(e.x,e.z).scale:e.type==='relay'?39:e.type==='weapon'?48:e.type?38:e.kind===1?41:35):40;
+   var maxSlope=e&&e.type==='relay' ? .90:bossThirdPerson()&&!o.lead&&e===b.boss?.95:nova ? .52:boost ? .46:o.lead ? .40:.48;
+   var slope=e?clamp((tx-m.worldX)/Math.max(.06,o.z-aimZ),-maxSlope,maxSlope):0;
+   if(b.shots.length>155)b.shots.splice(0,1);
+   b.shots.push({x:m.worldX,z:o.z,startZ:o.z,startAlt:m.h,vx:slope,speed:speed,aimZ:aimZ,aimAlt:aimAlt,damage:damage*(o.type===5?1.20:1)*(nova?3.8:boost?2.6:1),nova:nova,boost:boost,shooter:o.key,kind:o.type,tier:b.weaponLevel,weapon:b.weaponId,life:1.35});
+   b.fireMarks[o.key]=b.time+(nova ? .105:boost ? .085:.060);b.fireEffects[o.key]=nova?'nova':boost?'boost':'normal';
+   fired=true;
+ }
+ if(fired)gunSound();
+}
+
+function shotScreen(s,z,x){if(z===undefined)z=s.z;if(x===undefined)x=s.x;var p=roadPoint(x,z),ratio=clamp((s.startZ-z)/Math.max(.10,s.startZ-(s.aimZ===undefined?SHOT_END_Z:s.aimZ)),0,1),alt=s.startAlt+((s.aimAlt===undefined?33:s.aimAlt)-s.startAlt)*ratio;return{x:p.x,y:p.y-alt*p.scale};}
+function damageEnemy(b,e,s){
+  if(e===b.boss&&!e.engaged){e.hitFlash=.14;var q=shotScreen(s);addImpact(q.x,q.y,'#9debe9',2);return;}
+  if(e===b.boss)e.hitFlash=s.boost ? .17:.09;
+  var hit=s.damage*(e===b.boss?1+researchLevel(1)*.08:1);if(e===b.boss&&e.armor>0){var absorb=Math.min(e.armor,hit);e.armor-=absorb;hit-=absorb;if(e.armor<=0)notice('PANZERUNG ZERSTÖRT');}e.hp-=hit;if(s.nova||s.weapon===3){for(var j=b.enemies.length-1,ns=0;j>=0&&ns<(s.nova?3:2);j--){var n=b.enemies[j];if(n!==e&&Math.abs(n.x-e.x)<(s.nova ? .22:.17)&&Math.abs(n.z-e.z)<(s.nova ? .10:.075)){ns++;damageEnemy(b,n,{damage:s.damage*(s.nova ? .30:.23),kind:s.kind,weapon:-1,nova:false,x:s.x,z:s.z,startZ:s.startZ,startAlt:s.startAlt});}}}if(s.kind===6)e.slow=1.65;var pts=shotScreen(s);addImpact(pts.x,pts.y,s.nova?'#ecc4ff':s.boost?'#aafcf1':s.kind===6?'#9ae6ff':s.kind===5?'#ff8b82':'#e7c296',s.nova?9:s.boost?5:2);
+  if(e.hp<=0){addParticles(e.x,e.z,'#b7b28b',10);if(e===b.boss){b.boss=null;if(b.weaponMode==='overdrive')setWeaponMode(b,'normal',true);b.bossDefeated=true;spawnBurst(b,e.x,e.z,'boss');b.kills++;notice('BOSS BESIEGT');beep(950,.22,.07);}else{var idx=b.enemies.indexOf(e);if(idx>=0){b.enemies.splice(idx,1);b.kills++;if(e.kind===1)spawnBurst(b,e.x,e.z,'blast');}}}
+}
+function moveShots(b,dt){
+  for(var i=b.shots.length-1;i>=0;i--){
+    var s=b.shots[i],old=s.z,oldX=s.x;s.life-=dt;s.z-=s.speed*dt;s.x+=s.vx*s.speed*dt;
+    var hit=null,best=-10,side=0,candidate=null;
+    for(var j=0;j<b.gates.length;j++){var g=b.gates[j];if(g.used||g.z>old+.025||g.z<s.z-.025)continue;var x=oldX+(s.x-oldX)*clamp((old-g.z)/Math.max(.001,old-s.z),0,1);if(Math.abs(x)<.99&&g.z>best){best=g.z;hit='gate';candidate=g;side=x<0?0:1;}}
+    for(var j=0;j<b.objects.length;j++){var o=b.objects[j];if(o.broke||o.z>old+.035||o.z<s.z-.035||o.z<best)continue;var x=oldX+(s.x-oldX)*clamp((old-o.z)/Math.max(.001,old-s.z),0,1);if(Math.abs(o.x-x)<.18){best=o.z;hit='object';candidate=o;}}
+    for(var j=0;j<b.enemies.length+(b.boss?1:0);j++){var e=j<b.enemies.length?b.enemies[j]:b.boss;if(!e||!enemyOnRoad(e)||e.z>old+.035||e.z<s.z-.035||e.z<best)continue;var x=oldX+(s.x-oldX)*clamp((old-e.z)/Math.max(.001,old-s.z),0,1),rad=e.kind===2 ? .22 : e.kind===1 ? .105 : .09;if(Math.abs(e.x-x)<rad){best=e.z;hit='enemy';candidate=e;}}
+    if(hit){s.x=oldX+(s.x-oldX)*clamp((old-best)/Math.max(.001,old-s.z),0,1);s.z=best;if(hit==='gate')hitGate(candidate,side,s);else if(hit==='object')damageObject(b,candidate,s);else damageEnemy(b,candidate,s);b.shots.splice(i,1);}
+    else if(s.z<SHOT_END_Z||s.life<=0||Math.abs(s.x)>1.16)b.shots.splice(i,1);
+  }
+}
+/* Each sector is a route of three authored, original encounters. */
+function operationPlan(m){
+ var a=MISSIONS[m],d=a.hard,base=5+d*2,style=a.style,hard=d>=3?1:0,opening=style==='flanke'?'flanke':style==='blockade'?'kolonne':'keil',second=style==='belagerung'||style==='finale'?'kolonne':'flanke';
+ var openingEvents=[[0,'relayRow'],[0,'horde',Math.min(54,36+d*5)],[11.3,'formation',opening,12+d*3,hard],[16.4,'formation',second,10+d*3,1]];
+ if(style==='blockade'){openingEvents.splice(2,0,[8.2,'obj','barrier',.51,25+d*6]);}
+ if(style==='flanke'){openingEvents[2]=[9.8,'formation','flanke',16+d*3,1];}
+ if(style==='belagerung'||style==='finale')openingEvents.push([21.3,'formation','kolonne',12+d*3,1]);
+ var armored=style==='blockade'||style==='belagerung'||style==='finale',rescue=style==='rettung',gunSide=(m%2===0?-.51:.51);
+ var middleEvents=[[.2,'formation',opening,base+3,hard],[.7,'obj','weapon',gunSide,27+d*7],[.7,'obj','rescue',-gunSide,18+d*4],[4.8,'obj',rescue?'rescue':'shield',-gunSide,17+d*5],[4.8,'obj',armored?'barrier':'supply',gunSide,24+d*5],[7.3,'formation','flanke',12+d*3,1],[9.4,'obj','weapon',-gunSide,45+d*10],[9.4,'obj',rescue?'shield':'supply',gunSide,21+d*4],[14.5,'formation',armored?'kolonne':'keil',14+d*3,1],[18.0,'wave',base+3,1]];
+ if(style==='arsenal')middleEvents.splice(7,0,[10.7,'obj','supply',0,22+d*4]);
+ if(style==='belagerung'||style==='finale')middleEvents.push([22.0,'formation','flanke',12+d*3,1]);
+ middleEvents.sort(function(x,y){return x[0]-y[0];});
+ var lastEvents=[[.2,'gate',6+d,0,0,2],[1.3,'formation',opening,12+d*3,1],[7.1,'formation','flanke',10+d*3,1],[10.6,'boss'],[12.4,'formation','kolonne',14+d*3,1],[17.0,'wave',base+4,1]];
+ if(style==='finale'||style==='belagerung')lastEvents.push([22.2,'formation','keil',16+d*2,1]);
+ var plans=[
+ {name:'Verstärkungstrasse',goal:'Links Funkdepots öffnen. Rechts die Infizierten stoppen.',estimate:24+d*2,min:19,events:openingEvents},
+ {name:rescue?'Rettungskorridor':style==='blockade'?'Durchbruch':'Waffenlager',goal:rescue?'Rette die Überlebenden und sichere die Goldkisten.':'Goldene Waffenlager öffnen, Schutz und Vorräte sichern.',estimate:26+d*2,min:21,events:middleEvents},
+ {name:'Kontrollpunkt',goal:'Stoppe die Angriffswellen und besiege '+BOSS_NAMES[a.boss]+'.',estimate:27+d*3,min:20,events:lastEvents}
+ ];
+ for(var j=0;j<plans.length;j++){var p=plans[j];p.estimate=Math.round(p.estimate*1.90);p.min=Math.round(p.min*1.47);for(var k=0;k<p.events.length;k++)p.events[k][0]*=1.60;}
+ return plans;
+}
+function bossAttackRadius(e){
+ var t=e.bossType;
+ return t==='titan' ? .40:t==='panzer' ? .32:t==='frost' ? .25:t==='omega'?(e.attackCount%2 ? .28:.39):.28;
+}
+function bossAttackLabel(e){var t=e.bossType;return t==='titan'?'DRUCKWELLE':t==='panzer'?'PANZERSCHLAG':t==='frost'?'FROSTWELLE':t==='omega'?(e.attackCount%2?'ENERGIESTRAHL':'IMPULSWELLE'):'STURMANGRIFF';}
+function spawnCampaignBoss(b){
+ var a=MISSIONS[b.mission],d=b.difficulty,t=a.boss,armor=t==='panzer'?95+d*20:t==='omega'?200:0,hp=540+d*140+(t==='omega'?220:0);
+ b.boss={x:0,z:-.46,hp:hp,max:hp,armor:armor,maxArmor:armor,kind:2,bossType:t,name:BOSS_NAMES[t],speed:.041+d*.0013,seed:0,attack:1.15,warn:0,targetX:0,warnMax:1.0,hitFlash:0,impactAnim:0,moving:false,walkTime:0,engaged:false,attackCount:0};
+ b.bossSpawned=true;notice(BOSS_NAMES[t].toUpperCase()+' NÄHERT SICH');
+}
+function updateCampaignBoss(b,dt){
+ var e=b.boss;if(!e)return;var t=e.bossType;
+ e.hitFlash=Math.max(0,e.hitFlash-dt);e.slow=Math.max(0,(e.slow||0)-dt);e.impactAnim=Math.max(0,(e.impactAnim||0)-dt);
+ var oldZ=e.z;e.z=Math.min(.79,e.z+dt*e.speed*(e.slow>0 ? .60:1));e.moving=e.z>oldZ&&e.warn<=0&&e.impactAnim<=0;if(e.moving)e.walkTime=(e.walkTime||0)+dt*(e.slow>0 ? .60:1);
+ if(e.warn<=0){var rate=t==='frost' ? .45:t==='omega' ? .36:t==='panzer' ? .18:.30,amp=t==='panzer' ? .19:t==='frost' ? .43:t==='titan' ? .35:.32;var goal=Math.sin(b.time*rate)*amp;e.x+=clamp(goal-e.x,-dt*.16,dt*.16);}
+ // The boss enters fully before the temporary overdrive weapon activates.
+ if(!e.engaged&&e.z>=-.035){e.engaged=true;e.attack=1.45;if(b.weaponMode==='normal'){setWeaponMode(b,'overdrive',true);notice('OVERDRIVE · BOSSMODUS');}else notice('BOSS · NOVA-IMPULS BEREIT');beep(1050,.24,.1);}
+ if(!e.engaged)return;
+ // Attacks are visibly announced, so moving to the opposite lane prevents losses.
+ if(e.warn>0){
+   e.warn-=dt;
+   if(e.warn<=0){
+     e.impactAnim=.55;
+     var radius=bossAttackRadius(e);
+     if(Math.abs(b.x-e.targetX)<radius){
+       applyLoss(b,save.activeHero===2?2:3+Math.floor(b.difficulty/2));
+       if(t==='frost'||t==='omega')b.chilled=1.5;
+     }else notice('ANGRIFF AUSGEWICHEN');
+     spawnBurst(b,e.targetX,.89,t==='frost'?'recruit':'blast');e.attack=t==='titan'?2.15:t==='panzer'?2.45:t==='frost'?1.85:t==='omega'?1.75:2.05;
+   }
+ }else{
+   e.attack-=dt;
+   if(e.z>.015&&e.attack<=0){e.attackCount++;e.targetX=b.x;e.warnMax=t==='titan'?1.28:t==='panzer'?1.35:t==='frost'?1.13:t==='omega'?1.23:1.24;e.warn=e.warnMax;notice(bossAttackLabel(e)+' · AUSWEICHEN');}
+ }
+}
+function drawBossThreat(b){
+ var e=b.boss;if(!e||e.warn<=0)return;
+ var radius=bossAttackRadius(e),t=e.bossType==='frost'?'#9ee3ff':e.bossType==='omega'?'#cfa2ff':'#ffb17c',x1=clamp(e.targetX-radius,-.98,.98),x2=clamp(e.targetX+radius,-.98,.98);
+ var a=roadPoint(x1,e.z),c=roadPoint(x2,e.z),d=roadPoint(x2,1.03),f=roadPoint(x1,1.03);
+ ctx.save();ctx.globalAlpha=.25+.18*Math.sin(b.time*18);poly(ctx,[a,c,d,f],t,t,2);
+ ctx.globalAlpha=.95;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 15px Arial';ctx.fillStyle=t;ctx.strokeStyle='#12191a';ctx.lineWidth=4;
+ var p=roadPoint(e.targetX,.64);ctx.strokeText(bossAttackLabel(e),p.x,p.y);ctx.fillText(bossAttackLabel(e),p.x,p.y);ctx.restore();
+}
+function bossFrames(t){var index=t==='panzer'?0:t==='frost'?1:t==='titan'?2:t==='omega'?3:-1;return index>=0&&art.bosses[index]?art.bosses[index]:art.enemy[2];}
+/* V19: animated, joint-weighted boss sprites. Cached locally per active boss
+   so the television does not have to calculate a mesh on every screen refresh. */
+var bossRigCache={type:'',frames:{}};
+function rigEase(a,b,x){x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x);}
+function bossAnimationPose(e,time){
+  if(e.warn>0) return {mode:'windup',frame:Math.min(7,Math.floor(clamp(1-e.warn/e.warnMax,0,1)*8)),count:8};
+  if(e.impactAnim>0) return {mode:'strike',frame:Math.min(7,Math.floor(clamp(1-e.impactAnim/.55,0,1)*8)),count:8};
+  if(e.moving&&e.z<.789) return {mode:'walk',frame:Math.floor((e.walkTime||0)*9)%14,count:14};
+  return {mode:'idle',frame:Math.floor(time*5)%14,count:14};
+}
+function bossRigVertex(u,v,w,h,pad,t,mode,q){
+  // Separate shoulder/hand and thigh/shin weights keep the torso solid.
+  var side=u<.5?-1:1,edge=Math.abs(u-.5),cycle=Math.sin(q*Math.PI*2),phase=side*cycle;
+  var wide=t==='panzer'||t==='titan',legStart=t==='alpha'?.47:wide?.53:.49;
+  var leg=rigEase(legStart,.72,v),shin=rigEase(.70,.97,v),sideWeight=rigEase(.015,.16,edge);
+  var arm=rigEase(.13,.31,v)*(1-rigEase(.77,.90,v))*rigEase(wide?.14:.11,wide?.27:.24,edge);
+  var hand=rigEase(.28,.65,v),torso=1-rigEase(.56,.82,v);
+  var dx=0,dy=0;
+  if(mode==='walk'){
+    // Alternating bent knees, lifting feet and counter-swinging hands.
+    dx+=w*(phase*.080*leg*sideWeight-phase*.045*arm*hand);
+    dy+=h*(-Math.max(0,phase)*.050*leg*shin*sideWeight+phase*.025*arm*hand);
+    dy+=h*(.014*(1-Math.cos(q*Math.PI*4))*.5)*torso;
+    dx+=w*cycle*.014*torso;
+  }else if(mode==='idle'){
+    // Feet stay still; shoulders and arms shift with breathing.
+    dx+=w*(side*.014*cycle*arm*hand+cycle*.008*torso);
+    dy+=h*(.008*cycle*torso+side*.013*cycle*arm*hand);
+  }else{
+    var power=mode==='windup'?rigEase(0,1,q):1-rigEase(.04,.44,q);
+    var slam=mode==='strike'?Math.sin(Math.PI*rigEase(.12,.82,q)):0;
+    var strength=t==='titan'?1.04:t==='panzer'?.90:t==='alpha'?.91:1.04;
+    var primary=(t==='alpha'||t==='panzer')?(side<0?1:.53):1;
+    dx+=side*w*arm*hand*(.075*power+.042*slam)*primary*strength;
+    dy+=h*arm*hand*(-.185*power+.065*slam)*primary*strength;
+    // Shoulder lift and a small knee bend on impact, without sliding the feet.
+    dy+=h*torso*(-.014*power+.045*slam);
+    dx+=side*w*.023*slam*leg*(1-shin);
+    dy+=h*.018*slam*leg*(1-shin);
+  }
+  return {x:pad+u*w+dx,y:pad+v*h+dy};
+}
+function bossRigTriangle(c,im,w,h,s0,s1,s2,d0,d1,d2){
+  var sx1=s1.x-s0.x,sy1=s1.y-s0.y,sx2=s2.x-s0.x,sy2=s2.y-s0.y,det=sx1*sy2-sx2*sy1;
+  if(!det)return;
+  var dx1=d1.x-d0.x,dy1=d1.y-d0.y,dx2=d2.x-d0.x,dy2=d2.y-d0.y;
+  var a=(dx1*sy2-dx2*sy1)/det,b=(dy1*sy2-dy2*sy1)/det,k=(dx2*sx1-dx1*sx2)/det,l=(dy2*sx1-dy1*sx2)/det;
+  // A tiny overlap between triangles avoids antialias seams on older browsers.
+  var mx=(d0.x+d1.x+d2.x)/3,my=(d0.y+d1.y+d2.y)/3;
+  function corner(p){var dx=p.x-mx,dy=p.y-my,len=Math.sqrt(dx*dx+dy*dy)||1;return [p.x+dx/len*.65,p.y+dy/len*.65];}
+  var a0=corner(d0),a1=corner(d1),a2=corner(d2);
+  c.save();c.beginPath();c.moveTo(a0[0],a0[1]);c.lineTo(a1[0],a1[1]);c.lineTo(a2[0],a2[1]);c.closePath();c.clip();
+  c.transform(a,b,k,l,d0.x-a*s0.x-k*s0.y,d0.y-b*s0.x-l*s0.y);
+  c.drawImage(im,0,0,w,h);c.restore();
+}
+function bossRigFrame(e,pose){
+  var t=e.bossType,im=bossFrames(t)[0];if(!imageReady(im))return null;
+  if(bossRigCache.type!==t||bossRigCache.image!==im){bossRigCache={type:t,image:im,frames:{},keys:[]};}
+  var key=pose.mode+':'+pose.frame,found=bossRigCache.frames[key];if(found)return found;
+  var h=Math.min(320,im.naturalHeight),w=Math.round(h*im.naturalWidth/im.naturalHeight),pad=Math.ceil(h*.15),cv=document.createElement('canvas');
+  cv.width=w+2*pad;cv.height=h+2*pad;var c=cv.getContext('2d');if(!c)return null;
+  var cols=8,rows=10,src=[],dst=[],q=pose.mode==='walk'||pose.mode==='idle'?pose.frame/pose.count:pose.frame/(pose.count-1);
+  for(var j=0;j<=rows;j++)for(var i=0;i<=cols;i++){
+    var u=i/cols,v=j/rows;src.push({x:u*w,y:v*h});dst.push(bossRigVertex(u,v,w,h,pad,t,pose.mode,q));
+  }
+  for(var y=0;y<rows;y++)for(var x=0;x<cols;x++){
+    var n=y*(cols+1)+x,r=n+1,d=n+cols+1,z=d+1;
+    bossRigTriangle(c,im,w,h,src[n],src[r],src[d],dst[n],dst[r],dst[d]);
+    bossRigTriangle(c,im,w,h,src[r],src[z],src[d],dst[r],dst[z],dst[d]);
+  }
+  found={canvas:cv,w:w,h:h,pad:pad};bossRigCache.frames[key]=found;bossRigCache.keys.push(key);
+  // Limit peak memory on TVs; the next boss has its own cache.
+  if(bossRigCache.keys.length>44){delete bossRigCache.frames[bossRigCache.keys.shift()];}
+  return found;
+}
+function drawAnimatedBoss(e,p,h,time){
+  var frame=bossRigFrame(e,bossAnimationPose(e,time));
+  if(!frame){drawModel([bossFrames(e.bossType)],0,p.x,p.y,h,e.walkTime||0,e.seed,true,false);return;}
+  var scale=h/frame.h,recoil=(e.hitFlash>0?Math.sin(e.hitFlash*45)*Math.min(3,h*.013):0);
+  ellipse(ctx,p.x+h*.09,p.y+3,h*.28,h*.10,'rgba(24,30,30,.28)');
+  ellipse(ctx,p.x,p.y+1,h*.22,h*.067,'rgba(10,18,19,.43)');
+  ctx.drawImage(frame.canvas,p.x-frame.canvas.width*scale/2+recoil,p.y-(frame.h+frame.pad)*scale,frame.canvas.width*scale,frame.canvas.height*scale);
+}
+
+function drawBossAura(e,p,h){
+ var t=e.bossType,col=t==='panzer'?'#e1ba86':t==='frost'?'#94dcff':t==='titan'?'#ff8b67':t==='omega'?'#c5a1ff':'#d9b795';
+ if(e.armor>0||t!=='alpha'){
+   ctx.save();ctx.globalAlpha=.68;ellipse(ctx,p.x,p.y,h*.37,h*.13,colorAlpha(col,.24));ctx.strokeStyle=col;ctx.lineWidth=e.armor>0?3:1.5;ctx.beginPath();if(ctx.ellipse)ctx.ellipse(p.x,p.y,h*.36,h*.125,0,0,Math.PI*2);else{ctx.save();ctx.translate(p.x,p.y);ctx.scale(h*.36,h*.125);ctx.arc(0,0,1,0,Math.PI*2);ctx.restore();}ctx.stroke();ctx.restore();
+ }
+}
+
+function beginPhase(b,n){b.stage=n;b.phaseTime=0;b.eventIndex=0;b.bossDefeated=false;b.stageNotice=2.2;notice('ABSCHNITT '+(n+1)+' / 3 · '+b.plan[n].name.toUpperCase());}
+function spawnEncounterWave(b,count,heavy){
+  for(var i=0;i<count;i++){
+    spawnEnemy();var e=b.enemies[b.enemies.length-1],cols=Math.min(5,count),row=Math.floor(i/cols),col=i%cols;
+    e.x=clamp(-.78+col*(1.56/Math.max(1,cols-1))+rnd(-.035,.035),-.85,.85);
+    e.z=-.44-row*.057+rnd(-.010,0);e.speed=(.058+b.difficulty*.0026)*(b.showcase ? .94 : 1);
+    if(heavy&&i%3===0){e.kind=1;e.hp=5+b.difficulty*2;e.max=e.hp;e.speed*=.85;}
+  }
+}
+function spawnEncounterGate(b,l,r,lm,rm){b.gateCount++;var left=gateOption(l,lm),right=gateOption(r,rm);left.need=left.mult?54+b.squad:15+Math.floor(b.squad/2);right.need=right.mult?54+b.squad:15+Math.floor(b.squad/2);b.gates.push({z:.05,left:left,right:right,used:false});}
+/* Opening assault: personalized emergency communications depots and enemy formations. */
+function spawnRelayRow(b){
+  var rewards=[1,2,3,4,5],hp=[5.5,13,21,30,45];
+  for(var i=0;i<5;i++){
+    var x=-.59+(i%2===0?-.035:.035);
+    b.objects.push({type:'relay',x:x,z:.66-i*.111,hp:hp[i]+b.difficulty*.7,max:hp[i]+b.difficulty*.7,speed:.021,broke:false,flash:0,gain:rewards[i]+(b.difficulty>=2&&i>=3?1:0),index:i});
+  }
+}
+function spawnHorde(b,count){
+  var cols=6,rows=Math.ceil(count/cols);
+  for(var i=0;i<count;i++){
+    var col=i%cols,row=Math.floor(i/cols),heavy=(i%9===0),hp=(heavy?3.7:1.5)+b.difficulty*.6;
+    b.enemies.push({x:.18+col*.125+rnd(-.010,.010),z:-.43-row*.041+rnd(-.009,0),hp:hp,max:hp,speed:.052+b.difficulty*.00175,kind:heavy?1:0,seed:i*.63,horde:true});
+  }
+}
+function drawRelay(o){
+  var p=roadPoint(o.x,o.z),sc=p.scale,h=66*sc,im=art.props[1],w=imageReady(im)?h*im.naturalWidth/im.naturalHeight:54*sc;
+  // Mark the surface under the depot, then draw the original equipment render.
+  ellipse(ctx,p.x,p.y+1,w*.52,h*.16,'rgba(43,205,169,.16)');
+  ellipse(ctx,p.x,p.y+3,w*.42,h*.12,'rgba(8,15,16,.48)');
+  if(imageReady(im))ctx.drawImage(im,p.x-w/2,p.y-h,w,h);else rect(ctx,p.x-w/2,p.y-h,w,h,'#4e6864');
+  var bx=p.x+Math.max(16,w*.40),by=p.y-h*.78,bw=82*sc,bh=44*sc;
+  ctx.save();ctx.globalAlpha=1;
+  poly(ctx,[{x:bx,y:by},{x:bx+bw-9*sc,y:by},{x:bx+bw,y:by+9*sc},{x:bx+bw,y:by+bh},{x:bx,y:by+bh}],o.flash>0?'#315f55':'rgba(8,32,34,.96)','#85dec9',1.8);
+  rect(ctx,bx+4*sc,by+4*sc,3*sc,bh-8*sc,'#82e8ce');
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 '+Math.max(19,27*sc)+'px Arial';ctx.fillStyle='#beffea';ctx.fillText('+'+o.gain,bx+bw*.51,by+bh*.35);
+  ctx.font='bold '+Math.max(9,10*sc)+'px Arial';ctx.fillStyle='#deeee6';ctx.fillText(Math.ceil(Math.max(0,o.hp))+' HP',bx+bw*.51,by+bh*.71);
+  var barx=bx+5*sc,bary=by+bh+3*sc,barw=bw-10*sc;
+  rect(ctx,barx,bary,barw,5*sc,'#101d20');rect(ctx,barx,bary,barw*clamp(o.hp/o.max,0,1),5*sc,'#8de1c7');ctx.restore();
+}
+function drawLaneGuide(b){
+  // Slim readable lane markers near the top edge, not copied from the reference.
+  var p=roadPoint(-.57,.015),q=roadPoint(.55,.015);
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 14px Arial';
+  rect(ctx,p.x-76,p.y-21,152,25,'rgba(12,32,35,.87)');rect(ctx,q.x-79,q.y-21,158,25,'rgba(45,24,24,.87)');
+  ctx.fillStyle='#b8f5de';ctx.fillText('FUNKDEPOTS',p.x,p.y-8);ctx.fillStyle='#ffc5b4';ctx.fillText('INFIZIERTE',q.x,q.y-8);
+  // A short floor chevron guides the first shots; it fades once the first depot is open.
+  if(b.relays===0&&b.time<7){var a=roadPoint(-.60,.765);ctx.globalAlpha=.30+.18*Math.sin(b.time*5);poly(ctx,[{x:a.x-13,y:a.y+12},{x:a.x,y:a.y-8},{x:a.x+13,y:a.y+12},{x:a.x+6,y:a.y+12},{x:a.x,y:a.y+2},{x:a.x-6,y:a.y+12}], '#b3ffe9');}
+  ctx.restore();
+}
+function drawRecruitPops(b){
+  for(var i=0;i<b.pops.length;i++){var o=b.pops[i],p=roadPoint(o.x,o.z),rise=(1.75-o.life)*38;ctx.save();ctx.globalAlpha=clamp(o.life*1.8,0,1);ctx.textAlign='center';ctx.font='bold 23px Arial';ctx.lineWidth=5;ctx.strokeStyle='#163a35';ctx.strokeText(o.label,p.x,p.y-80-rise);ctx.fillStyle='#c2ffdd';ctx.fillText(o.label,p.x,p.y-80-rise);ctx.restore();}
+}
+
+/* V7: movement-based recruitment, tactical reinforcements, and field weapons. */
+function weaponMark(n){return n===3?'MK III':n===2?'MK II':'MK I';}
+function animateRecruits(b,old,count,x,z){
+  for(var i=Math.max(0,old-1);i<Math.min(47,count-1);i++){
+    var k=i-Math.max(0,old-1),side=(k%3-1)*.073,delay=k*.13;
+    b.arrivals['u'+i]={x:clamp(x+side,-.86,.86),z:clamp(z+k%2*.035,.05,.97),start:b.time+delay,duration:1.05+Math.max(0,.84-z)*2.12+(k%4)*.12};
+  }
+}
+function recruitAt(b,count,x,z){var old=b.squad;b.squad=Math.min(64,b.squad+count);animateRecruits(b,old,b.squad,x,z);return b.squad-old;}
+function applyArrival(b,u){
+  var a=b.arrivals[u.key];if(!a)return;
+  var q=clamp((b.time-a.start)/a.duration,0,1);if(q>=1)return;
+  var ease=q*q*(3-2*q);u.travelDir=u.x>a.x?1:-1;u.x=a.x+(u.x-a.x)*ease;u.z=a.z+(u.z-a.z)*ease;
+  u.arriving=true;u.arrivalProgress=q;
+}
+function updateArrivals(b){
+  for(var k in b.arrivals)if(Object.prototype.hasOwnProperty.call(b.arrivals,k)){
+    var a=b.arrivals[k],index=+k.slice(1);if(b.time>=a.start+a.duration||index>=b.squad-1)delete b.arrivals[k];
+  }
+}
+function spawnTacticalWave(b,tactic,count,heavy){
+  b.waveCount++;
+  for(var i=0;i<count&&b.enemies.length<62;i++){
+    var heavyUnit=heavy&&i%4===0,kind=heavyUnit?1:0,hp=(heavyUnit?5.8:2.25)+b.difficulty*1.25,x,z;
+    if(tactic==='flanke'){var flank=i%2===0?-1:1,ix=Math.floor(i/2);x=flank*(.79-(ix%2)*.14);z=-.43-Math.floor(ix/2)*.053;}
+    else if(tactic==='kolonne'){var col=i%4,row=Math.floor(i/4);x=-.45+col*.30;z=-.44-row*.052;}
+    else {var row=Math.floor(Math.sqrt(i)),index=i-row*row;x=(index-row)*.15;z=-.43-row*.058;}
+    b.enemies.push({x:clamp(x+rnd(-.022,.022),-.86,.86),z:z+rnd(-.014,0),hp:hp,max:hp,speed:(heavyUnit ? .055:.071)+b.difficulty*.0042,kind:kind,seed:i*1.17+b.time,tactic:tactic});
+  }
+}
+function drawWeaponCrate(o){
+  var p=roadPoint(o.x,o.z),sc=p.scale,h=76*sc,im=art.props[0],w=imageReady(im)?h*im.naturalWidth/im.naturalHeight:70*sc;
+  ellipse(ctx,p.x,p.y+1,w*.52,h*.14,'rgba(250,193,101,.26)');
+  if(imageReady(im))ctx.drawImage(im,p.x-w/2,p.y-h,w,h);else rect(ctx,p.x-w/2,p.y-h,w,h,'#645a38');
+  var ww=126*sc,x=p.x-ww/2,y=p.y-h-30*sc,hp=clamp(o.hp/o.max,0,1);
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+  poly(ctx,[{x:x+7*sc,y:y},{x:x+ww-7*sc,y:y},{x:x+ww,y:y+7*sc},{x:x+ww,y:y+27*sc},{x:x,y:y+27*sc},{x:x,y:y+7*sc}],o.flash>0?'#927046':'#33291c','#ffd18a',2);
+  ctx.font='900 '+Math.max(15,18*sc)+'px Arial';ctx.fillStyle='#ffda91';ctx.fillText('WAFFE '+weaponMark(Math.min(3,battle.weaponLevel+1)),p.x,y+13*sc);
+  rect(ctx,x,y+30*sc,ww,5*sc,'#202319');rect(ctx,x,y+30*sc,ww*hp,5*sc,'#ffd08b');
+  ctx.restore();
+}
+function spawnBurst(b,x,z,kind){
+  var p=roadPoint(x,z),dur=kind==='boss' ? .90:kind==='blast' ? .66:.52;
+  if(b.bursts.length>=9)b.bursts.shift();
+  b.bursts.push({x:p.x,y:p.y-20*p.scale,scale:p.scale,life:dur,max:dur,kind:kind,seed:rnd(0,7)});
+  if(kind==='boss'||kind==='blast')blastSound(kind==='boss');
+}
+function updateBursts(b,dt){for(var i=b.bursts.length-1;i>=0;i--){b.bursts[i].life-=dt;if(b.bursts[i].life<=0)b.bursts.splice(i,1);}}
+function drawBursts(b){
+  for(var i=0;i<b.bursts.length;i++){
+    var o=b.bursts[i],q=1-o.life/o.max,blast=o.kind==='boss'||o.kind==='blast',gold=o.kind==='gold',size=(o.kind==='boss'?125:blast?62:54)*o.scale,alpha=1-q;
+    var col=blast?'#ffbb67':gold?'#ffd88d':'#95f8dc';
+    ctx.save();ctx.globalAlpha=alpha*.75;ctx.strokeStyle=col;ctx.lineWidth=2+2*alpha;
+    ctx.beginPath();ctx.arc(o.x,o.y,size*(.15+.81*q),0,Math.PI*2);ctx.stroke();
+    if(blast){ctx.globalAlpha=alpha*.64;var glow=ctx.createRadialGradient(o.x,o.y,0,o.x,o.y,size*(.30+q*.5));glow.addColorStop(0,'rgba(255,244,199,.9)');glow.addColorStop(.31,'rgba(252,144,63,.68)');glow.addColorStop(.67,'rgba(139,70,44,.3)');glow.addColorStop(1,'rgba(58,45,38,0)');rect(ctx,o.x-size,o.y-size,2*size,2*size,glow);
+     for(var j=0;j<5;j++){var a=o.seed+j*1.38,d=size*q*.62;ellipse(ctx,o.x+Math.cos(a)*d,o.y+Math.sin(a)*d*.55-size*q*.25,size*(.12+q*.13),size*(.09+q*.12),'rgba(63,57,51,'+(alpha*.31)+')');}
+    }else{ctx.globalAlpha=alpha;for(var j=0;j<6;j++){var a=o.seed+j*Math.PI/3,rr=size*(.17+.75*q);ellipse(ctx,o.x+Math.cos(a)*rr,o.y+Math.sin(a)*rr*.68,2*o.scale,2*o.scale,col);}}
+    ctx.restore();
+  }
+}
+function blastSound(big){
+  if(!save.sound)return;
+  try{
+    var Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;if(!AC)AC=new Audio();if(AC.state==='suspended'&&AC.resume)AC.resume();
+    if(!blastSound.sample){var n=Math.floor(AC.sampleRate*.36),buf=AC.createBuffer(1,n,AC.sampleRate),d=buf.getChannelData(0),smooth=0;for(var i=0;i<n;i++){var t=i/n;smooth=.86*smooth+.14*(Math.random()*2-1);d[i]=(smooth*2+.32*Math.sin(i*.012))*Math.pow(1-t,3);}blastSound.sample=buf;}
+    var src=AC.createBufferSource(),g=AC.createGain(),now=AC.currentTime;src.buffer=blastSound.sample;src.playbackRate.value=big ? .66:1.0;g.gain.setValueAtTime(big ? .18:.073,now);g.gain.exponentialRampToValueAtTime(.004,now+.36);src.connect(g);g.connect(AC.destination);src.start(now);
+  }catch(e){}
+}
+
+function objectLabel(t){return t==='weapon'?'WAFFENLAGER':t==='relay'?'FUNKDEPOT':t==='supply'?'VORRÄTE':t==='rescue'?'RETTUNG':t==='shield'?'SCHUTZ': 'BARRIKADE';}
+function objectColor(t){return t==='weapon'?'#ffd593':t==='relay'?'#9df4db':t==='supply'?'#ffcd79':t==='rescue'?'#86efba':t==='shield'?'#8fdbff':'#ff9678';}
+function spawnObject(b,t,x,hp){b.objects.push({type:t,x:x,z:.07,hp:hp,max:hp,speed:.068,broke:false,flash:0});}
+function dispatchEvent(b,ev){var k=ev[1];
+  if(k==='relayRow')spawnRelayRow(b);
+  else if(k==='horde')spawnHorde(b,ev[2]);
+  else if(k==='formation')spawnTacticalWave(b,ev[2],ev[3],ev[4]);
+  else if(k==='wave')spawnEncounterWave(b,ev[2],ev[3]);
+  else if(k==='gate')spawnEncounterGate(b,ev[2],ev[3],ev[4]||0,ev[5]||0);
+  else if(k==='obj')spawnObject(b,ev[2],ev[3],ev[4]);
+  else if(k==='boss')spawnCampaignBoss(b);
+}
+function applyLoss(b,amount){var used=Math.min(b.shield,amount);b.shield-=used;amount-=used;
+  if(amount>0){b.squad=Math.max(0,b.squad-amount);b.losses+=amount;b.flash=.24;notice('−'+amount+' SOLDATEN');beep(125,.11,.08);}
+  else if(used>0){notice('SCHUTZ ABSORBIERT TREFFER');beep(330,.05,.035);}
+}
+function destroyObject(b,o){if(o.broke)return;o.broke=true;var d=b.difficulty;
+  if(o.type==='relay'){
+    var added=recruitAt(b,o.gain,o.x,o.z);b.relays++;b.recruited+=added;b.lootCredits+=(o.gain-added)*3;
+    b.pops.push({x:o.x,z:o.z,life:1.75,label:'+'+added+' SOLDATEN'});notice('+'+added+' VERSTÄRKUNG · '+b.relays+'/5 DEPOTS');beep(900,.12,.065);
+  }else if(o.type==='rescue'){var total=3+Math.floor(d/2),added=recruitAt(b,total,o.x,o.z);b.rescued+=total;if(total>added)b.lootCredits+=(total-added)*3;notice(added===total?'+'+total+' GERETTET':total+' GERETTET · '+added+' IM TRUPP');}
+  else if(o.type==='weapon'){if(b.weaponLevel<3){b.weaponLevel++;b.weaponCrates++;notice('WAFFE '+weaponMark(b.weaponLevel)+' · FEUERKRAFT +'+((b.weaponLevel-1)*35)+'%');b.pops.push({x:o.x,z:o.z,life:1.75,label:'WAFFE '+weaponMark(b.weaponLevel)});beep(1040,.20,.08);}else{b.lootSteel+=30;notice('WAFFE MAXIMAL · +30 STAHL');}}
+  else if(o.type==='supply'){b.lootSteel+=45+d*20;b.lootCredits+=15+d*5;notice('VORRÄTE GESICHERT');}
+  else if(o.type==='shield'){b.shield=Math.min(16,b.shield+7+d);notice('+'+(7+d)+' SCHUTZ');}
+  else {b.barriers++;b.lootSteel+=12+d*5;notice('BARRIKADE ZERSTÖRT');}
+  var p=roadPoint(o.x,o.z);spawnBurst(b,o.x,o.z,o.type==='barrier'?'blast':o.type==='weapon'?'gold':'recruit');addImpact(p.x,p.y-40*p.scale,objectColor(o.type),14);beep(740,.13,.06);
+}
+function damageObject(b,o,s){if(o.broke)return;o.hp-=s.damage;o.flash=.10;var p=roadPoint(o.x,o.z);addImpact(p.x,p.y-38*p.scale,objectColor(o.type),3);if(o.hp<=0)destroyObject(b,o);}
+function updateOperation(b,dt){
+  b.phaseTime+=dt;b.stageNotice=Math.max(0,b.stageNotice-dt);var phase=b.plan[b.stage];
+  while(b.eventIndex<phase.events.length&&b.phaseTime>=phase.events[b.eventIndex][0])dispatchEvent(b,phase.events[b.eventIndex++]);
+}
+function finishPhase(b){
+  var phase=b.plan[b.stage],activeGates=false,activeObj=false;
+  for(var k=0;k<b.gates.length;k++)if(!b.gates[k].used)activeGates=true;
+  for(var k=0;k<b.objects.length;k++)if(!b.objects[k].broke)activeObj=true;
+  var done=b.phaseTime>=phase.min&&b.eventIndex>=phase.events.length&&!activeGates&&!activeObj&&b.enemies.length===0&&!b.boss;
+  if(done){if(b.stage<2){b.gates=[];b.objects=[];b.shots=[];beginPhase(b,b.stage+1);}else if(b.bossSpawned&&b.bossDefeated)finish(true);}
+  if(b.stage===2&&b.phaseTime>112&&!b.finished){b.failReason='Der Kontrollpunkt konnte nicht gesichert werden.';finish(false);}
+}
+function updateBattle(dt){
+  var b=battle;if(!b||paused)return;
+  b.time+=dt;updateNova(b,dt);b.contactCooldown=Math.max(0,b.contactCooldown-dt);b.chilled=Math.max(0,b.chilled-dt);updateArrivals(b);updateBursts(b,dt);b.ground+=dt*.115;b.noticeTime=Math.max(0,b.noticeTime-dt);b.flash=Math.max(0,b.flash-dt);
+  steerSquad(b,dt);
+  b.fire-=dt;b.heal+=dt;updateOperation(b,dt);
+  if(save.activeHero===3&&b.heal>8){b.heal=0;recruitAt(b,1,clamp(b.x+.20,-.8,.8),.75);notice('+1 GERETTET');}
+  for(var i=b.gates.length-1;i>=0;i--){var g=b.gates[i];g.z+=dt*.080;g.left.flash=Math.max(0,g.left.flash-dt);g.right.flash=Math.max(0,g.right.flash-dt);g.left.pop=Math.max(0,g.left.pop-dt);g.right.pop=Math.max(0,g.right.pop-dt);}
+  for(var i=b.objects.length-1;i>=0;i--){var o=b.objects[i];if(o.broke){b.objects.splice(i,1);continue;}o.z+=dt*o.speed;o.flash=Math.max(0,o.flash-dt);if(o.z>=.88){if(o.type==='barrier'&&Math.abs(o.x-b.x)<.29)applyLoss(b,3+b.difficulty);b.objects.splice(i,1);}}
+  updateCampaignBoss(b,dt);updateBossCamera(b,dt);
+  for(var i=b.enemies.length-1;i>=0;i--){
+    var e=b.enemies[i],oldZ=e.z;e.slow=Math.max(0,(e.slow||0)-dt);
+    e.z+=dt*e.speed*(e.slow>0 ? .59 : 1);e.walkTime=(e.walkTime||0)+dt*(e.slow>0 ? .59 : 1);
+    if((e.horde&&e.z>.53)||(e.tactic==='flanke'&&e.z>.28)||(e.tactic==='keil'&&e.z>.34)||(e.tactic==='kolonne'&&e.z>.60)){
+      if(e.aiSteerAt===undefined||b.time>=e.aiSteerAt){e.aiSteerX=enemyDefender(b,e);if(e.tactic==='keil'&&!e.kind)e.aiSteerX=clamp(e.aiSteerX+(e.x<e.aiSteerX?-.10:.10),-.84,.84);e.aiSteerAt=b.time+.20+(i%5)*.045;}
+      e.x=clamp(e.x+clamp(e.aiSteerX-e.x,-1,1)*dt*(e.horde ? .071:e.tactic==='kolonne' ? .045:e.tactic==='keil' ? .075:.10),-.86,.86);
+    }
+    var contact=e.z>.45?enemyContact(b,e,oldZ):null;
+    if(contact&&b.contactCooldown<=0){
+      b.contactCooldown=.28;
+      var track=b.unitTracks[contact.key],loss=0;
+      if(contact.lead)loss=e.kind?2:1;
+      else if(track){
+        // A defending soldier pushes back the first attacker; repeated hits
+        // close together can still cost the squad a member.
+        loss=track.lastStruck!==undefined&&b.time-track.lastStruck<2.8?1:0;
+        track.lastStruck=b.time;track.retreatUntil=b.time+.90;
+        var side=contact.x>=e.x?1:-1;
+        if(contact.x+side*.16>.86||contact.x+side*.16<-.86)side=-side;
+        track.retreatX=clamp(contact.x+side*.16,-.86,.86);track.retreatZ=clamp(contact.z+.085,.43,.95);
+      }
+      addParticles(e.x,e.z,loss?'#e1a18c':'#bde6da',6);
+      if(loss){if(save.activeHero===2||save.levels[5]>=4)loss=Math.max(1,loss-1);applyLoss(b,loss);}
+      else b.kills++;
+      b.enemies.splice(i,1);
+    }else if(e.z>1.015)b.enemies.splice(i,1);
+  }
+  if(b.squad<=0){updateBattleUI();finish(false);return;}
+  updateFormation(b,dt);
+  if(b.fire<=0&&b.squad>0){b.fire=(save.activeHero===4 ? .137 : .174)*(1-(b.weaponLevel-1)*.07)*WEAPONS[b.weaponId].rate;fireVolley(b);}
+  moveShots(b,dt);
+  for(var i=b.gates.length-1;i>=0;i--){var g=b.gates[i];if(g.z>=.88&&!g.used){g.used=true;var pick=b.x<0?g.left:g.right,old=b.squad;b.squad=clamp(pick.mult?b.squad*pick.mult:b.squad+pick.add,0,64);var delta=b.squad-old;if(delta>0)animateRecruits(b,old,b.squad,b.x,.87);if(delta<0)b.losses-=delta;notice(delta?(delta>0?'+':'')+delta+' SOLDATEN':(b.squad===64?'TRUPPENLIMIT 64':'TOR PASSIERT'));beep(delta>=0?850:190,.19,.09);addParticles(b.x,.88,delta>=0?'#e7d99a':'#e98b67',12);}if(g.z>1.1)b.gates.splice(i,1);}
+  for(var i=b.particles.length-1;i>=0;i--){var p=b.particles[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=dt*180;if(p.life<=0)b.particles.splice(i,1);}
+  for(var i=b.pops.length-1;i>=0;i--){b.pops[i].life-=dt;if(b.pops[i].life<=0)b.pops.splice(i,1);}
+  if(b.squad<=0){updateBattleUI();finish(false);return;}
+  b.peakEnemies=Math.max(b.peakEnemies,b.enemies.length);updateBattleUI();finishPhase(b);
+}
+
+/* Image-based battlefield and pre-rendered 3D combat figures. */
+function imageReady(i){return i&&i.complete&&i.naturalWidth>0;}
+function drawRoad(t,b){
+  var artRoad=art.roads[b.terrain]||art.road, drift=Math.sin(b.ground*.28)*4;
+  if(bossThirdPerson()&&imageReady(art.bossRoads[b.terrain])){drawThirdPersonRoad(b);}
+  else if(imageReady(artRoad)){
+    var iw=artRoad.naturalWidth,ih=artRoad.naturalHeight,sc=Math.max(1280/iw,H/ih)*1.025,dw=iw*sc*(W/1280),dh=ih*sc;
+    drawBossPanorama(artRoad,dw,dh,drift);
+  }else{
+    var gg=ctx.createLinearGradient(0,0,0,H);gg.addColorStop(0,'#67756c');gg.addColorStop(1,'#343c39');rect(ctx,0,0,W,H,gg);
+    poly(ctx,[roadPoint(-1.04,0),roadPoint(1.04,0),roadPoint(1.04,1.1),roadPoint(-1.04,1.1)],'#6a706a');
+  }
+  /* Subtle moving road dust, ground debris and directional shading. */
+  for(var k=0;k<22;k++){var z=((k*.047+b.ground*.64)%1.02),x=(noise(k*5.7)-.5)*1.77,p=roadPoint(x,z),a=Math.min(.35,z*.28);ellipse(ctx,p.x,p.y,3.8*p.scale,1.6*p.scale,'rgba(63,57,44,'+a+')');}
+  for(var k=0;k<9;k++){var z=((k*.123+b.ground*.40)%1.04),x=k%2===0?-.92:.92,p=roadPoint(x,z);ellipse(ctx,p.x,p.y,14*p.scale,3*p.scale,'rgba(76,68,51,.13)');}
+  var vg=ctx.createLinearGradient(0,0,0,H);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(.24,'rgba(0,0,0,0)');vg.addColorStop(.72,'rgba(0,0,0,0)');vg.addColorStop(1,bossThirdPerson()?'rgba(12,21,24,.04)':'rgba(12,21,24,.29)');rect(ctx,0,0,W,H,vg);
+  if(b.terrain===2&&!bossThirdPerson())rect(ctx,0,0,W,H,'rgba(109,165,184,.06)');
+}
+function drawGate(g){
+  var z=g.z,pL=roadPoint(-.95,z),pC=roadPoint(0,z),pR=roadPoint(.95,z),height=82*pC.scale;
+  for(var side=0;side<2;side++){
+    var a=side===0?pL:pC,b=side===0?pC:pR,opt=side===0?g.left:g.right,good=opt.mult||opt.add>0,neutral=!opt.mult&&opt.add===0,col=neutral?'#f3d09a':good?'#64e2c4':'#ff886f',cx=(a.x+b.x)/2;
+    ctx.save();ctx.globalAlpha=g.used ? .13 : 1;
+    var glow=ctx.createLinearGradient(0,a.y-height,0,a.y);glow.addColorStop(0,neutral?'rgba(130,100,42,.86)':good?'rgba(26,121,112,.82)':'rgba(143,51,39,.84)');glow.addColorStop(1,neutral?'rgba(175,144,72,.25)':good?'rgba(35,180,158,.18)':'rgba(219,70,44,.18)');
+    poly(ctx,[{x:a.x,y:a.y},{x:b.x,y:b.y},{x:b.x,y:b.y-height},{x:a.x,y:a.y-height}],glow,col,Math.max(1.5,2.4*pC.scale));
+    if(opt.flash>0)rect(ctx,a.x,a.y-height,b.x-a.x,height,'rgba(255,255,225,'+opt.flash*.9+')');
+    ctx.shadowColor=col;ctx.shadowBlur=10*pC.scale;
+    line(ctx,{x:a.x,y:a.y},{x:a.x,y:a.y-height},col,7*pC.scale);line(ctx,{x:b.x,y:b.y},{x:b.x,y:b.y-height},col,7*pC.scale);
+    rect(ctx,a.x,a.y-height-6*pC.scale,b.x-a.x,13*pC.scale,neutral?'#ffe9b6':good?'#b9fae1':'#ffd0bc');
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 '+Math.max(22,(36+opt.pop*16)*pC.scale)+'px Arial';ctx.lineWidth=5*pC.scale;ctx.strokeStyle=neutral?'#6c4a24':good?'#103f3b':'#6a241d';ctx.strokeText(gateLabel(opt),cx,a.y-height*.57);ctx.fillStyle='#fff7e6';ctx.fillText(gateLabel(opt),cx,a.y-height*.57);
+    ctx.shadowBlur=0;ctx.font='bold '+Math.max(9,13*pC.scale)+'px Arial';ctx.fillStyle=neutral?'#fff2cd':good?'#d8fff1':'#ffe0d7';ctx.fillText(gateMaxed(opt)?'MAXIMAL':opt.mult?'MULTIPLIKATOR':neutral?'NEUTRAL':good?'VERSTÄRKUNG':'GEFAHR',cx,a.y-height*.23);
+    /* Every hit charges this bar, then the displayed number increases. */
+    var barW=(b.x-a.x)*.58,barY=a.y-height*.10;rect(ctx,cx-barW/2,barY,barW,5*pC.scale,'rgba(6,23,24,.65)');rect(ctx,cx-barW/2,barY,barW*(gateMaxed(opt)?1:opt.charge/gateThreshold(opt)),5*pC.scale,col);
+    if(opt.pop>0){ctx.font='bold '+Math.max(12,21*pC.scale)+'px Arial';ctx.fillStyle='#fff6ca';ctx.shadowColor='#18211e';ctx.shadowBlur=6;ctx.fillText('+1',cx,a.y-height-17*pC.scale-(.38-opt.pop)*42);}
+    ctx.restore();
+  }
+}
+
+function drawModel(atlas,type,x,y,h,t,id,enemy,heroLead,recoil){
+  var frames=atlas[type]||atlas[0],frame=Math.floor(t*(enemy?2.75:3.6)+id*.77)%frames.length;if(frame<0)frame=0;
+  var im=frames[frame];if(!imageReady(im))return;
+  var aspect=im.naturalWidth/im.naturalHeight,w=h*aspect,
+      bob=Math.sin(t*(enemy?6:8)+id*.9)*(enemy ? .58:.85)*h/108,feet=y+bob*.40+(recoil||0);
+  if(heroLead){ellipse(ctx,x, y+1,h*.35,h*.12,'rgba(90,229,199,.24)');ctx.strokeStyle='rgba(137,255,225,.89)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse?ctx.ellipse(x,y+1,h*.34,h*.11,0,0,Math.PI*2):(ctx.save(),ctx.translate(x,y+1),ctx.scale(h*.34,h*.11),ctx.arc(0,0,1,0,Math.PI*2),ctx.restore());ctx.stroke();}
+  ellipse(ctx,x+h*.09,y+3,h*.24,h*.092,'rgba(24,30,30,.28)');ellipse(ctx,x,y+1,h*.19,h*.060,'rgba(10,18,19,.43)');
+  var lean=enemy?Math.sin(t*3+id)*.006:Math.sin(t*4+id)*.007;
+  ctx.save();ctx.translate(x,feet);ctx.rotate(lean);ctx.drawImage(im,-w/2,-h,w,h);ctx.restore();
+}
+function shotColors(type){return type===6?['#6bcfff','#e9fbff','#bdefff']:type===5?['#ff554f','#fff1d2','#ffad9a']:type===4?['#7debd4','#e7fff5','#a0ffe9']:['#ffb84e','#fff4c8','#ffbf4a'];}
+function colorAlpha(hex,a){var v=parseInt(hex.slice(1),16);return 'rgba('+(v>>16)+','+((v>>8)&255)+','+(v&255)+','+a+')';}
+function drawMuzzle(o,time){var b=battle,remain=(b.fireMarks[o.key]||0)-b.time;if(remain<=0)return;var m=gunPoint(o,time),p=roadPoint(o.x,o.z),boost=b.fireEffects[o.key]==='boost',nova=b.fireEffects[o.key]==='nova',r=(4+remain*31)*p.scale*(nova?1.9:boost?1.55:1)*(bossThirdPerson()?.60:1);
+  ctx.save();ctx.globalAlpha=clamp(remain/(nova ? .105:boost ? .085:.06),0,1);var gl=ctx.createRadialGradient(m.x,m.y,0,m.x,m.y,r*2.5);gl.addColorStop(0,'rgba(255,255,237,1)');var colors=nova?['#c86dff','#fff0ff','#edbfff']:boost?['#45eee2','#f7ffff','#79fff0']:shotColors(o.type);gl.addColorStop(.20,colorAlpha(colors[1],.96));gl.addColorStop(.43,colorAlpha(colors[0],.57));gl.addColorStop(.75,colorAlpha(colors[0],.11));gl.addColorStop(1,'rgba(0,0,0,0)');rect(ctx,m.x-r*2.5,m.y-r*2.5,r*5,r*5,gl);ctx.fillStyle=colors[1];ctx.beginPath();ctx.moveTo(m.x,m.y-r*1.8);ctx.lineTo(m.x+r*.42,m.y-r*.22);ctx.lineTo(m.x+r*.19,m.y+r*.4);ctx.lineTo(m.x-r*.39,m.y+r*.16);ctx.closePath();ctx.fill();ctx.restore();}
+function shotGlow(s){if(s.life<=0)return;var head=shotScreen(s),tz=Math.min(s.startZ,s.z+(s.nova ? .215:s.boost ? .165:.112)),tx=s.x-s.vx*(tz-s.z),tail=shotScreen(s,tz,tx);ctx.save();ctx.lineCap='round';var colors=s.nova?['#be68ff','#fff7ff','#e7b5ff']:s.boost?['#42e4da','#f7ffff','#9affef']:s.weapon===1?['#ffcc6c','#fff4cf','#ffcb6e']:s.weapon===2?['#8ad6ff','#f2fbff','#a2e3ff']:s.weapon===3?['#ff996a','#fff2c9','#fac788']:shotColors(s.kind);ctx.shadowColor=colors[2];ctx.shadowBlur=s.nova?17:s.boost?12:4+(s.tier||1)*1.5;line(ctx,tail,head,colors[0],s.nova?10:s.boost?8:3.1+(s.tier||1)*.8+(s.weapon===3?2:0));ctx.shadowBlur=2;line(ctx,tail,head,colors[1],s.nova?4:s.boost?3:1.2+(s.tier||1)*.3);ctx.restore();}
+
+function drawBattle(t){
+  if(!battle)return;var b=battle,time=b.time;
+  drawRoad(time,b);if(b.stage===0&&b.time<2.8)drawLaneGuide(b);drawBossThreat(b);
+  var list=[],i,j;
+  for(i=0;i<b.enemies.length;i++)list.push({kind:'enemy',z:b.enemies[i].z,data:b.enemies[i]});
+  for(i=0;i<b.gates.length;i++)list.push({kind:'gate',z:b.gates[i].z,data:b.gates[i]});
+  for(i=0;i<b.objects.length;i++)list.push({kind:'object',z:b.objects[i].z,data:b.objects[i]});
+  if(b.boss)list.push({kind:'boss',z:b.boss.z,data:b.boss});
+  var formation=squadFormation(b),leaderType=save.activeHero;for(j=0;j<formation.length;j++)list.push(formation[j]);
+  list.sort(function(a,b){return a.z-b.z;});
+  for(i=0;i<list.length;i++){
+    var o=list[i];
+    if(o.kind==='gate'){drawGate(o.data);continue;}if(o.kind==='object'){drawObject(o.data);continue;}
+    if(o.kind==='ally'){
+      var p=roadPoint(o.x,o.z),h=unitHeight(o)*p.scale;
+      drawUnit(o,time);
+      if(o.lead&&!bossThirdPerson()){ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 12px Arial';ctx.fillStyle='rgba(5,22,25,.89)';rect(ctx,p.x-42,p.y+10,84,20,'rgba(6,25,26,.86)');ctx.fillStyle=HERO[leaderType].color;ctx.fillText(HERO[leaderType].name,p.x,p.y+20);ctx.restore();}
+      continue;
+    }
+    var e=o.data,p=roadPoint(e.x,e.z);if(p.y<-8)continue;var h=o.kind==='boss'?bossDisplayHeight(e,p):(e.kind?76:65)*p.scale;
+    if(e.horde)ellipse(ctx,p.x,p.y,h*.28,h*.10,'rgba(200,62,47,.34)');
+    if(o.kind==='boss'){drawBossAura(e,p,h);if(!e.engaged){ctx.save();ctx.strokeStyle='rgba(117,239,231,.70)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y-h*.50,h*.42,0,Math.PI*2);ctx.stroke();ctx.restore();}}if(e.slow>0)ellipse(ctx,p.x,p.y,h*.33,h*.11,'rgba(122,220,255,.32)');if(o.kind==='boss')drawAnimatedBoss(e,p,h,time);else drawModel(art.enemy,e.kind?1:0,p.x,p.y,h,e.walkTime||0,e.seed,true,false);
+    if(e.hp<e.max||o.kind==='boss'){
+      var ww=Math.max(22,Math.min(72,h*.45)),y=p.y-h-8;rect(ctx,p.x-ww/2,y,ww,5,'rgba(30,26,25,.9)');rect(ctx,p.x-ww/2,y,ww*clamp(e.hp/e.max,0,1),5,'#ff8366');
+    }
+  }
+  for(j=0;j<b.shots.length;j++)shotGlow(b.shots[j]);
+  drawBossAim(b);
+  for(j=0;j<b.particles.length;j++){var p=b.particles[j];ctx.save();ctx.globalAlpha=clamp(p.life*3,0,1);ctx.shadowColor='#ffc77a';ctx.shadowBlur=4;ellipse(ctx,p.x,p.y,p.size,p.size,p.color);ctx.restore();}
+  drawBursts(b);drawRecruitPops(b);
+  if(b.cameraCut>0)rect(ctx,0,0,W,H,'rgba(8,15,20,'+(.18*clamp(b.cameraCut/.22,0,1))+')');
+  if(b.flash){rect(ctx,0,0,W,H,'rgba(206,55,35,'+b.flash*.42+')');}
+  if(!art.ready){ctx.fillStyle='rgba(10,22,25,.82)';rect(ctx,W/2-165,315,330,72,'rgba(10,22,25,.82)');ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 18px Arial';ctx.fillText('Grafiken werden geladen …',W/2,356);ctx.textAlign='left';}
+}
+
+var prodClock=0,lastPaint=-1;function frame(ts){var dt=last?Math.min(.045,(ts-last)/1000):.016;last=ts;elapsed+=dt;if(view==='battle'){updateBattle(dt);drawBattle(elapsed);}else{prodClock+=dt;if(prodClock>=15){prodClock=0;save.steel+=save.levels[4]*2+securedCount()*2;save.food+=save.levels[3]*3+securedCount();persist();var rs=document.getElementById('res-Stahl'),rf=document.getElementById('res-Nahrung');if(rs)rs.textContent=save.steel;if(rf)rf.textContent=save.food;}if(elapsed-lastPaint>.20){lastPaint=elapsed;drawBase(elapsed);if(view!=='base'){rect(ctx,0,0,W,H,'rgba(6,14,17,.78)');}}}window.requestAnimationFrame(frame);}
+persist();selectedHero=save.activeHero;heroPack=selectedHero>=4?'elite':'classic';selectedWeapon=save.weaponId;selectedMission=save.unlocked;render(!save.wins&&save.levels[2]===1?'upgrade':'quick');window.requestAnimationFrame(frame);
+})();</script></body></html>
