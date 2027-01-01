@@ -387,6 +387,7 @@ const adminStore=createAdminStore({url:SUPABASE_URL+"/functions/v1/galaxy-admin-
 const runnerTV=require("./runner-tv")(app,{token:process.env.GALAXY_PAGE_STATS_TOKEN||"",addressOf:req=>normalizeIp(getClientAddress(req)),blocked:address=>isAddressBanned(address)});
 require("./runner-ranking")(app,{tvAuth:runnerTV.resolve,url:SUPABASE_URL+"/functions/v1/galaxy-runner-ranking",apikey:SUPABASE_ANON_KEY,token:process.env.GALAXY_PAGE_STATS_TOKEN||"",addressOf:req=>normalizeIp(getClientAddress(req)),blocked:address=>isAddressBanned(address)});
 require("./runner-wallet")(app,{tvAuth:runnerTV.resolve,url:SUPABASE_URL+"/functions/v1/galaxy-runner-wallet",apikey:SUPABASE_ANON_KEY,token:process.env.GALAXY_PAGE_STATS_TOKEN||"",addressOf:req=>normalizeIp(getClientAddress(req)),blocked:address=>isAddressBanned(address)});
+require("./runner-admin")(app,{requireAdmin,url:SUPABASE_URL+"/functions/v1/galaxy-runner-admin",apikey:SUPABASE_ANON_KEY,token:process.env.GALAXY_PAGE_STATS_TOKEN||""});
 const galaxyShop=require("./galaxy-shop")(app,{url:SUPABASE_URL+"/functions/v1/galaxy-shop",apikey:SUPABASE_ANON_KEY,token:process.env.GALAXY_PAGE_STATS_TOKEN||"",addressOf:req=>normalizeIp(getClientAddress(req)),blocked:address=>isAddressBanned(address)});
 const guestSuspensions=new Map();
 const contactProof=require("./moderation-contact").createContactProof((kind,value)=>adminStore.hash(kind,value));
@@ -1775,6 +1776,7 @@ const PORT = process.env.PORT || 3000;
 syncBans().finally(()=>{server.listen(PORT, () => console.log(`Signalisierungsserver läuft auf Port ${PORT}`));});
 const banRetry=setInterval(()=>{if(!bansReady)void syncBans();},30000);banRetry.unref();
 const expiryTimer=setInterval(()=>{if(bansReady){void adminStore.call("bans").catch(()=>{});void adminStore.call("guestBans").catch(()=>{});}},3600000);expiryTimer.unref();
+
 
 
 

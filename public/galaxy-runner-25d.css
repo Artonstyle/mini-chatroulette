@@ -59,3 +59,19 @@
 @media(max-height:520px) and (orientation:landscape){
  .game-top{height:40px}.hud{top:40px;padding-top:1px;gap:12px}.hud strong{font-size:18px}.power{top:109px}.overlay{padding-top:115px}
 }
+
+
+/* TV 2.1 world & avatar gallery, responsive for phone and desktop. */
+.current-world{position:absolute;z-index:1;top:125px;left:14px;color:#c5edfa;font-size:12px;font-weight:700;letter-spacing:1px;text-shadow:0 2px 6px #000;pointer-events:none}
+.runner-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.runner-menu .secondary{margin:0}.runner-style-open{grid-column:1/-1}
+.runner-support{font-size:11px;color:#a8c8d4;margin:8px 0}.runner-support summary{cursor:pointer}.runner-support input{width:100%;margin-top:7px;padding:8px;border:1px solid #456581;background:#0b1528;color:#e8f4ff;border-radius:8px;font-size:12px}.runner-support .secondary{min-height:32px;padding:5px}.runner-support p{margin:4px 0}
+#runnerStyleDialog{width:min(920px,calc(100% - 24px));max-height:calc(100dvh - 26px);padding:0;background:#0b1629;color:#eef8ff;border:1px solid #406580;border-radius:17px;box-shadow:0 18px 80px #000a;overflow:auto;touch-action:pan-y}
+#runnerStyleDialog::backdrop{background:#010710d9;backdrop-filter:blur(7px)}
+.runner-style-head{display:flex;align-items:center;justify-content:space-between;padding:15px 20px;position:sticky;top:0;background:#102239;z-index:2;border-bottom:1px solid #28465e}.runner-style-head h2{margin:0;font-size:20px}.runner-style-head button{border:1px solid #456581;background:#182b43;border-radius:9px;width:40px;height:40px;font-size:25px}
+.runner-style-content{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:20px}.runner-style-content h3{margin:0 0 12px;color:#b9daef;font-size:14px}.runner-worlds{display:grid;grid-template-columns:1fr 1fr;gap:8px}.runner-choice{display:flex;flex-direction:column;justify-content:end;align-items:center;min-width:0;padding:0;border:1px solid #35536b;border-radius:10px;overflow:hidden;background:#13243a;text-align:center}.runner-choice[aria-pressed=true]{border:2px solid #71ecd7;background:#173d49;box-shadow:0 0 12px #63e4dd33}.runner-choice span{display:block;width:100%;font-size:12px;padding:9px 5px;line-height:1.2}.runner-worlds .runner-choice:first-child{grid-column:1/-1;min-height:43px;justify-content:center}.runner-choice img{width:100%;aspect-ratio:16/9;object-fit:cover}.runner-characters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.runner-choice canvas{width:100%;height:auto;background:radial-gradient(ellipse at bottom,#355165,#10182a 65%)}.runner-preview{display:grid;justify-items:center;margin-bottom:12px;background:radial-gradient(ellipse at bottom,#385d77,#101c30 65%);border:1px solid #304b63;border-radius:12px;padding:8px}.runner-preview canvas{height:min(24vh,250px);width:auto}.runner-preview strong{color:#8ceaff;padding:5px}.runner-style-content .local-note{margin-top:8px}
+@media(max-width:600px){.runner-style-content{grid-template-columns:1fr;padding:12px;gap:15px}.runner-worlds{grid-template-columns:repeat(3,minmax(0,1fr))}.runner-preview canvas{height:170px}.runner-style-head{padding:9px 14px}.runner-style-head h2{font-size:17px}.current-world{top:117px}}
+@media(max-height:520px) and (orientation:landscape){.current-world{top:100px}.runner-preview canvas{height:112px}.runner-style-content{padding:12px}.runner-style-head{padding:6px 12px}}
+
+.overlay{align-items:safe center;overscroll-behavior:contain}.overlay-inner{align-self:safe center;margin-bottom:12px}
+@media(max-height:700px){.overlay{align-items:start}.overlay-inner{align-self:start}}
+@media(max-height:520px) and (orientation:landscape){.overlay{padding-bottom:10px}.overlay-inner{max-width:510px}}

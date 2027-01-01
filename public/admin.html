@@ -223,7 +223,7 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="admin-design.css?v=20261004-02"><link rel="stylesheet" href="report-cases-admin.css?v=3">
+  <link rel="stylesheet" href="admin-design.css?v=20261004-03"><link rel="stylesheet" href="report-cases-admin.css?v=3">
   <style>.dashboard>.ops-summary{order:3;grid-column:1/-1;display:grid;grid-template-columns:1fr;gap:12px;padding:20px}.ops-summary h3{margin:0}.ops-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.ops-cell{padding:13px;border:1px solid #253348;border-radius:12px;background:#0d1623;min-width:0}.ops-cell strong{display:block;color:#a8e7f7;font-size:24px;font-variant-numeric:tabular-nums;margin:4px 0}.ops-cell small{display:block;color:#a0afc4;font-size:12px;line-height:1.4}.ops-summary .notice{margin:0}.ops-summary .ops-error strong{color:#ffb1ba}.dashboard>.stats:not(.ops-summary){grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:900px){.ops-grid,.dashboard>.stats:not(.ops-summary){grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:640px){.ops-grid,.dashboard>.stats:not(.ops-summary){grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard>.ops-summary{padding:14px}.dashboard>.stats:not(.ops-summary) .stat:first-child{grid-column:auto}.ops-cell strong{font-size:21px}} </style>
 
   <style id="admin-mobile-layout">
@@ -471,7 +471,7 @@
 </details>
       </div>
 
-      <nav class="admin-nav" aria-label="Dashboard-Bereiche"><div class="admin-nav-brand">Galaxy Chatroulette<span>Administration</span></div><a href="#overview"><span class="nav-label" data-short="Start">Übersicht</span></a><a href="#live-users"><span class="nav-label" data-short="Live">Live-Nutzer</span></a><a href="#registered-users"><span class="nav-label" data-short="Nutzer">Registrierte Nutzer</span></a><a href="#moderation"><span class="nav-label" data-short="Meldungen">Meldungen</span> <span id="navReports"></span></a><a href="#support-inbox"><span class="nav-label" data-short="Postfach">Postfach</span> <span id="navSupport"></span></a><a href="#blocked-users"><span class="nav-label" data-short="Sperren">Sperrliste</span></a><a href="https://galaxy-chatroulette.de/" class="admin-site-link">Zur Website ↗</a></nav>
+      <nav class="admin-nav" aria-label="Dashboard-Bereiche"><div class="admin-nav-brand">Galaxy Chatroulette<span>Administration</span></div><a href="#overview"><span class="nav-label" data-short="Start">Übersicht</span></a><a href="#live-users"><span class="nav-label" data-short="Live">Live-Nutzer</span></a><a href="#registered-users"><span class="nav-label" data-short="Nutzer">Registrierte Nutzer</span></a><a href="#moderation"><span class="nav-label" data-short="Meldungen">Meldungen</span> <span id="navReports"></span></a><a href="#support-inbox"><span class="nav-label" data-short="Postfach">Postfach</span> <span id="navSupport"></span></a><a href="#runner-admin"><span class="nav-label" data-short="Runner">Galaxy Runner</span></a><a href="#blocked-users"><span class="nav-label" data-short="Sperren">Sperrliste</span></a><a href="https://galaxy-chatroulette.de/" class="admin-site-link">Zur Website ↗</a></nav>
       <div class="stats">
         <div class="panel stat"><div class="muted">Videochat online</div><strong id="statOnline">–</strong></div>
         <div class="panel stat"><div class="muted">Textchat online</div><strong id="statTextOnline">–</strong></div>
@@ -577,6 +577,21 @@
         <div id="supabaseStatus" class="notice">Supabase-Statistiken werden geladen.</div>
       </section>
 
+      <section class="panel runner-admin-panel" id="runner-admin" hidden>
+        <h3>Galaxy Runner · Diamanten</h3>
+        <div class="runner-admin-summary"><div><small>Spieler-Wallets</small><strong id="runnerWalletCount">—</strong></div><div><small>Diamanten gesamt</small><strong id="runnerWalletTotal">—</strong></div><div><small>Heute erspielt</small><strong id="runnerEarnedToday">—</strong></div></div>
+        <p class="notice">Guthaben wird über die Spieler-ID verwaltet. Der Spieler kann diese im Spiel unter „Spieler-ID für den Support“ kopieren. Browser und gekoppelter TV nutzen dasselbe Galaxy-Guthaben.</p>
+        <form class="runner-admin-tools" id="runnerWalletSearchForm"><label for="runnerWalletSearch">Spieler-ID suchen (auch Anfang der ID möglich)</label><div><input id="runnerWalletSearch" placeholder="Spieler-ID einfügen" maxlength="64" autocomplete="off" spellcheck="false"><button type="submit">Suchen</button><button type="button" id="runnerWalletRefresh">Aktualisieren</button></div></form>
+        <div id="runnerWalletStatus" class="notice" role="status"></div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Spieler-Guthaben"><table><thead><tr><th>Spieler-ID</th><th>Diamanten</th><th>Heute erspielt</th><th>Aktion</th></tr></thead><tbody id="runnerWalletRows"></tbody></table></div>
+        <div class="runner-admin-pagination"><button id="runnerPrev" type="button" disabled>‹ Zurück</button><span id="runnerPageInfo"></span><button id="runnerNext" type="button" disabled>Weiter ›</button><button id="runnerNewWallet" type="button" hidden>Guthaben für diese ID anlegen</button></div>
+        <div class="runner-adjust" id="runnerAdjust" hidden>
+          <h3>Guthaben bearbeiten</h3><div id="runnerSelectedId" class="runner-id"></div><p>Aktueller Stand: <strong id="runnerSelectedBalance">0</strong> 💎</p>
+          <form id="runnerAdjustForm"><div class="runner-adjust-grid"><label>Aktion<select id="runnerMode"><option value="add">Hinzufügen</option><option value="subtract">Abziehen</option><option value="set">Neuen Stand setzen</option></select></label><label>Diamanten<input type="number" id="runnerAmount" min="0" max="1000000" step="1" required></label></div><label>Grund der Änderung<input id="runnerReason" maxlength="200" minlength="2" placeholder="z. B. Gewinnspiel, Korrektur" required></label><div class="runner-adjust-actions"><button type="submit" id="runnerApply">Änderung speichern</button><button type="button" id="runnerCancel">Abbrechen</button></div></form>
+          <p class="notice" id="runnerAdjustStatus" role="status"></p><h4>Letzte Änderungen</h4><div id="runnerHistory"></div>
+        </div>
+      </section>
+
       <section class="panel bans-panel" id="blocked-users">
         <h3>Sperrliste</h3>
         <div id="bansList" class="stack"></div>
@@ -621,7 +636,7 @@
 
     function setLoggedIn(loggedIn) {
       loginBox.style.display = loggedIn ? "none" : "block";
-      dashboard.classList.toggle("show", loggedIn);if(!loggedIn)window.GalaxyCasesAdmin?.reset();
+      dashboard.classList.toggle("show", loggedIn);if(!loggedIn)window.GalaxyCasesAdmin?.reset();if(!loggedIn)window.GalaxyRunnerAdmin?.reset();else window.GalaxyRunnerAdmin?.activate();
     }
 
     function stopRefreshTimer() {
@@ -1167,7 +1182,8 @@
       });
     }
   </script>
-  <script src="admin-navigation.js?v=20261225-02"></script>
+  <script src="admin-navigation.js?v=20270101-01"></script>
+  <script src="runner-admin.js?v=1"></script>
   <script>
     (() => {
       const mobile = window.matchMedia("(max-width:900px)");
@@ -1200,3 +1216,4 @@
 </script>
 </body>
 </html>
+
