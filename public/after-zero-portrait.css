@@ -1,0 +1,172 @@
+/* V20 mobile portrait: real-size UI, independently sized game canvas.
+   The original TV and landscape layout is untouched. */
+#stage.portrait-layout{background:#0b1417;color:#e9ece8}
+#stage.portrait-layout #ui{font-size:14px;touch-action:pan-y}
+#stage.portrait-layout:not(.portrait-battle) #scene{visibility:hidden}
+#stage.portrait-layout:not(.portrait-battle) #ui{overflow-y:auto;overflow-x:hidden;pointer-events:auto;background:linear-gradient(180deg,#0d181b,#142224 40%,#0b1518);padding-bottom:calc(80px + env(safe-area-inset-bottom));overscroll-behavior:contain;scrollbar-width:thin}
+#stage.portrait-layout .hq-screen{position:relative;inset:auto;min-height:100%}
+#stage.portrait-layout .top{position:relative;inset:auto;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px 8px;height:auto;padding:max(12px,env(safe-area-inset-top)) 12px 9px;background:#0f1b1e;border-bottom:1px solid #3c4d48}
+#stage.portrait-layout .brand{width:auto;min-width:0;grid-column:1;grid-row:1}
+#stage.portrait-layout .brand small{font-size:9px;letter-spacing:1.2px;color:#aabbb3}
+#stage.portrait-layout .brand strong{font-size:22px;letter-spacing:.5px;line-height:1.05;white-space:nowrap}
+#stage.portrait-layout .brand em{display:none}
+#stage.portrait-layout .top .profile{grid-column:2;grid-row:1;width:auto;margin:0;padding:0 6px;border:0;text-align:right;font-size:9px;letter-spacing:.3px}
+#stage.portrait-layout .top .profile b{font-size:14px;margin:2px 0}
+#stage.portrait-layout .top .profile small{font-size:9px;margin:1px 0}
+#stage.portrait-layout .top .full-btn{grid-column:3;grid-row:1;min-width:0;padding:7px 8px;font-size:9px;letter-spacing:0;margin:0;min-height:38px;white-space:nowrap}
+#stage.portrait-layout .resources{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0;width:100%}
+#stage.portrait-layout .resources .resource{margin:0;min-width:0;width:auto;height:45px;padding:5px 7px;background:#172624;border:1px solid #40534b;box-shadow:none;border-radius:4px;gap:5px}
+#stage.portrait-layout .resource .resicon{width:24px;height:24px;min-width:24px;margin:0;transform:none;border:0;border-radius:4px;background:#2c3c35}
+#stage.portrait-layout .resource .resicon b{transform:none;font-size:12px}
+#stage.portrait-layout .resource .rlabel{font-size:9px;line-height:1.1;letter-spacing:.3px}
+#stage.portrait-layout .resource strong{font-size:18px;line-height:1.1}
+#stage.portrait-layout .hq-map{position:relative;inset:auto;width:auto;height:auto;margin:10px 10px 8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px;background:linear-gradient(180deg,#0b171b99,#0b171b33 50%,#0b171bdb),url('/after-zero-assets/cover.webp') center top/cover no-repeat;border-radius:8px}
+#stage.portrait-layout .hq-map:before{display:none}
+#stage.portrait-layout .hq-map-title{grid-column:1/-1;position:relative;inset:auto;min-width:0;padding:0 0 4px;z-index:2}
+#stage.portrait-layout .hq-map-title h1{font-size:23px;margin:0 0 4px;padding-right:98px}
+#stage.portrait-layout .hq-map-title p{font-size:11px;line-height:1.35;max-width:100%;margin:0}
+#stage.portrait-layout .hq-map-status{top:12px;right:9px;font-size:8px;padding:4px 5px}
+#stage.portrait-layout .hq-pin{position:relative;inset:auto!important;transform:none;display:flex;flex-direction:column;justify-content:center;text-align:center;min-width:0;width:100%;min-height:58px;padding:5px 3px;white-space:normal;border-radius:4px;overflow:hidden}
+#stage.portrait-layout .hq-pin:after{display:none}
+#stage.portrait-layout .hq-pin .pin-symbol{width:18px;height:18px;font-size:12px;margin:0 0 3px}
+#stage.portrait-layout .hq-pin b{font-size:10px;overflow-wrap:anywhere;letter-spacing:0;line-height:1.1}
+#stage.portrait-layout .hq-pin small{font-size:9px;letter-spacing:0;margin-top:3px;line-height:1.05}
+#stage.portrait-layout .hq-map-tools{grid-column:1/-1;position:relative;inset:auto;display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:2px;padding:0;background:none;border:0}
+#stage.portrait-layout .hq-map-tools button{margin:0;min-width:0;height:44px;padding:5px;white-space:normal;border-radius:4px;background:#172624e8}
+#stage.portrait-layout .hq-map-tools .tool-icon{width:19px;min-width:19px;font-size:16px;margin-right:4px}
+#stage.portrait-layout .hq-map-tools strong{font-size:11px;line-height:1.15}
+#stage.portrait-layout .hq-map-tools small{font-size:9px;line-height:1.15;margin-top:2px}
+#stage.portrait-layout .hq-map-tools #sound{width:auto;min-height:44px}
+#stage.portrait-layout .hq-panel{position:relative;inset:auto;width:auto;height:auto;margin:0 10px 8px;border-radius:8px;overflow:hidden}
+#stage.portrait-layout .hq-building{padding:10px 12px}
+#stage.portrait-layout .hq-building h2{font-size:21px;margin:5px 0 4px}
+#stage.portrait-layout .hq-building-head small,#stage.portrait-layout .operation-label{font-size:10px;letter-spacing:.8px}
+#stage.portrait-layout .hq-level{font-size:10px;padding:4px 6px}
+#stage.portrait-layout .hq-bars{margin:5px 0 7px}
+#stage.portrait-layout .hq-building .hq-desc{height:auto;font-size:12px;line-height:1.4;margin:0 0 6px}
+#stage.portrait-layout .hq-benefit{min-height:0;margin:0 0 7px;padding:6px 8px}
+#stage.portrait-layout .hq-benefit small{font-size:10px;margin-bottom:3px}
+#stage.portrait-layout .hq-benefit strong{font-size:15px}
+#stage.portrait-layout .hq-costs{font-size:11px;margin:0 0 7px;gap:6px}
+#stage.portrait-layout .hq-costs b{font-size:11px;white-space:normal;text-align:right}
+#stage.portrait-layout .hq-panel #upgrade{height:44px;font-size:12px}
+#stage.portrait-layout .hq-operation{padding:10px 12px}
+#stage.portrait-layout .operation-title-row{margin:3px 0 7px}
+#stage.portrait-layout .operation-title-row h3{font-size:19px}
+#stage.portrait-layout .hq-hero-row{margin-bottom:7px}
+#stage.portrait-layout .hq-panel #quick{height:48px;font-size:15px;border-radius:4px}
+#stage.portrait-layout .hq-screen .save-note{position:relative;inset:auto;margin:6px 12px 12px;font-size:11px}
+#stage.portrait-layout .bottom{position:fixed;inset:auto 0 0;z-index:15;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;padding:6px 5px calc(5px + env(safe-area-inset-bottom));height:auto;background:#0c1719f7;border-top:1px solid #40574e;align-items:stretch}
+#stage.portrait-layout .bottom .nav{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-width:0;width:100%;height:58px;padding:3px 1px;margin:0;border-radius:5px;box-shadow:none;text-align:center;background:#152523}
+#stage.portrait-layout .bottom .nav.active{background:#394030;border-color:#dbc28e}
+#stage.portrait-layout .bottom .navicon{width:auto;height:23px;border:0;font-size:21px;line-height:1;margin:0}
+#stage.portrait-layout .bottom .nav b{font-size:10px;line-height:1.2;letter-spacing:0}
+#stage.portrait-layout .bottom .nav small{display:none}
+/* A persistent quick-launch button sits above the phone nav when the full
+   mission button is below the fold. It uses the original game action. */
+#stage.portrait-layout .portrait-quick{display:block;position:fixed;right:10px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:14;min-height:44px;border-radius:7px;padding:9px 16px;font-weight:900;color:#20251d;border:1px solid #f1d2a0;background:linear-gradient(180deg,#e1bc7d,#bc8d4a);box-shadow:0 4px 16px #0008}
+#stage.portrait-layout .portrait-quick.hidden{display:none!important}
+/* Other screens: reflow the existing controls, with their original data/actions. */
+#stage.portrait-layout .sect{position:relative;inset:auto;margin:12px 10px 16px}
+#stage.portrait-layout .secthead{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 12px;align-items:center}
+#stage.portrait-layout .secthead h1{font-size:23px;margin:3px 0;line-height:1.2}
+#stage.portrait-layout .secthead p{font-size:12px;line-height:1.4}
+#stage.portrait-layout .secthead .action{min-height:44px;font-size:11px}
+#stage.portrait-layout .hero-grid,#stage.portrait-layout .mission-grid,#stage.portrait-layout .arsenal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;height:auto}
+#stage.portrait-layout .hero-grid .hero,#stage.portrait-layout .mission-grid .mission,#stage.portrait-layout .arsenal-grid .weapon-card{margin:0;min-width:0;width:100%;border-radius:7px}
+#stage.portrait-layout .hero-grid .hero{height:250px}
+#stage.portrait-layout .hero-tag,#stage.portrait-layout .hero-active{font-size:9px;padding:4px 5px;top:7px}
+#stage.portrait-layout .hero-tag{left:6px}#stage.portrait-layout .hero-active{right:6px}
+#stage.portrait-layout .hero-model{height:150px;top:26px;max-width:93%}
+#stage.portrait-layout .hero-model-shadow{top:170px;width:70px;height:12px}
+#stage.portrait-layout .hero-info{bottom:8px;left:8px;right:8px;z-index:3;background:linear-gradient(transparent,#0b1519);padding-top:5px}
+#stage.portrait-layout .hero-info h2{font-size:19px;margin:2px 0}
+#stage.portrait-layout .hero-info p{font-size:10px;margin:3px 0;line-height:1.3}
+#stage.portrait-layout .hero-info b{font-size:10px!important}
+#stage.portrait-layout .hero-info .eyebrow{font-size:9px;letter-spacing:.6px}
+#stage.portrait-layout .elite-grid .elite-front{height:160px;left:0;max-width:67%;top:22px}
+#stage.portrait-layout .elite-grid .elite-combat{top:40px;right:4px;width:33%;height:112px;padding-left:4px}
+#stage.portrait-layout .elite-grid .elite-combat img{height:90px;max-width:100%}
+#stage.portrait-layout .elite-grid .elite-combat small{font-size:6px;letter-spacing:0;margin-top:4px}
+#stage.portrait-layout .hero-footer,#stage.portrait-layout .mission-detail{height:auto;padding:12px;margin-top:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border-radius:7px;align-items:stretch}
+#stage.portrait-layout .hero-footer .textblock,#stage.portrait-layout .mission-detail .textblock{grid-column:1/-1}
+#stage.portrait-layout .hero-footer .action,#stage.portrait-layout .mission-detail .action{margin:0;min-width:0;min-height:44px;padding:9px 6px;font-size:11px;letter-spacing:.2px}
+#stage.portrait-layout .hero-footer strong,#stage.portrait-layout .mission-detail h2{font-size:17px}
+#stage.portrait-layout .hero-footer p,#stage.portrait-layout .mission-detail p{font-size:12px;line-height:1.4}
+#stage.portrait-layout .mission-grid .mission{height:218px}
+#stage.portrait-layout .mission-art{height:91px}
+#stage.portrait-layout .mission-info{padding:8px}
+#stage.portrait-layout .mission-info h3{white-space:normal;font-size:16px;margin:3px 0}
+#stage.portrait-layout .mission-info p{font-size:10px;min-height:0}
+#stage.portrait-layout .mission-info b{font-size:11px}
+#stage.portrait-layout .mission-stars{font-size:15px;margin-top:3px}
+#stage.portrait-layout .pagecontrols{width:100%;justify-content:space-between}
+#stage.portrait-layout .pagecontrols button{min-height:44px}
+#stage.portrait-layout .arsenal-grid .weapon-card{height:238px}
+#stage.portrait-layout .gunart{height:105px}
+#stage.portrait-layout .guninfo{padding:8px}
+#stage.portrait-layout .guninfo h2{font-size:17px;margin:5px 0}
+#stage.portrait-layout .guninfo h2 em{font-size:10px}
+#stage.portrait-layout .guninfo p{font-size:11px;min-height:0;height:auto;line-height:1.25}
+#stage.portrait-layout .guninfo b{font-size:10px}
+#stage.portrait-layout .gunflag,#stage.portrait-layout .gunactive{font-size:8px;padding:4px}
+#stage.portrait-layout .research-grid{display:grid;grid-template-columns:1fr;gap:8px;height:auto}
+#stage.portrait-layout .research-card{margin:0;padding:12px;height:auto;min-height:170px;border-radius:7px}
+#stage.portrait-layout .research-card .research-symbol{height:74px;margin:-12px -12px 9px}
+#stage.portrait-layout .research-card .research-symbol img{height:68px}
+#stage.portrait-layout .research-card h2{font-size:20px;margin:6px 0}
+#stage.portrait-layout .research-card p{height:auto;min-height:0;font-size:12px}
+#stage.portrait-layout .research-bars{margin:8px 0}
+#stage.portrait-layout .research-card strong{font-size:12px}
+#stage.portrait-layout .mapbox.campaign-map{position:relative;height:auto;padding:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;border-radius:7px;background:#223431}
+#stage.portrait-layout .mapbox.campaign-map canvas{display:none}
+#stage.portrait-layout .mapbox .campnode{position:relative;inset:auto!important;transform:none;width:100%;min-width:0;height:58px;padding:8px;margin:0;border-radius:4px}
+#stage.portrait-layout .mapbox .campnode b{white-space:normal;font-size:12px}
+#stage.portrait-layout .mapbox .campnode small{font-size:9px}
+#stage.portrait-layout .toast{position:fixed;top:max(12px,env(safe-area-inset-top));max-width:calc(100% - 24px);width:max-content;white-space:normal;text-align:center;font-size:13px;padding:9px 12px;border-radius:6px;z-index:40}
+#stage.portrait-layout .overlay{position:fixed;inset:0;padding:12px;z-index:50;overflow-y:auto}
+#stage.portrait-layout .modal{width:100%;max-width:440px;max-height:calc(100% - 16px);overflow-y:auto;padding:20px 14px;border-radius:9px}
+#stage.portrait-layout .modal h1{font-size:24px}
+#stage.portrait-layout .modal p{font-size:14px;line-height:1.5}
+#stage.portrait-layout .modal .buttonrow{display:flex;gap:8px;margin-top:14px}
+#stage.portrait-layout .modal .action{min-width:0;min-height:44px;font-size:12px;padding:9px 6px;letter-spacing:.3px;margin:0}
+#stage.portrait-layout .modal .reward{display:flex;flex-wrap:wrap;gap:5px}
+#stage.portrait-layout .modal .reward span{padding:7px 10px;font-size:12px;margin:0}
+/* Portrait combat: top HUD, clear road, full-width bottom touch dock. */
+#stage.portrait-layout.portrait-battle #ui{overflow:hidden;touch-action:none}
+#stage.portrait-layout.portrait-battle #scene{touch-action:none}
+#stage.portrait-layout .battlehud.clean-hud.minimal-hud{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 6px;padding:max(9px,env(safe-area-inset-top)) 10px 7px;height:auto;min-height:0;background:linear-gradient(180deg,#081417e8,#08141788 76%,transparent)!important;text-shadow:0 1px 3px #000}
+#stage.portrait-layout .minimal-hud .hud-identity{width:auto;min-width:0;grid-column:1;grid-row:1}
+#stage.portrait-layout .minimal-hud .hud-hero{font-size:18px;margin:0;letter-spacing:.2px}
+#stage.portrait-layout .minimal-hud .weaponhud{font-size:12px!important;margin:3px 0 0;letter-spacing:.1px}
+#stage.portrait-layout .minimal-hud .nova-row{margin-top:3px}
+#stage.portrait-layout .minimal-hud .nova-symbol,#stage.portrait-layout .minimal-hud .nova-charge{font-size:12px!important}
+#stage.portrait-layout .minimal-hud .hudprogress{grid-column:2;grid-row:1;width:auto;min-width:0;margin:0;text-align:right}
+#stage.portrait-layout .minimal-hud .hud-mission{font-size:13px;letter-spacing:.2px}
+#stage.portrait-layout .minimal-hud .hudprogress #stage-title{font-size:12px;margin-top:3px}
+#stage.portrait-layout .minimal-hud .hudprogress .progress{height:4px;margin:4px 0 3px}
+#stage.portrait-layout .minimal-hud .hudprogress .tiny{font-size:10px}
+#stage.portrait-layout .minimal-hud .hud-counters{grid-column:1/-1;grid-row:2;position:relative;inset:auto;transform:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%;margin:0}
+#stage.portrait-layout .minimal-hud .hudstat{width:auto;min-width:0;margin:0;border:1px solid #c6d9cd33!important;background:#10212176!important;border-radius:5px!important;padding:4px 2px;box-shadow:none!important;text-align:center}
+#stage.portrait-layout .minimal-hud .hudstat b{font-size:23px;margin:0;line-height:1.05;text-shadow:0 1px 3px #000}
+#stage.portrait-layout .minimal-hud .hudstat .stat-label{font-size:10px;line-height:1.1;letter-spacing:.5px}
+#stage.portrait-layout .minimal-hud .hudstat #shield,#stage.portrait-layout .minimal-hud .hudstat #loot{font-size:9px;margin:1px 0 0;line-height:1.1}
+#stage.portrait-layout .battlemsg{top:135px;width:calc(100% - 24px);font-size:13px;letter-spacing:.3px;white-space:normal}
+#stage.portrait-layout .bossbar,#stage.portrait-layout .bossbar.boss-engaged{top:132px;width:calc(100% - 38px);font-size:10px;background:#31191b9c;padding:5px 7px}
+#stage.portrait-layout .battlemsg.with-boss{top:168px}
+#stage.portrait-layout .weapon-announcement{top:135px;min-width:0;width:calc(100% - 24px);padding:8px 10px}
+#stage.portrait-layout .weapon-announcement.with-boss{top:170px}
+#stage.portrait-layout .weapon-announcement strong{font-size:13px;white-space:normal}
+#stage.portrait-layout .weapon-announcement small{font-size:11px}
+#stage.portrait-layout .weapon-announcement .weapon-signal{min-width:27px;height:27px;font-size:17px;margin-right:7px}
+#stage.portrait-layout.portrait-battle #ui:after{content:'';position:absolute;inset:auto 0 0;height:104px;background:linear-gradient(transparent,#081416ed);pointer-events:none;z-index:2}
+#stage.portrait-layout.touch-layout .touch{bottom:calc(13px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:10px;font-size:24px;background:#142b31e6;border-color:#8fa89e;z-index:5}
+#stage.portrait-layout.touch-layout .touch.left{left:8px}
+#stage.portrait-layout.touch-layout .touch.right{right:8px}
+#stage.portrait-layout.touch-layout .weapon-pad{bottom:calc(13px + env(safe-area-inset-bottom));width:calc(100% - 148px);left:50%;gap:5px;justify-content:center}
+#stage.portrait-layout .weapon-pad button{height:62px;flex:1;min-width:0;margin:0;padding:4px 2px;font-size:11px;white-space:normal;border-radius:7px;background:#14252de8}
+#stage.portrait-layout .weapon-pad button small{font-size:9px;line-height:1.2;margin-top:2px}
+#stage.portrait-layout.touch-layout .weapon-pad .touch-pause{flex:0 0 38px;min-width:38px;width:38px;font-size:20px}
+#stage.portrait-layout.touch-layout .weapon-pad .selected{background:#432754ed;color:#f3e5ff}
+#stage.portrait-layout.touch-layout .weapon-pad .normal-selected{background:#21493bf0;color:#e2fff0}
+#stage.portrait-layout .weapon-pad button:active,#stage.portrait-layout .touch:active{filter:brightness(1.35)}
