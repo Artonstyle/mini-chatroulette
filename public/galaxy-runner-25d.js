@@ -162,3 +162,6 @@ function frame(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
  setupSupportId().catch(()=>{$("runnerSupportId").value="Nicht verfügbar"});
  $("runnerCopyId").onclick=async()=>{try{await navigator.clipboard.writeText($("runnerSupportId").value);$("runnerCopyStatus").textContent="Spieler-ID kopiert."}catch{$("runnerSupportId").select();$("runnerCopyStatus").textContent="Bitte markierte Spieler-ID kopieren."}};
  setInterval(()=>{if(!document.hidden&&!walletClaims)refreshWallet()},30000);
+
+
+$("runnerChooseMode").addEventListener("click",e=>{if(mode==="starting"){e.preventDefault();return}if(mode==="paused"&&!confirm("Diesen Lauf beenden und ein anderes Spiel auswählen?"))e.preventDefault()});

@@ -75,3 +75,8 @@
 .overlay{align-items:safe center;overscroll-behavior:contain}.overlay-inner{align-self:safe center;margin-bottom:12px}
 @media(max-height:700px){.overlay{align-items:start}.overlay-inner{align-self:start}}
 @media(max-height:520px) and (orientation:landscape){.overlay{padding-bottom:10px}.overlay-inner{max-width:510px}}
+
+
+.runner-switch{grid-column:1/-1;display:grid;place-items:center;min-height:36px;font-size:12px;background:transparent;color:#9bd8f1;border-color:#41617c88}
+#runnerStyleDialog:has(.city-character-content){max-width:510px}
+.city-character-content{grid-template-columns:1fr}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070d1d"><title>Galaxy Space – Galaxy Runner</title><link rel="stylesheet" href="/galaxy-runner-25d.css?v=14"><link rel="stylesheet" href="/galaxy-shop.css?v=2"></head>
+<body>
+<main class="game-shell">
+  <header class="game-top"><a class="back" id="back" href="/community.html" aria-label="Zum Textchat zurück">‹ Chat</a><div class="game-brand"><span class="game-mark" aria-hidden="true">◈</span> GALAXY <b>SPACE</b></div><button id="pause" class="control pause" type="button" aria-label="Spiel pausieren" disabled>Ⅱ</button></header>
+  <section class="hud" aria-label="Spielstand"><div><span>PUNKTE</span><strong id="score">0</strong><div class="score-record"><span>Rekord</span><strong id="best">0</strong></div></div><div><span>KRISTALLE</span><strong id="crystals">0</strong></div><div class="wallet-stat" aria-label="Galaxy-Guthaben"><span>GUTHABEN</span><strong id="walletBalance">…</strong></div></section>
+  <section class="arena" id="arena" aria-label="Spielfeld">
+    <span id="currentWorld" class="current-world"></span><canvas id="world" aria-label="Futuristische Laufstrecke mit drei Spuren"></canvas>
+    <div id="power" class="power" hidden><span id="powerName"></span><div class="power-meter"><i id="powerFill"></i></div></div>
+    <div class="overlay" id="overlay"><div class="overlay-inner"><div class="eyebrow">GALAXY RUNNER</div><h1 id="overlayTitle">Galaxie-Tour</h1><p id="overlayText">Erkunde drei Welten, sammle Kristalle und weiche Hindernissen aus.</p>
+         <div id="result" class="result" hidden><div><small>Punkte</small><strong id="endScore">0</strong></div><div><small>Kristalle</small><strong id="endCrystals">0</strong></div></div>
+         <button id="play" class="play" type="button" disabled>Spiel wird geladen …</button><div class="runner-menu" id="runnerMenu"><button id="runnerStyleOpen" class="secondary runner-style-open" type="button">✦ Welten &amp; Avatare</button><button id="leaderboard" class="secondary" type="button">🏆 Rangliste</button><button id="shopOpen" class="secondary" type="button">✦ Shop</button><a id="runnerChooseMode" class="secondary runner-switch" href="/galaxy-runner-25d.html">‹ Spiel wechseln</a></div>
+         <p id="how" class="how">Wischen: links/rechts · hoch springen · runter gleiten. Am PC: Pfeiltasten. <a href="/runner-25d-credits.html" target="_blank" rel="noopener">Assets</a></p>
+         <p id="walletStatus" class="rank-status wallet-status" role="status" hidden></p>
+         <p id="walletToday" class="wallet-today">…</p><details class="runner-support"><summary>Spieler-ID für den Support</summary><input id="runnerSupportId" aria-label="Spieler-ID" readonly><button id="runnerCopyId" class="secondary" type="button">ID kopieren</button><p id="runnerCopyStatus" role="status"></p></details>
+         <p class="wallet-rules">Live-Guthaben ab 30 Sek. · 50 Kristalle = 1 💎 · max. 250 täglich · erste 30 Min.</p>
+         <p id="rankStatus" class="rank-status" role="status" hidden></p>
+         <div id="scores" class="scores" hidden>
+           <h2>🏆 Rangliste</h2>
+           <div class="rank-tabs" role="group" aria-label="Zeitraum"><button data-rank-period="day" type="button" aria-pressed="false">Heute</button><button data-rank-period="week" type="button" aria-pressed="false">Woche</button><button data-rank-period="all" type="button" aria-pressed="true">Gesamt</button><button data-rank-period="local" type="button" aria-pressed="false">Meine Läufe</button></div>
+           <p id="rankMine" class="rank-mine" hidden></p><p id="rankNote" class="local-note" role="status"></p><ol id="scoreList"></ol>
+           <details id="rankSettings"><summary>Eigene Teilnahme</summary><label class="rank-label" for="rankName">Öffentlicher Spielername</label><input id="rankName" maxlength="24" autocomplete="off" placeholder="Dein Nickname"><label class="rank-consent"><input id="rankOptIn" type="checkbox"> Neue Rekorde automatisch veröffentlichen</label><p class="local-note">Öffentlich: Nickname, Punkte und Kristalle. Keine Chatdaten. Teilnahme freiwillig.</p><button id="rankSave" class="secondary" type="button">Speichern</button><button id="rankDelete" class="rank-delete" type="button">Meine Online-Rekorde löschen</button><p id="rankSettingsStatus" role="status" class="local-note"></p></details>
+           <button id="closeScores" class="secondary" type="button">Zurück</button>
+         </div>
+    </div></div>
+  </section>
+  <nav class="game-controls" aria-label="Spielsteuerung">
+     <button class="control" data-action="left" type="button" aria-label="Links"><span>←</span><small>Links</small></button>
+     <button class="control" data-action="jump" type="button" aria-label="Springen"><span>↑</span><small>Springen</small></button>
+     <button class="control" data-action="slide" type="button" aria-label="Gleiten"><span>↓</span><small>Gleiten</small></button>
+     <button class="control" data-action="right" type="button" aria-label="Rechts"><span>→</span><small>Rechts</small></button>
+  </nav>
+</main><dialog id="runnerStyleDialog" aria-labelledby="runnerStyleTitle"><div class="runner-style-head"><h2 id="runnerStyleTitle">Welten &amp; Avatare</h2><button id="runnerStyleClose" type="button" aria-label="Schließen">×</button></div><div class="runner-style-content"><section><h3>Welt wählen</h3><div id="runnerWorlds" class="runner-worlds"></div></section><section><h3>Charakter wählen</h3><div class="runner-preview"><canvas id="runnerCharacterPreview" width="220" height="250" aria-label="Drehbare Charaktervorschau"></canvas><strong id="runnerPreviewName"></strong></div><div id="runnerCharacters" class="runner-characters"></div><p class="local-note">Alle vier Charaktere sind frei wählbar. Deine Auswahl wird auf diesem Gerät gespeichert.</p></section></div></dialog><dialog id="shopDialog" aria-labelledby="shopTitle"><div class="shop-head"><div class="shop-brand"><span>✦</span><h2 id="shopTitle">Galaxy Shop</h2></div><button type="button" class="icon" id="shopClose" aria-label="Shop schließen">×</button></div><div class="shop-wallet"><span>Dein Guthaben</span><strong>💎 <span id="shopBalance">—</span></strong></div><div class="shop-tabs" role="group" aria-label="Shop-Kategorien"><button type="button" data-shop-filter="all" aria-pressed="true">Alle</button><button type="button" data-shop-filter="frame" aria-pressed="false">Rahmen</button><button type="button" data-shop-filter="theme" aria-pressed="false">Designs</button><button type="button" data-shop-filter="owned" aria-pressed="false">Meine</button></div><p id="shopStatus" role="status"></p><div id="shopItems" class="shop-items"></div><small>Einmal kaufen, dauerhaft nutzen. Gekaufte Designs ersetzen das normale Chat-Design, solange sie aktiv sind. Käufe bleiben in diesem Browser erhalten.</small></dialog><script src="/galaxy-shop.js?v=2" defer></script><script src="/runner-engine.js?v=2"></script><script type="module" src="/galaxy-runner-25d.js?v=14"></script></body></html>
+
+
+
+
